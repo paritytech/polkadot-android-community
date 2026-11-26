@@ -5,12 +5,16 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import io.paritytech.polkadotapp.common.presentation.AppInitializer
 import io.paritytech.polkadotapp.common.presentation.tabs.TabWarningProvider
+import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
 import io.paritytech.polkadotapp.feature_backup_api.domain.usecase.CreateNewAccountAndTryBackupUseCase
 import io.paritytech.polkadotapp.feature_backup_api.domain.usecase.ImportAccountFromBackupUseCase
 import io.paritytech.polkadotapp.feature_backup_impl.ManualMnemonicInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.RealManualMnemonicInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.domain.BackupTabWarningProvider
+import io.paritytech.polkadotapp.feature_backup_impl.domain.PasskeyPresenceCheck
+import io.paritytech.polkadotapp.feature_backup_impl.domain.RealWalletBackupStatusService
 import io.paritytech.polkadotapp.feature_backup_impl.domain.usecase.RealCreateNewAccountAndTryBackupUseCase
 import io.paritytech.polkadotapp.feature_backup_impl.domain.usecase.RealImportAccountFromBackupUseCase
 
@@ -26,6 +30,13 @@ interface BackupFeatureModule {
     @Binds
     @IntoSet
     fun bindBackupTabWarningProvider(impl: BackupTabWarningProvider): TabWarningProvider
+
+    @Binds
+    fun bindWalletBackupStatusService(impl: RealWalletBackupStatusService): WalletBackupStatusService
+
+    @Binds
+    @IntoSet
+    fun bindPasskeyPresenceCheck(impl: PasskeyPresenceCheck): AppInitializer
 
     @Binds
     fun bindCreateNewAccountAndTryBackupUseCase(impl: RealCreateNewAccountAndTryBackupUseCase): CreateNewAccountAndTryBackupUseCase
