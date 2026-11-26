@@ -13,6 +13,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.RecyclingS
 import io.paritytech.polkadotapp.feature_settings_impl.BuildConfig
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
 import io.paritytech.polkadotapp.feature_settings_impl.domain.settings.SettingsInteractor
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,8 +29,11 @@ class SettingsViewModel @Inject constructor(
 ) : BaseViewModel() {
     private val isLanguageSettingsAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
+    private val observedBackupRow: Flow<BackupRowUiState> = interactor.observeBackupStatus()
+        .map { it.toBackupRowUiState() }
+
     val state: StateFlow<SettingsUiState> = combine(
-        interactor.observeBackupStatus().map { it.toBackupRowUiState() },
+        observedBackupRow,
         interactor.subscribeHasBlockedContacts(),
         interactor.observePrivacyMode(),
         interactor.observePaymentsBackupStatus(),

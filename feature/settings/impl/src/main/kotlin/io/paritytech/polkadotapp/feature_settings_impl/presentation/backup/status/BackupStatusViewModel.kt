@@ -15,6 +15,7 @@ import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.error
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.error.PasskeyCheckFailedPresentationError
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusUiState
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.PasskeyCheckUiState
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.toBackupStatusKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,11 +57,11 @@ class BackupStatusViewModel @Inject constructor(
         if (passkeyCheck !is PasskeyCheckUiState.Available) return
         if (!isCheckingPasskey.compareAndSet(expect = false, update = true)) return
 
-        launchUnit { checkPasskey() }
+        launchUnit { checkPasskeyOnRequest() }
     }
 
-    private suspend fun checkPasskey() {
-        interactor.checkPasskey()
+    private suspend fun checkPasskeyOnRequest() {
+        interactor.checkPasskeyOnRequest()
             .onFailure { showPresentationError(PasskeyCheckFailedPresentationError(it)) }
 
         isCheckingPasskey.value = false
@@ -77,7 +78,8 @@ class BackupStatusViewModel @Inject constructor(
             else -> PasskeyCheckUiState.Available(lastCheckedText(status))
         }
 
-        return BackupStatusUiState(status, passkeyCheck)
+        val statusKind = status.toBackupStatusKind()
+        return BackupStatusUiState(statusKind, passkeyCheck)
     }
 
     private fun lastCheckedText(status: WalletBackupStatus): String? {

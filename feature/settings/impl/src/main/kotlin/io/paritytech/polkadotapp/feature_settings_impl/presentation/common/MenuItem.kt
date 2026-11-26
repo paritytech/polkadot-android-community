@@ -80,14 +80,7 @@ fun PolkadotMenuListScope.BackupSettingsMenuItem(
                 overflow = TextOverflow.Ellipsis
             )
         },
-        description = {
-            row?.let {
-                NovaText(
-                    text = stringResource(it.textRes()),
-                    color = it.tone.color()
-                )
-            }
-        },
+        description = { row?.let { BackupRowDescription(row = it) } },
         trailing = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -106,6 +99,14 @@ fun PolkadotMenuListScope.BackupSettingsMenuItem(
             }
         },
         onClick = onClick
+    )
+}
+
+@Composable
+private fun BackupRowDescription(row: BackupRowUiState) {
+    NovaText(
+        text = stringResource(row.textRes()),
+        color = row.tone.color()
     )
 }
 

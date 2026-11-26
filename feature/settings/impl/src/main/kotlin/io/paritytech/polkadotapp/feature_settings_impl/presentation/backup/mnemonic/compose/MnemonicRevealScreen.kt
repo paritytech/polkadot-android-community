@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.mnem
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -99,20 +100,29 @@ private fun MnemonicRevealScreenInternal(
                 coverDescription = stringResource(RCommon.string.manual_backup_confirm_reveal_action_description)
             )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(PolkadotTheme.spacings.large),
-                contentAlignment = Alignment.BottomStart
-            ) {
-                WrittenDownCheckRow(
-                    state = writtenDownCheck,
-                    enabled = !isMnemonicHidden,
-                    onTicked = onWrittenDownTicked
-                )
-            }
+            WrittenDownCheckFooter(
+                state = writtenDownCheck,
+                enabled = !isMnemonicHidden,
+                onTicked = onWrittenDownTicked
+            )
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.WrittenDownCheckFooter(
+    state: WrittenDownCheckUiState,
+    enabled: Boolean,
+    onTicked: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .padding(PolkadotTheme.spacings.large),
+        contentAlignment = Alignment.BottomStart
+    ) {
+        WrittenDownCheckRow(state = state, enabled = enabled, onTicked = onTicked)
     }
 }
 

@@ -56,16 +56,7 @@ fun BackupStatusStateContent(
                     textAlign = TextAlign.Center
                 )
 
-                note?.let {
-                    VerticalSpacer { medium }
-
-                    NovaText(
-                        text = it,
-                        style = PolkadotTheme.typography.body.medium,
-                        color = PolkadotTheme.colors.fg.tertiary,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                note?.let { BackupStatusNote(note = it) }
             }
         }
 
@@ -82,6 +73,18 @@ fun BackupStatusStateContent(
             )
         }
     }
+}
+
+@Composable
+private fun BackupStatusNote(note: String) {
+    VerticalSpacer { medium }
+
+    NovaText(
+        text = note,
+        style = PolkadotTheme.typography.body.medium,
+        color = PolkadotTheme.colors.fg.tertiary,
+        textAlign = TextAlign.Center
+    )
 }
 
 @Composable

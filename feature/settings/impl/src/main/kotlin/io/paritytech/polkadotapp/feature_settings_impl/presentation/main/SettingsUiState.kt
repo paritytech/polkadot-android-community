@@ -16,7 +16,6 @@ data class SettingsUiState(
     /** Null until the stored preference has been read — the selector stays hidden rather than showing a guess. */
     val privacyMode: RecyclingStrategyType?,
     val paymentsBackupStatus: CoinageAccountBackupStatus?,
-    /** Null until the backup status has been read. */
     val backupRow: BackupRowUiState?,
     val hasBlockedUsers: Boolean = false,
 )

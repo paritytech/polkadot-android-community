@@ -6,6 +6,7 @@ import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModelEvent
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
 import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.BackupStatusInteractor
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusKind
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusUiState
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.PasskeyCheckUiState
 import io.paritytech.polkadotapp.test_shared.thenSuspend
@@ -55,12 +56,12 @@ class BackupStatusViewModelTest {
     fun `shows each recorded status`() = runTest(mainDispatcher) {
         withPasskeyCheckOnRequest(isAvailable = false)
 
-        for (status in ALL_STATUSES) {
+        for ((status, kind) in STATUS_KINDS) {
             withStatus(status)
 
             val viewModel = loadedViewModel()
 
-            assertEquals(status, uiState(viewModel).status)
+            assertEquals(kind, uiState(viewModel).status)
         }
     }
 
@@ -222,28 +223,28 @@ class BackupStatusViewModelTest {
     }
 
     private suspend fun withPasskeyCheckResult(result: Result<Unit>) {
-        whenever(interactor.checkPasskey()).thenReturn(result)
+        whenever(interactor.checkPasskeyOnRequest()).thenReturn(result)
     }
 
     private suspend fun withPendingPasskeyCheck(): CompletableDeferred<Result<Unit>> {
         val checkResult = CompletableDeferred<Result<Unit>>()
-        whenever(interactor.checkPasskey()).thenSuspend { checkResult.await() }
+        whenever(interactor.checkPasskeyOnRequest()).thenSuspend { checkResult.await() }
         return checkResult
     }
 
     private suspend fun verifyPasskeyChecked(times: Int) {
-        verify(interactor, times(times)).checkPasskey()
+        verify(interactor, times(times)).checkPasskeyOnRequest()
     }
 
     private companion object {
         val LAST_FOUND_AT: Instant = Instant.fromEpochMilliseconds(1_763_000_000_000)
         const val LAST_FOUND_TEXT = "12 Nov 2026"
         val FOUND = WalletBackupStatus.BackedUpWithPasskey(LAST_FOUND_AT)
-        val ALL_STATUSES = listOf(
-            FOUND,
-            WalletBackupStatus.PasskeyMissing,
-            WalletBackupStatus.BackedUpWithPhrase,
-            WalletBackupStatus.ImportedPhrase,
+        val STATUS_KINDS = mapOf(
+            FOUND to BackupStatusKind.BACKED_UP_WITH_PASSKEY,
+            WalletBackupStatus.PasskeyMissing to BackupStatusKind.PASSKEY_MISSING,
+            WalletBackupStatus.BackedUpWithPhrase to BackupStatusKind.BACKED_UP_WITH_PHRASE,
+            WalletBackupStatus.ImportedPhrase to BackupStatusKind.IMPORTED_PHRASE,
         )
     }
 }

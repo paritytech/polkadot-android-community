@@ -1,21 +1,15 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.compose
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.paritytech.polkadotapp.design.components.compound.PolkadotCheckBox
+import io.paritytech.polkadotapp.design.components.compound.PolkadotCheckboxRow
 import io.paritytech.polkadotapp.design.components.mnemonic.Mnemonic
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
-import io.paritytech.polkadotapp.design.components.spacer.HorizontalSpacer
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
@@ -72,7 +66,12 @@ private fun PhraseIntro() {
 
 @Composable
 private fun PhraseFooter(state: WriteDownPhraseUiState, actions: WriteDownPhraseActions) {
-    PhraseWrittenDownRow(state = state, actions = actions)
+    PolkadotCheckboxRow(
+        text = stringResource(RCommon.string.write_down_phrase_confirmation),
+        checked = state.isConfirmed,
+        enabled = !state.isSaving,
+        onClick = { actions.onConfirmedChange(!state.isConfirmed) }
+    )
 
     WalletSetupPrimaryButton(
         text = stringResource(RCommon.string.common_continue),
@@ -80,27 +79,6 @@ private fun PhraseFooter(state: WriteDownPhraseUiState, actions: WriteDownPhrase
         loading = state.isSaving,
         onClick = actions::onContinue
     )
-}
-
-@Composable
-private fun PhraseWrittenDownRow(state: WriteDownPhraseUiState, actions: WriteDownPhraseActions) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = !state.isSaving) { actions.onConfirmedChange(!state.isConfirmed) }
-            .padding(vertical = PolkadotTheme.spacings.small),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PolkadotCheckBox(checked = state.isConfirmed, onCheckedChange = null, enabled = !state.isSaving)
-
-        HorizontalSpacer { extraMedium }
-
-        NovaText(
-            text = stringResource(RCommon.string.write_down_phrase_confirmation),
-            style = PolkadotTheme.typography.body.large,
-            color = PolkadotTheme.colors.fg.primary
-        )
-    }
 }
 
 @Preview
