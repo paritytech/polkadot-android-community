@@ -1,12 +1,17 @@
 package io.paritytech.polkadotapp.common.utils
 
 import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+
+class ActivityResultLostException(message: String) : IllegalStateException(message)
 
 abstract class ContractResultExecutor<I, O, T>(
     private val activity: ComponentActivity,
@@ -16,16 +21,53 @@ abstract class ContractResultExecutor<I, O, T>(
     protected abstract fun handleResult(result: O): Result<T>
 
     suspend fun execute(): Result<T> = suspendCancellableCoroutine { continuation ->
-        val unregistered = AtomicBoolean(false)
-        lateinit var launcher: ActivityResultLauncher<I>
-        val unregisterOnce = { if (unregistered.compareAndSet(false, true)) launcher.unregister() }
+        val pendingResult = PendingContractResult(continuation)
 
-        launcher = activity.activityResultRegistry.register(UUID.randomUUID().toString(), contract) { output ->
-            unregisterOnce()
-            if (continuation.isActive) continuation.resume(handleResult(output))
+        // Lifecycle observers may only be removed on the main thread; cancellation can come from any.
+        continuation.invokeOnCancellation { activity.runOnUiThread(pendingResult::release) }
+        pendingResult.launch()
+    }
+
+    private inner class PendingContractResult(
+        private val continuation: CancellableContinuation<Result<T>>,
+    ) : LifecycleEventObserver {
+        private val released = AtomicBoolean(false)
+        private val registryKey = UUID.randomUUID().toString()
+        private val launcher = activity.activityResultRegistry.register(registryKey, contract, ::onOutput)
+
+        fun launch() {
+            activity.lifecycle.addObserver(this)
+            launcher.launch(createInput())
         }
-        continuation.invokeOnCancellation { unregisterOnce() }
 
-        launcher.launch(createInput())
+        fun release() {
+            if (!released.compareAndSet(false, true)) return
+
+            launcher.unregister()
+            activity.lifecycle.removeObserver(this)
+        }
+
+        override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+            if (event != Lifecycle.Event.ON_DESTROY) return
+
+            release()
+            val error = lostResultError()
+            if (continuation.isActive) continuation.resume(Result.failure(error))
+        }
+
+        private fun onOutput(output: O) {
+            release()
+            if (!continuation.isActive) return
+
+            val result = handleResult(output)
+            continuation.resume(result)
+        }
+
+        private fun lostResultError(): ActivityResultLostException {
+            val contractName = contract::class.simpleName
+            val activityName = activity::class.simpleName
+
+            return ActivityResultLostException("Expected a $contractName result, but $activityName was destroyed first")
+        }
     }
 }

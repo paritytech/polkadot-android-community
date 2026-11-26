@@ -5,6 +5,8 @@ import androidx.activity.result.ActivityResultCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -13,6 +15,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContractResultExecutorTest {
@@ -21,8 +24,14 @@ class ContractResultExecutorTest {
     private val registry = mockk<ActivityResultRegistry> {
         every { register(any(), any<ActivityResultContract<String, String>>(), capture(callback)) } returns launcher
     }
+    private val lifecycleObserver = slot<LifecycleEventObserver>()
+    private val activityLifecycle = mockk<Lifecycle>(relaxed = true) {
+        every { addObserver(capture(lifecycleObserver)) } returns Unit
+    }
     private val activity = mockk<ComponentActivity> {
         every { activityResultRegistry } returns registry
+        every { lifecycle } returns activityLifecycle
+        every { runOnUiThread(any()) } answers { firstArg<Runnable>().run() }
     }
     private val handledOutputs = mutableListOf<String>()
     private val executor = RecordingExecutor()
@@ -55,6 +64,36 @@ class ContractResultExecutorTest {
 
         assertEquals(emptyList<String>(), handledOutputs)
         verify(exactly = 1) { launcher.unregister() }
+    }
+
+    @Test
+    fun `fails with a lost result and unregisters once when the activity is destroyed`() = runTest {
+        val execution = async(start = CoroutineStart.UNDISPATCHED) { executor.execute() }
+
+        destroyActivity()
+
+        val error = execution.await().exceptionOrNull()
+        assertTrue("Expected ActivityResultLostException, got $error", error is ActivityResultLostException)
+        verifyReleasedOnce()
+    }
+
+    @Test
+    fun `stops watching the activity once the result arrives`() = runTest {
+        val execution = async(start = CoroutineStart.UNDISPATCHED) { executor.execute() }
+
+        callback.captured.onActivityResult("output")
+        execution.await()
+
+        verifyReleasedOnce()
+    }
+
+    private fun destroyActivity() {
+        lifecycleObserver.captured.onStateChanged(activity, Lifecycle.Event.ON_DESTROY)
+    }
+
+    private fun verifyReleasedOnce() {
+        verify(exactly = 1) { launcher.unregister() }
+        verify(exactly = 1) { activityLifecycle.removeObserver(lifecycleObserver.captured) }
     }
 
     private inner class RecordingExecutor : ContractResultExecutor<String, String, String>(activity, mockk()) {
