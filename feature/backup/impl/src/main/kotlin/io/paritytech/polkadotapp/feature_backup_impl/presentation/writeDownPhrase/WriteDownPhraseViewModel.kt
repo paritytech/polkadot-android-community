@@ -8,7 +8,6 @@ import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
 import io.paritytech.polkadotapp.design.components.mnemonic.model.toWordList
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
-import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletResult
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.domain.writeDownPhrase.WriteDownPhraseInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureState
@@ -70,6 +69,6 @@ class WriteDownPhraseViewModel @Inject constructor(
 
     private fun finish() {
         phraseState.value = Finishing
-        router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletResult.CREATED)
+        router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletPayload.Result.CREATED)
     }
 }

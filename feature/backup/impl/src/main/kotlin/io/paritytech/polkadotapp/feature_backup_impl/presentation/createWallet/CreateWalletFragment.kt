@@ -7,7 +7,6 @@ import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.common.presentation.screens.BaseComposeFragment
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
-import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletResult
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.CreateWalletScreen
 
 @AndroidEntryPoint
@@ -22,9 +21,9 @@ class CreateWalletFragment : BaseComposeFragment<CreateWalletViewModel>() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        observeResult<CreateWalletResult>(CreateWalletPayload.REQUEST_KEY) { result ->
+        observeResult<CreateWalletPayload.Result>(CreateWalletPayload.REQUEST_KEY) { result ->
             when (result) {
-                CreateWalletResult.CREATED -> viewModel.onWalletCreatedWithPhrase()
+                CreateWalletPayload.Result.CREATED -> viewModel.onWalletCreatedWithPhrase()
             }
         }
     }

@@ -22,6 +22,11 @@ fun PasskeyHeader(icon: ImageVector, iconTint: Color, title: String, description
 
     VerticalSpacer { large }
 
+    PasskeyHeaderTexts(title = title, description = description)
+}
+
+@Composable
+private fun PasskeyHeaderTexts(title: String, description: String) {
     NovaText(
         text = title,
         style = PolkadotTheme.typography.headline.large,

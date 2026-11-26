@@ -45,19 +45,7 @@ private fun WriteDownPhraseScreenInternal(state: WriteDownPhraseUiState, actions
         contentAlignment = Alignment.Start,
         footer = { PhraseFooter(state = state, actions = actions) }
     ) {
-        NovaText(
-            text = stringResource(RCommon.string.write_down_phrase_title),
-            style = PolkadotTheme.typography.headline.large,
-            color = PolkadotTheme.colors.fg.primary
-        )
-
-        VerticalSpacer { extraMedium }
-
-        NovaText(
-            text = stringResource(RCommon.string.write_down_phrase_description),
-            style = PolkadotTheme.typography.body.large,
-            color = PolkadotTheme.colors.fg.secondary
-        )
+        PhraseIntro()
 
         VerticalSpacer { extraLarge }
 
@@ -66,7 +54,36 @@ private fun WriteDownPhraseScreenInternal(state: WriteDownPhraseUiState, actions
 }
 
 @Composable
+private fun PhraseIntro() {
+    NovaText(
+        text = stringResource(RCommon.string.write_down_phrase_title),
+        style = PolkadotTheme.typography.headline.large,
+        color = PolkadotTheme.colors.fg.primary
+    )
+
+    VerticalSpacer { extraMedium }
+
+    NovaText(
+        text = stringResource(RCommon.string.write_down_phrase_description),
+        style = PolkadotTheme.typography.body.large,
+        color = PolkadotTheme.colors.fg.secondary
+    )
+}
+
+@Composable
 private fun PhraseFooter(state: WriteDownPhraseUiState, actions: WriteDownPhraseActions) {
+    PhraseWrittenDownRow(state = state, actions = actions)
+
+    WalletSetupPrimaryButton(
+        text = stringResource(RCommon.string.common_continue),
+        enabled = state.isContinueEnabled,
+        loading = state.isSaving,
+        onClick = actions::onContinue
+    )
+}
+
+@Composable
+private fun PhraseWrittenDownRow(state: WriteDownPhraseUiState, actions: WriteDownPhraseActions) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -84,13 +101,6 @@ private fun PhraseFooter(state: WriteDownPhraseUiState, actions: WriteDownPhrase
             color = PolkadotTheme.colors.fg.primary
         )
     }
-
-    WalletSetupPrimaryButton(
-        text = stringResource(RCommon.string.common_continue),
-        enabled = state.isContinueEnabled,
-        loading = state.isSaving,
-        onClick = actions::onContinue
-    )
 }
 
 @Preview
@@ -100,7 +110,12 @@ private fun WriteDownPhraseScreenPreview() {
 
     PolkadotTheme {
         WriteDownPhraseScreenInternal(
-            state = WriteDownPhraseUiState(words = words, isConfirmed = false, isContinueEnabled = false, isSaving = false),
+            state = WriteDownPhraseUiState(
+                words = words,
+                isConfirmed = false,
+                isContinueEnabled = false,
+                isSaving = false
+            ),
             actions = NoOpWriteDownPhraseActions
         )
     }

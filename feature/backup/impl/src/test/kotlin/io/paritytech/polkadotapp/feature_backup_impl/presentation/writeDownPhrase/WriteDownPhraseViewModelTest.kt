@@ -9,7 +9,6 @@ import io.novasama.substrate_sdk_android.encrypt.mnemonic.Mnemonic
 import io.novasama.substrate_sdk_android.encrypt.mnemonic.MnemonicCreator
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModelEvent
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
-import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletResult
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.domain.writeDownPhrase.WriteDownPhraseInteractor
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +92,7 @@ class WriteDownPhraseViewModelTest {
         viewModel.onContinue()
         advanceUntilIdle()
 
-        verify { router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletResult.CREATED) }
+        verify { router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletPayload.Result.CREATED) }
     }
 
     @Test

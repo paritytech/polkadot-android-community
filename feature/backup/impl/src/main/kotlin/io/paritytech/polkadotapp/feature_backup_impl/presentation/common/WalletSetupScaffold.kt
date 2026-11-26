@@ -30,25 +30,38 @@ fun WalletSetupScaffold(
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             PolkadotTopBar(navigationAction = rememberTopBarAction(onBackClick))
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = PolkadotTheme.spacings.large),
-                horizontalAlignment = contentAlignment,
-                content = content
-            )
+            WalletSetupBody(contentAlignment = contentAlignment, content = content)
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(PolkadotTheme.spacings.mediumIncreased),
-                verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
-                content = footer
-            )
+            WalletSetupFooter(content = footer)
         }
     }
+}
+
+@Composable
+private fun ColumnScope.WalletSetupBody(
+    contentAlignment: Alignment.Horizontal,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = PolkadotTheme.spacings.large),
+        horizontalAlignment = contentAlignment,
+        content = content
+    )
+}
+
+@Composable
+private fun WalletSetupFooter(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(PolkadotTheme.spacings.mediumIncreased),
+        verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
+        content = content
+    )
 }
 
 @Composable

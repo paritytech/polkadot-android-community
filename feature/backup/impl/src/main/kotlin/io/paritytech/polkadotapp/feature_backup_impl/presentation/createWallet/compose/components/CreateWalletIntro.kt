@@ -42,11 +42,16 @@ fun CreateWalletIntro(state: CreateWalletUiState.Intro, actions: CreateWalletAct
 
         VerticalSpacer { extraLarge }
 
-        PasskeyFact(icon = NovaIcons.Edit, textRes = RCommon.string.create_wallet_fact_nothing_to_write)
-        PasskeyFact(icon = NovaIcons.Cloud, textRes = RCommon.string.create_wallet_fact_password_manager)
-        PasskeyFact(icon = NovaIcons.SyncArrowsOutlined, textRes = RCommon.string.create_wallet_fact_restores_anywhere)
-        PasskeyFact(icon = NovaIcons.Fingerprint, textRes = RCommon.string.create_wallet_fact_fingerprint)
+        PasskeyFacts()
     }
+}
+
+@Composable
+private fun PasskeyFacts() {
+    PasskeyFact(icon = NovaIcons.Edit, textRes = RCommon.string.create_wallet_fact_nothing_to_write)
+    PasskeyFact(icon = NovaIcons.Cloud, textRes = RCommon.string.create_wallet_fact_password_manager)
+    PasskeyFact(icon = NovaIcons.SyncArrowsOutlined, textRes = RCommon.string.create_wallet_fact_restores_anywhere)
+    PasskeyFact(icon = NovaIcons.Fingerprint, textRes = RCommon.string.create_wallet_fact_fingerprint)
 }
 
 @Composable

@@ -23,12 +23,12 @@ sealed interface CreateWalletState {
     data object Finishing : CreateWalletState
 }
 
-fun CreateWalletState.isBusy(): Boolean {
+internal fun CreateWalletState.isBusy(): Boolean {
     return this == CreateWalletState.CreatingPasskey || this == CreateWalletState.Finishing
 }
 
 // Anything that isn't a known passkey outcome, a failed accounts write included, is worth a retry.
-fun Throwable.toPasskeyFailed(): CreateWalletState.PasskeyFailed = when (this) {
+internal fun Throwable.toPasskeyFailed(): CreateWalletState.PasskeyFailed = when (this) {
     PasskeyError.Cancelled -> CreateWalletState.PasskeyFailed.Cancelled
     is PasskeyError.Unavailable -> CreateWalletState.PasskeyFailed.Unavailable
     else -> CreateWalletState.PasskeyFailed.Transient

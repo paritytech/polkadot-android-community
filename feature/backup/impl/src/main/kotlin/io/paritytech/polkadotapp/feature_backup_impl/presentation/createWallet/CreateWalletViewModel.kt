@@ -4,7 +4,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
-import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletResult
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.domain.createWallet.CreateWalletInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureState
@@ -32,16 +31,14 @@ class CreateWalletViewModel @Inject constructor(
         .map { it.toUiState() }
         .stateIn(this, SharingStarted.Eagerly, walletState.value.toUiState())
 
-    override fun onCreatePasskey() = walletState.ensureState<_, CanCreatePasskey>(this, loading = { CreatingPasskey }) {
+    override fun onCreatePasskey() {
+        val current = walletState.value as? CanCreatePasskey ?: return
         if (!interactor.isScreenLockSet()) {
-            walletState.value = PasskeyFailed.NoScreenLock
-            return@ensureState
+            walletState.compareAndSet(current, PasskeyFailed.NoScreenLock)
+            return
         }
 
-        interactor.createPasskeyWallet()
-            .logFailure("Creating the passkey wallet failed")
-            .onSuccess { finish() }
-            .onFailure { walletState.value = it.toPasskeyFailed() }
+        walletState.ensureState<_, CanCreatePasskey>(this, loading = { CreatingPasskey }) { createPasskeyWallet() }
     }
 
     override fun onOpenScreenLockSettings() {
@@ -73,8 +70,15 @@ class CreateWalletViewModel @Inject constructor(
         router.back()
     }
 
+    private suspend fun createPasskeyWallet() {
+        interactor.createPasskeyWallet()
+            .logFailure("Creating the passkey wallet failed")
+            .onSuccess { finish() }
+            .onFailure { walletState.value = it.toPasskeyFailed() }
+    }
+
     private fun finish() {
         walletState.value = Finishing
-        router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletResult.CREATED)
+        router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletPayload.Result.CREATED)
     }
 }
