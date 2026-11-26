@@ -182,6 +182,18 @@ class ClaimUsernameViewModelTest {
         verify(interactor).claimUsername(any(), any())
     }
 
+    @Test
+    fun `a restored wallet shows username recovery without claiming`() = runTest(mainDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onWalletRestored()
+        advanceUntilIdle()
+
+        assertEquals(ClaimUsernameProgress.RECOVERING, viewModel.state.value.progress)
+        verify(interactor, never()).claimUsername(any(), any())
+    }
+
     private suspend fun givenAccounts(initialized: Boolean) {
         whenever(interactor.areAccountsInitialized()).thenReturn(initialized)
     }

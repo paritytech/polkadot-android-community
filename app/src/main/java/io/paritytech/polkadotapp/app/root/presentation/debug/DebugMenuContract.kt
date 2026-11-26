@@ -17,8 +17,6 @@ interface DebugMenuContract {
 
     fun onProductBotsClick()
 
-    fun onRandomizeAccountClick()
-
     fun onOpenSpaBrowserClick()
 
     fun onSpaBrowserUrlEntered(url: String)

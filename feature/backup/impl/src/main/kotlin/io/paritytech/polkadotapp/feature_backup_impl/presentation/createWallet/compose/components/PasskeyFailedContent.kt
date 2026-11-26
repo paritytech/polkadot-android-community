@@ -34,8 +34,8 @@ fun PasskeyFailedContent(state: CreateWalletUiState.PasskeyFailed, actions: Crea
 @Composable
 private fun PasskeyFailedButtons(mainAction: PasskeyFailedAction, actions: CreateWalletActions) {
     when (mainAction) {
-        PasskeyFailedAction.TRY_AGAIN -> MainActionButton(RCommon.string.create_wallet_try_again_action, actions::onCreatePasskey)
-        PasskeyFailedAction.SET_SCREEN_LOCK -> MainActionButton(RCommon.string.create_wallet_set_screen_lock_action, actions::onOpenScreenLockSettings)
+        PasskeyFailedAction.TRY_AGAIN -> MainActionButton(RCommon.string.passkey_try_again_action, actions::onCreatePasskey)
+        PasskeyFailedAction.SET_SCREEN_LOCK -> MainActionButton(RCommon.string.passkey_set_screen_lock_action, actions::onOpenScreenLockSettings)
         PasskeyFailedAction.CONTINUE_WITH_PHRASE -> MainActionButton(RCommon.string.common_continue, actions::onUsePhrase)
     }
 

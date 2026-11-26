@@ -300,7 +300,7 @@ class ClaimUsernameViewModel @Inject constructor(
         }
     }
 
-    override fun onImportedFromBackup() {
+    override fun onWalletRestored() {
         state.update { it.copy(progress = ClaimUsernameProgress.RECOVERING) }
     }
 }

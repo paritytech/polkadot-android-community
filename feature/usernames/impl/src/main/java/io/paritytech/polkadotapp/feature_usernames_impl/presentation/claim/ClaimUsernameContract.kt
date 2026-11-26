@@ -55,5 +55,5 @@ interface ClaimUsernameContract {
 
     fun onWalletCreated()
 
-    fun onImportedFromBackup()
+    fun onWalletRestored()
 }

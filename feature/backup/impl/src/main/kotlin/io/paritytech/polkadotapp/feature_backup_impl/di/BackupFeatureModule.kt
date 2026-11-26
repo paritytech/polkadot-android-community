@@ -9,14 +9,12 @@ import dagger.multibindings.IntoSet
 import io.paritytech.polkadotapp.common.presentation.AppInitializer
 import io.paritytech.polkadotapp.common.presentation.tabs.TabWarningProvider
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
-import io.paritytech.polkadotapp.feature_backup_api.domain.usecase.ImportAccountFromBackupUseCase
 import io.paritytech.polkadotapp.feature_backup_impl.ManualMnemonicInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.RealManualMnemonicInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.data.createWalletBackupJson
 import io.paritytech.polkadotapp.feature_backup_impl.domain.BackupTabWarningProvider
 import io.paritytech.polkadotapp.feature_backup_impl.domain.PasskeyPresenceCheck
 import io.paritytech.polkadotapp.feature_backup_impl.domain.RealWalletBackupStatusService
-import io.paritytech.polkadotapp.feature_backup_impl.domain.usecase.RealImportAccountFromBackupUseCase
 import kotlinx.serialization.json.Json
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -37,9 +35,6 @@ interface BackupFeatureModule {
 
     @Binds
     fun bindManualMnemonicInteractor(impl: RealManualMnemonicInteractor): ManualMnemonicInteractor
-
-    @Binds
-    fun bindImportAccountFromBackupUseCase(impl: RealImportAccountFromBackupUseCase): ImportAccountFromBackupUseCase
 
     @Binds
     @IntoSet

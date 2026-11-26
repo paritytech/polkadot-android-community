@@ -51,7 +51,6 @@ fun DebugMenuScreen(contract: DebugMenuContract) {
         onCopyWalletAccountClick = contract::onCopyWalletAccountClick,
         onCopyWalletMnemonicClick = contract::onCopyWalletMnemonicClick,
         onProductBotsClick = contract::onProductBotsClick,
-        onRandomizeAccountClick = contract::onRandomizeAccountClick,
         onOpenSpaBrowserClick = contract::onOpenSpaBrowserClick,
         onSpaBrowserUrlEntered = contract::onSpaBrowserUrlEntered,
         onSpaBrowserDialogDismissed = contract::onSpaBrowserDialogDismissed,
@@ -71,7 +70,6 @@ private fun DebugMenuScreenInternal(
     onCopyWalletMnemonicClick: () -> Unit,
     onShareLogsClick: () -> Unit,
     onProductBotsClick: () -> Unit,
-    onRandomizeAccountClick: () -> Unit,
     onOpenSpaBrowserClick: () -> Unit,
     onSpaBrowserUrlEntered: (String) -> Unit,
     onSpaBrowserDialogDismissed: () -> Unit,
@@ -149,16 +147,6 @@ private fun DebugMenuScreenInternal(
                 title = stringResource(RCommon.string.debug_menu_open_spa_browser),
                 enabled = true,
                 onClick = onOpenSpaBrowserClick
-            )
-
-            VerticalSpacer { mediumIncreased }
-
-            VerticalSpacer { mediumIncreased }
-
-            DebugMenuItem(
-                title = stringResource(RCommon.string.debug_menu_randomize_account),
-                enabled = true,
-                onClick = onRandomizeAccountClick
             )
 
             VerticalSpacer { mediumIncreased }
@@ -298,7 +286,6 @@ private fun DebugMenuScreenPreview() {
             onCopyWalletMnemonicClick = {},
             onShareLogsClick = {},
             onProductBotsClick = {},
-            onRandomizeAccountClick = {},
             onOpenSpaBrowserClick = {},
             onSpaBrowserUrlEntered = {},
             onSpaBrowserDialogDismissed = {},
