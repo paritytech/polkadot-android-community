@@ -42,4 +42,3 @@ private fun CheckboxWithLabel(text: String, checked: Boolean, enabled: Boolean) 
 
     NovaText(text = text, style = PolkadotTheme.typography.body.large, color = PolkadotTheme.colors.fg.primary)
 }
-
