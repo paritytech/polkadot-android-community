@@ -11,6 +11,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.paritytech.polkadotapp.common.domain.errors.UserCancellation
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -75,6 +76,16 @@ class ContractResultExecutorTest {
         val error = execution.await().exceptionOrNull()
         assertTrue("Expected ActivityResultLostException, got $error", error is ActivityResultLostException)
         verifyReleasedOnce()
+    }
+
+    @Test
+    fun `a result lost to a destroyed activity is a user cancellation`() = runTest {
+        val execution = async(start = CoroutineStart.UNDISPATCHED) { executor.execute() }
+
+        destroyActivity()
+
+        val error = execution.await().exceptionOrNull()
+        assertTrue("Expected a UserCancellation, got $error", error is UserCancellation)
     }
 
     @Test

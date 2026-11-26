@@ -5,13 +5,15 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import io.paritytech.polkadotapp.common.domain.errors.UserCancellation
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
-class ActivityResultLostException(message: String) : IllegalStateException(message)
+// The user left the screen that waited for the result, so callers ignore it like a cancellation.
+class ActivityResultLostException(message: String) : IllegalStateException(message), UserCancellation
 
 abstract class ContractResultExecutor<I, O, T>(
     private val activity: ComponentActivity,
