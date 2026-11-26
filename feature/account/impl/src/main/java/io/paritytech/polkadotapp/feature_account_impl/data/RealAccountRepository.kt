@@ -64,6 +64,10 @@ class RealAccountRepository @Inject constructor(
         return walletAccountFlow.first()
     }
 
+    override suspend fun getWalletMnemonic(): Mnemonic {
+        return accountSecretsStorage.requireMetaAccountPassphrase(getWalletAccount().id)
+    }
+
     override suspend fun getAccountById(id: Long): MetaAccount? {
         return metaAccountDao.getMetaAccount(id)?.toDomain()
     }
