@@ -6,7 +6,6 @@ import io.paritytech.polkadotapp.common.utils.flatRecover
 import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_account_api.data.storage.newaccount.NewAccountStorage
-import io.paritytech.polkadotapp.feature_backup_api.domain.usecase.TryRecoverFromBackupAndCreateAccountUseCase
 import io.paritytech.polkadotapp.feature_usernames_api.data.LocalUsernameStorage
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.AccountOnboardingStatus
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
@@ -22,7 +21,7 @@ import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.ClaimUserna
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.UsernameAvailabilityState
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.UsernameClaimResult
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.CreateClaimParamsUseCase
-import io.paritytech.polkadotapp.tools_backup_api.domain.model.BackupOutcome
+import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -32,9 +31,9 @@ interface UsernamesClaimInteractor {
 
     suspend fun claimUsername(username: Username, preferredDigits: String): ClaimUsernameOutcome
 
-    suspend fun tryRecoverBackupOrCreateAccount(): Result<BackupOutcome>
-
     suspend fun areAccountsInitialized(): Boolean
+
+    fun isPasskeyWalletAvailable(): Boolean
 
     fun observeAccountOnboardingStatus(): Flow<AccountOnboardingStatus>
 
@@ -51,14 +50,10 @@ class RealUsernamesClaimInteractor @Inject constructor(
     private val queuedClaimStorage: QueuedClaimStorage,
     private val createClaimParamsUseCase: CreateClaimParamsUseCase,
     private val observeAccountOnboardingStatusUseCase: ObserveAccountOnboardingStatusUseCase,
-    private val tryRecoverFromBackupAndCreateAccountUseCase: TryRecoverFromBackupAndCreateAccountUseCase,
+    private val walletPasskeysService: WalletPasskeysService,
     private val accountRepository: AccountRepository,
     private val recoverUsernameUseCase: RecoverUsernameUseCase,
 ) : UsernamesClaimInteractor {
-    override suspend fun tryRecoverBackupOrCreateAccount(): Result<BackupOutcome> {
-        return tryRecoverFromBackupAndCreateAccountUseCase().mapError(Throwable::toUsernameFlowError)
-    }
-
     override suspend fun checkUsernameAvailable(username: Username): Result<UsernameAvailabilityState> {
         return availabilityOf(username).flatRecover { error ->
             // Attestation blips clear on the next challenge, so spend exactly one more attempt
@@ -127,6 +122,8 @@ class RealUsernamesClaimInteractor @Inject constructor(
     override suspend fun areAccountsInitialized(): Boolean {
         return accountRepository.areAccountsInitialized()
     }
+
+    override fun isPasskeyWalletAvailable(): Boolean = walletPasskeysService.isAvailable()
 
     override fun observeAccountOnboardingStatus() = observeAccountOnboardingStatusUseCase()
 

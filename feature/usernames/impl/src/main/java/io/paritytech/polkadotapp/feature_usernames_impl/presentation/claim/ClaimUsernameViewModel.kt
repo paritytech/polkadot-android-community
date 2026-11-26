@@ -2,7 +2,6 @@ package io.paritytech.polkadotapp.feature_usernames_impl.presentation.claim
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
-import io.paritytech.polkadotapp.feature_backup_api.presentation.BackupFoundPayload
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.AccountOnboardingStatus
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 import io.paritytech.polkadotapp.feature_usernames_api.presentation.MIN_USERNAME_LENGTH
@@ -13,7 +12,6 @@ import io.paritytech.polkadotapp.feature_usernames_impl.domain.interactor.Userna
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.ClaimUsernameOutcome
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.UsernameAvailabilityState
 import io.paritytech.polkadotapp.feature_usernames_impl.presentation.UsernamesRouter
-import io.paritytech.polkadotapp.tools_backup_api.domain.model.BackupOutcome
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -167,27 +165,16 @@ class ClaimUsernameViewModel @Inject constructor(
             if (interactor.areAccountsInitialized()) {
                 claimUsername(ClaimUsernameProgress.CREATING)
             } else {
-                state.update { it.copy(progress = ClaimUsernameProgress.CLAIMING) }
-
-                interactor.tryRecoverBackupOrCreateAccount()
-                    .onSuccess { handleOutcome(it) }
-                    .onFailure { error -> applyFieldError(error) }
+                openWalletCreation()
             }
         }
     }
 
-    private fun handleOutcome(outcome: BackupOutcome) {
-        when (outcome) {
-            BackupOutcome.Created,
-            BackupOutcome.AccountsCreatedButBackupFailed,
-            BackupOutcome.NoNeedToBackup -> claimUsername(ClaimUsernameProgress.CREATING)
-
-            is BackupOutcome.ExistingBackupFound -> {
-                state.update { it.copy(progress = ClaimUsernameProgress.NONE) }
-                router.openBackupFound(
-                    BackupFoundPayload(outcome.createdAt, outcome.accountId.value)
-                )
-            }
+    private fun openWalletCreation() {
+        if (interactor.isPasskeyWalletAvailable()) {
+            router.openCreateWallet()
+        } else {
+            router.openWriteDownPhrase()
         }
     }
 
@@ -307,7 +294,7 @@ class ClaimUsernameViewModel @Inject constructor(
         router.openPrivacyPolicy()
     }
 
-    override fun onBackupOverridden() {
+    override fun onWalletCreated() {
         if (meetsMinimumLength(state.value.username)) {
             claimUsername(ClaimUsernameProgress.CREATING)
         }

@@ -6,4 +6,8 @@ interface BackupRouter : ReturnableRouter {
     fun openSyncSettings()
 
     fun openRecoverMnemonic()
+
+    fun openWriteDownPhrase()
+
+    fun openScreenLockSettings()
 }

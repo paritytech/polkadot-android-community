@@ -132,6 +132,79 @@ class ClaimUsernameViewModelTest {
         verify(router, never()).openClaimUnavailable()
     }
 
+    @Test
+    fun `existing accounts claim right away without opening wallet creation`() = runTest(mainDispatcher) {
+        givenAccounts(initialized = true)
+        givenClaimSucceeds()
+
+        claimWith(createViewModel())
+
+        verify(interactor).claimUsername(any(), any())
+        verifyNoWalletCreationOpened()
+    }
+
+    @Test
+    fun `no accounts with passkeys available opens Create wallet`() = runTest(mainDispatcher) {
+        givenAccounts(initialized = false)
+        givenPasskeyWalletAvailable(true)
+        givenUsernameAvailable()
+
+        claimWith(createViewModel())
+
+        verify(router).openCreateWallet()
+        verify(router, never()).openWriteDownPhrase()
+        verify(interactor, never()).claimUsername(any(), any())
+    }
+
+    @Test
+    fun `no accounts without passkeys opens Write down phrase`() = runTest(mainDispatcher) {
+        givenAccounts(initialized = false)
+        givenPasskeyWalletAvailable(false)
+        givenUsernameAvailable()
+
+        claimWith(createViewModel())
+
+        verify(router).openWriteDownPhrase()
+        verify(router, never()).openCreateWallet()
+        verify(interactor, never()).claimUsername(any(), any())
+    }
+
+    @Test
+    fun `a created wallet claims the username`() = runTest(mainDispatcher) {
+        givenClaimSucceeds()
+        val viewModel = createViewModel()
+        viewModel.onUsernameChanged(USERNAME)
+        advanceUntilIdle()
+
+        viewModel.onWalletCreated()
+        advanceUntilIdle()
+
+        verify(interactor).claimUsername(any(), any())
+    }
+
+    private suspend fun givenAccounts(initialized: Boolean) {
+        whenever(interactor.areAccountsInitialized()).thenReturn(initialized)
+    }
+
+    private fun givenPasskeyWalletAvailable(available: Boolean) {
+        whenever(interactor.isPasskeyWalletAvailable()).thenReturn(available)
+    }
+
+    private suspend fun givenUsernameAvailable() {
+        whenever(interactor.checkUsernameAvailable(any()))
+            .thenReturn(Result.success(UsernameAvailabilityState.Available(emptyList())))
+    }
+
+    private suspend fun givenClaimSucceeds() {
+        givenUsernameAvailable()
+        whenever(interactor.claimUsername(any(), any())).thenReturn(ClaimUsernameOutcome.Claimed)
+    }
+
+    private fun verifyNoWalletCreationOpened() {
+        verify(router, never()).openCreateWallet()
+        verify(router, never()).openWriteDownPhrase()
+    }
+
     private suspend fun givenClaimFails(error: UsernameFlowError) {
         whenever(interactor.areAccountsInitialized()).thenReturn(true)
         whenever(interactor.checkUsernameAvailable(any()))

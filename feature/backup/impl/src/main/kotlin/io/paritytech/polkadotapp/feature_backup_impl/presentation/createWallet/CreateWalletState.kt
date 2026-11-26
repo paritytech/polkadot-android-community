@@ -1,0 +1,35 @@
+package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet
+
+import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+
+sealed interface CreateWalletState {
+    sealed interface CanCreatePasskey : CreateWalletState
+
+    data object Intro : CanCreatePasskey
+
+    data object CreatingPasskey : CreateWalletState
+
+    sealed interface PasskeyFailed : CreateWalletState {
+        data object Cancelled : PasskeyFailed, CanCreatePasskey
+
+        data object Transient : PasskeyFailed, CanCreatePasskey
+
+        // Resuming with a lock set starts creation again, so this is a CanCreatePasskey too.
+        data object NoScreenLock : PasskeyFailed, CanCreatePasskey
+
+        data object Unavailable : PasskeyFailed
+    }
+
+    data object Finishing : CreateWalletState
+}
+
+fun CreateWalletState.isBusy(): Boolean {
+    return this == CreateWalletState.CreatingPasskey || this == CreateWalletState.Finishing
+}
+
+// Anything that isn't a known passkey outcome, a failed accounts write included, is worth a retry.
+fun Throwable.toPasskeyFailed(): CreateWalletState.PasskeyFailed = when (this) {
+    PasskeyError.Cancelled -> CreateWalletState.PasskeyFailed.Cancelled
+    is PasskeyError.Unavailable -> CreateWalletState.PasskeyFailed.Unavailable
+    else -> CreateWalletState.PasskeyFailed.Transient
+}

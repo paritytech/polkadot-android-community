@@ -6,7 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.common.presentation.screens.BaseComposeFragment
-import io.paritytech.polkadotapp.feature_backup_api.presentation.BackupFoundPayload
+import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
+import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletResult
 import io.paritytech.polkadotapp.feature_backup_api.presentation.RecoverOptionsPayload
 import io.paritytech.polkadotapp.feature_usernames_impl.presentation.claim.compose.PickUsernameScreen
 
@@ -22,10 +23,9 @@ class ClaimUsernameFragment : BaseComposeFragment<ClaimUsernameViewModel>() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        observeResult<BackupFoundPayload.Result>(BackupFoundPayload.REQUEST_KEY) { result ->
+        observeResult<CreateWalletResult>(CreateWalletPayload.REQUEST_KEY) { result ->
             when (result) {
-                BackupFoundPayload.Result.OVERRIDDEN -> viewModel.onBackupOverridden()
-                BackupFoundPayload.Result.RECOVERED -> viewModel.onImportedFromBackup()
+                CreateWalletResult.CREATED -> viewModel.onWalletCreated()
             }
         }
 

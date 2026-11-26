@@ -94,11 +94,24 @@
     <string name="username_error_verification_busy">Device verification is temporarily unavailable. Try again in a moment.</string>
     <string name="username_error_unknown">Couldn\'t check this username. Try again.</string>
 
-    <string name="backup_found_title">We found an existing backup</string>
-    <string name="backup_found_description">Restore from the existing backup or remove it and create a new one</string>
-    <string name="backup_found_date_created">Created</string>
-    <string name="backup_found_recover_action">Recover this backup</string>
-    <string name="backup_found_remove_action">Replace with a new backup</string>
+    <string name="create_wallet_intro_title">Create a passkey</string>
+    <string name="create_wallet_intro_description">Your phone will ask you to create one. Your wallet lives in it.</string>
+    <string name="create_wallet_fact_nothing_to_write">Nothing to write down</string>
+    <string name="create_wallet_fact_password_manager">Kept by Google Password Manager</string>
+    <string name="create_wallet_fact_restores_anywhere">Restores your wallet anywhere</string>
+    <string name="create_wallet_fact_fingerprint">Confirm with your fingerprint</string>
+    <string name="create_wallet_create_passkey_action">Create passkey</string>
+    <string name="create_wallet_failed_title">Couldn\'t create a passkey</string>
+    <string name="create_wallet_failed_cancelled">You closed the passkey window.</string>
+    <string name="create_wallet_failed_transient">Check your connection and try again.</string>
+    <string name="create_wallet_failed_no_screen_lock">This phone has no screen lock.</string>
+    <string name="create_wallet_failed_unavailable">Passkeys aren\'t available on this phone. You\'ll get a recovery phrase instead.</string>
+    <string name="create_wallet_try_again_action">Try again</string>
+    <string name="create_wallet_set_screen_lock_action">Set a screen lock</string>
+    <string name="create_wallet_use_phrase_action">Continue with a recovery phrase</string>
+    <string name="write_down_phrase_title">Write down your recovery phrase</string>
+    <string name="write_down_phrase_description">It\'s the only way to restore your wallet. Write the 12 words on paper, in order.</string>
+    <string name="write_down_phrase_confirmation">I\'ve written down my recovery phrase.</string>
     <string name="backup_not_found_error">No backup was found in Google Drive. Recover with your recovery phrase instead.</string>
     <string name="backup_corrupted_error">This backup is damaged and can\'t be read. Recover with your recovery phrase instead.</string>
     <string name="backup_error_wrong_mnemonic">Those words don\'t match your recovery phrase. Try again.</string>
@@ -130,11 +143,6 @@
 
     <string name="integrity_failed_title">App safety check failed</string>
     <string name="integrity_failed_description">We couldn\'t confirm that this app is safe to use on this device</string>
-
-    <string name="backup_override_title">Replacing this backup is permanent.</string>
-    <string name="backup_override_description">The account, money, collectables and all information tied to this backup will be lost unless you\'ve already written down the recovery phrase.</string>
-    <string name="backup_override_confirmation">I\'ve written down the recovery phrase for the old account.</string>
-    <string name="backup_override_continue_action">Replace backup</string>
 
     <string name="authentication_title">Verify it\'s you</string>
     <string name="authentication_description">Use your device screen lock to verify it\'s you</string>

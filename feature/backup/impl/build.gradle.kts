@@ -25,6 +25,7 @@ dependencies {
     implementation(project(":chains"))
     implementation(project(":feature:account:api"))
     implementation(project(":tools:backup:api"))
+    implementation(project(":tools:biometrics:api"))
     implementation(project(":tools:auth:api"))
     implementation(project(":feature:chain-resources:api"))
 
