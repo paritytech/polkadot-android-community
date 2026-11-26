@@ -24,10 +24,7 @@ fun RecoverOptionsList(state: RecoverOptionsUiState.Options, actions: RecoverOpt
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(
-                vertical = PolkadotTheme.spacings.large,
-                horizontal = PolkadotTheme.spacings.mediumIncreased
-            )
+            .padding(vertical = PolkadotTheme.spacings.large, horizontal = PolkadotTheme.spacings.mediumIncreased)
     ) {
         if (state.isPasskeyRestoreAvailable) {
             PasskeyRestoreOption(onClick = actions::onRestoreFromPasskey)
