@@ -2,10 +2,6 @@ package io.paritytech.polkadotapp.tools_backup_impl.data.passkey
 
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.credentials.Credential
-import androidx.credentials.CredentialManager
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PrepareGetCredentialResponse
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -20,39 +16,36 @@ import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.MalformedWebAuthnResponseException
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.WebAuthnCredentialManager
 import javax.inject.Inject
 
 class PasskeyCredentials @Inject constructor(
     private val contextManager: ContextManager,
     private val registrationLauncher: PasskeyRegistrationLauncher,
-    private val credentialManager: CredentialManager,
+    private val webAuthnCredentialManager: WebAuthnCredentialManager,
     private val requests: PasskeyRequests,
 ) {
     suspend fun register(createdAt: Timestamp): Result<PasskeyOutput> {
-        val registrationJson = requests.registrationJson(createdAt)
+        val options = requests.creationOptions(createdAt)
 
-        return registrationLauncher.launch(registrationJson).flatMap(requests::parseRegistration)
+        return registrationLauncher.launch(options).flatMap(requests::registrationOutput)
     }
 
     suspend fun assert(allowed: PasskeyCredentialId?): Result<PasskeyOutput> {
-        val assertionOption = GetPublicKeyCredentialOption(requests.assertionJson(allowed))
-        val request = GetCredentialRequest(listOf(assertionOption))
+        val options = requests.assertionOptions(allowed)
 
-        return runCancellableCatching { credentialManager.getCredential(contextManager.requireActivity(), request) }
+        return runCancellableCatching { contextManager.requireActivity() }
+            .flatMap { activity -> webAuthnCredentialManager.getPasskey(activity, options) }
             .mapError(::credentialManagerError)
-            .map { response -> authenticationResponseJson(response.credential) }
-            .flatMap(requests::parseAssertion)
+            .flatMap(requests::assertionOutput)
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     suspend fun prepare(id: PasskeyCredentialId): Result<PasskeyPresence> {
-        val presenceOption = GetPublicKeyCredentialOption(requests.presenceJson(id))
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(presenceOption)
-            .setPreferImmediatelyAvailableCredentials(true)
-            .build()
+        val options = requests.presenceOptions(id)
 
-        return runCancellableCatching { credentialManager.prepareGetCredential(request) }
+        return webAuthnCredentialManager.preparePasskey(options)
             .mapError(::credentialManagerError)
             .flatMap { response -> passkeyPresence(response, id) }
     }
@@ -69,13 +62,10 @@ internal fun passkeyPresence(response: PrepareGetCredentialResponse, id: Passkey
 
 internal fun credentialManagerError(error: Throwable): PasskeyError {
     return when (error) {
+        is MalformedWebAuthnResponseException -> PasskeyError.Unavailable(error)
         is NoCredentialException -> PasskeyError.NotFound
         is GetCredentialCancellationException -> PasskeyError.Cancelled
         is GetCredentialUnsupportedException, is GetCredentialProviderConfigurationException -> PasskeyError.Unavailable(error)
         else -> PasskeyError.Transient(error)
     }
-}
-
-private fun authenticationResponseJson(credential: Credential): String {
-    return (credential as? PublicKeyCredential)?.authenticationResponseJson.orEmpty()
 }

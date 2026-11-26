@@ -59,6 +59,7 @@ dependencies {
     implementation(project(":chains"))
     implementation(project(":tools:common"))
     implementation(project(":tools:auth:api"))
+    implementation(project(":tools:passkeys-webauthn"))
 
     implementation(libs.google.play.services.auth)
     implementation(libs.google.api.client)

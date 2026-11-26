@@ -36,7 +36,8 @@ class WalletBackupStoreTest {
     private val storageFactory = mockk<SingleValueStorageFactory> {
         every { preferences<String>("wallet_backup", any(), any()) } returns storage
     }
-    private val store = WalletBackupStore(storageFactory)
+    private val json = createWalletBackupJson()
+    private val store = WalletBackupStore(storageFactory, json)
 
     @Test
     fun `a missing record reads as an imported phrase`() = runTest {
@@ -102,7 +103,7 @@ class WalletBackupStoreTest {
 
     @Test
     fun `a check and a confirmation leave phrase records untouched`() = runTest {
-        storedJson.value = WalletBackup.GeneratedPhrase.encodeToJson()
+        storedJson.value = json.encodeWalletBackup(WalletBackup.GeneratedPhrase)
 
         store.recordPasskeyCheck(passkeyId, laterCheck).getOrThrow()
         store.confirmPhrase().getOrThrow()

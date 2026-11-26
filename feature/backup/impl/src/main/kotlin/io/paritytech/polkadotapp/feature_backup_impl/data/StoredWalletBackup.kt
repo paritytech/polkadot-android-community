@@ -7,16 +7,16 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
-private val walletBackupJson: Json = Json { ignoreUnknownKeys = true }
+internal fun createWalletBackupJson(): Json = Json { ignoreUnknownKeys = true }
 
-internal fun WalletBackup.encodeToJson(): String {
-    val stored = toStored()
+internal fun Json.encodeWalletBackup(backup: WalletBackup): String {
+    val stored = backup.toStored()
 
-    return walletBackupJson.encodeToString(StoredWalletBackup.serializer(), stored)
+    return encodeToString(StoredWalletBackup.serializer(), stored)
 }
 
-internal fun decodeWalletBackup(json: String): Result<WalletBackup> = runCatching {
-    walletBackupJson.decodeFromString(StoredWalletBackup.serializer(), json).toDomain()
+internal fun Json.decodeWalletBackup(text: String): Result<WalletBackup> = runCatching {
+    decodeFromString(StoredWalletBackup.serializer(), text).toDomain()
 }
 
 @Serializable

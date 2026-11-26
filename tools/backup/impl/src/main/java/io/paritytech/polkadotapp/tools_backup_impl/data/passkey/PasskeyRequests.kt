@@ -1,8 +1,5 @@
 package io.paritytech.polkadotapp.tools_backup_impl.data.passkey
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.paritytech.polkadotapp.common.domain.model.Timestamp
 import io.paritytech.polkadotapp.common.utils.blake2b256
@@ -11,8 +8,24 @@ import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnAttestation
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnAttestationResponse
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnAuthenticationResponse
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnAuthenticatorSelection
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnCreationOptions
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnCredentialDescriptor
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnCredentialParameters
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnCredentialType
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnExtensionInputs
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnExtensionOutputs
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnPrfInputs
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnPrfValues
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnRegistrationResponse
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnRelyingParty
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnRequestOptions
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnRequirement
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnUser
 import java.security.SecureRandom
-import java.util.Base64
 import javax.inject.Inject
 
 class PasskeyConfig(val rpId: String, val prfSalt: ByteArray)
@@ -20,13 +33,14 @@ class PasskeyConfig(val rpId: String, val prfSalt: ByteArray)
 class PasskeyOutput(val passkeyId: PasskeyCredentialId, val prfOutput: ByteArray)
 
 private const val WALLET_PRF_SALT_LABEL = "polkadot-app/wallet-entropy/v1"
+private const val RELYING_PARTY_NAME = "Polkadot App"
 private const val PASSKEY_NAME_PREFIX = "Polkadot App wallet · "
 private const val CHALLENGE_SIZE = 32
 private const val USER_ID_SIZE = 16
 private const val PRF_OUTPUT_SIZE = 32
 private const val ES256 = -7
 private const val RS256 = -257
-private const val TIMEOUT_MILLIS = 60_000
+private const val TIMEOUT_MILLIS = 60_000L
 
 // authenticatorData = rpIdHash (32) | flags (1) | signCount (4) | AAGUID (16) | ...
 private const val AAGUID_START = 37
@@ -43,114 +57,83 @@ class PasskeyRequests @Inject constructor(
 ) {
     private val random = SecureRandom()
 
-    fun registrationJson(createdAt: Timestamp): String {
-        return JsonObject().apply {
-            addProperty("challenge", randomBytes(CHALLENGE_SIZE).encodeBase64Url())
-            add("rp", relyingParty())
-            add("user", datedUser(createdAt))
-            add("pubKeyCredParams", publicKeyAlgorithms())
-            addProperty("timeout", TIMEOUT_MILLIS)
-            addProperty("attestation", "none")
-            add("authenticatorSelection", requiredAuthenticatorSelection())
-            add("extensions", prfExtension())
-        }.toString()
+    fun creationOptions(createdAt: Timestamp): WebAuthnCreationOptions {
+        return WebAuthnCreationOptions(
+            rp = WebAuthnRelyingParty(id = config.rpId, name = RELYING_PARTY_NAME),
+            user = datedUser(createdAt),
+            challenge = randomBytes(CHALLENGE_SIZE),
+            pubKeyCredParams = listOf(publicKeyAlgorithm(ES256), publicKeyAlgorithm(RS256)),
+            timeout = TIMEOUT_MILLIS,
+            attestation = WebAuthnAttestation.NONE,
+            authenticatorSelection = requiredAuthenticatorSelection(),
+            extensions = prfExtension(),
+        )
     }
 
-    fun assertionJson(allowed: PasskeyCredentialId?): String {
-        val request = assertionRequest(userVerification = "required")
-        if (allowed != null) request.add("allowCredentials", allowedCredentials(allowed))
-        request.add("extensions", prfExtension())
-        return request.toString()
+    fun assertionOptions(allowed: PasskeyCredentialId?): WebAuthnRequestOptions {
+        val allowCredentials = allowed?.let(::allowOnly)
+
+        return requestOptions(WebAuthnRequirement.REQUIRED, allowCredentials, prfExtension())
     }
 
-    fun presenceJson(id: PasskeyCredentialId): String {
-        val request = assertionRequest(userVerification = "preferred")
-        request.add("allowCredentials", allowedCredentials(id))
-        return request.toString()
+    fun presenceOptions(id: PasskeyCredentialId): WebAuthnRequestOptions {
+        return requestOptions(WebAuthnRequirement.PREFERRED, allowOnly(id), extensions = null)
     }
 
-    fun parseRegistration(json: String): Result<PasskeyOutput> {
-        return readPasskeyResponse(json).flatMap(::toRegistrationOutput)
+    fun registrationOutput(response: WebAuthnRegistrationResponse): Result<PasskeyOutput> {
+        return runCancellableCatching { registrationAuthenticatorData(response.response) }
+            .mapError { PasskeyError.Unavailable(it) }
+            .flatMap(::requireGooglePasswordManager)
+            .flatMap { passkeyOutput(response.id, response.clientExtensionResults) }
     }
 
-    fun parseAssertion(json: String): Result<PasskeyOutput> {
-        return readPasskeyResponse(json).flatMap(::toPasskeyOutput)
+    fun assertionOutput(response: WebAuthnAuthenticationResponse): Result<PasskeyOutput> {
+        return passkeyOutput(response.id, response.clientExtensionResults)
     }
 
-    private fun datedUser(createdAt: Timestamp): JsonObject {
+    private fun datedUser(createdAt: Timestamp): WebAuthnUser {
         val name = PASSKEY_NAME_PREFIX + formatPasskeyDate(createdAt)
-        return JsonObject().apply {
-            addProperty("id", randomBytes(USER_ID_SIZE).encodeBase64Url())
-            addProperty("name", name)
-            addProperty("displayName", name)
-        }
+        return WebAuthnUser(id = randomBytes(USER_ID_SIZE), name = name, displayName = name)
     }
 
-    private fun assertionRequest(userVerification: String): JsonObject = JsonObject().apply {
-        addProperty("challenge", randomBytes(CHALLENGE_SIZE).encodeBase64Url())
-        addProperty("rpId", config.rpId)
-        addProperty("userVerification", userVerification)
-        addProperty("timeout", TIMEOUT_MILLIS)
-    }
+    private fun requestOptions(
+        userVerification: WebAuthnRequirement,
+        allowCredentials: List<WebAuthnCredentialDescriptor>?,
+        extensions: WebAuthnExtensionInputs?,
+    ): WebAuthnRequestOptions = WebAuthnRequestOptions(
+        rpId = config.rpId,
+        challenge = randomBytes(CHALLENGE_SIZE),
+        timeout = TIMEOUT_MILLIS,
+        userVerification = userVerification,
+        allowCredentials = allowCredentials,
+        extensions = extensions,
+    )
 
-    private fun prfExtension(): JsonObject {
-        val eval = JsonObject().apply { addProperty("first", config.prfSalt.encodeBase64Url()) }
-        val prf = JsonObject().apply { add("eval", eval) }
-        return JsonObject().apply { add("prf", prf) }
-    }
-
-    private fun relyingParty(): JsonObject = JsonObject().apply {
-        addProperty("id", config.rpId)
-        addProperty("name", "Polkadot App")
+    private fun prfExtension(): WebAuthnExtensionInputs {
+        val eval = WebAuthnPrfValues(first = config.prfSalt)
+        return WebAuthnExtensionInputs(prf = WebAuthnPrfInputs(eval))
     }
 
     private fun randomBytes(size: Int): ByteArray = ByteArray(size).also(random::nextBytes)
 }
 
-private class PasskeyResponse(
-    val id: String?,
-    val authenticatorData: ByteArray?,
-    val prfOutput: ByteArray?,
-)
-
-private fun allowedCredentials(id: PasskeyCredentialId): JsonArray {
-    val allowedCredential = JsonObject().apply {
-        addProperty("type", "public-key")
-        addProperty("id", id.base64Url)
-    }
-    return JsonArray().apply { add(allowedCredential) }
+private fun allowOnly(id: PasskeyCredentialId): List<WebAuthnCredentialDescriptor> {
+    return listOf(WebAuthnCredentialDescriptor(WebAuthnCredentialType.PUBLIC_KEY, id.base64Url))
 }
 
-private fun publicKeyAlgorithms(): JsonArray = JsonArray().apply {
-    add(publicKeyAlgorithm(ES256))
-    add(publicKeyAlgorithm(RS256))
+private fun publicKeyAlgorithm(algorithm: Int): WebAuthnCredentialParameters {
+    return WebAuthnCredentialParameters(WebAuthnCredentialType.PUBLIC_KEY, algorithm)
 }
 
-private fun publicKeyAlgorithm(algorithm: Int): JsonObject = JsonObject().apply {
-    addProperty("type", "public-key")
-    addProperty("alg", algorithm)
+private fun requiredAuthenticatorSelection(): WebAuthnAuthenticatorSelection {
+    return WebAuthnAuthenticatorSelection(
+        residentKey = WebAuthnRequirement.REQUIRED,
+        userVerification = WebAuthnRequirement.REQUIRED,
+    )
 }
 
-private fun requiredAuthenticatorSelection(): JsonObject = JsonObject().apply {
-    addProperty("residentKey", "required")
-    addProperty("userVerification", "required")
-}
-
-private fun toRegistrationOutput(response: PasskeyResponse): Result<PasskeyOutput> {
-    return requireGooglePasswordManager(response.authenticatorData).flatMap { toPasskeyOutput(response) }
-}
-
-private fun toPasskeyOutput(response: PasskeyResponse): Result<PasskeyOutput> {
-    val id = response.id ?: return Result.failure(unavailableError("Expected a credential id, got none"))
-
-    return requirePrfOutput(response.prfOutput).map { prfOutput -> PasskeyOutput(PasskeyCredentialId(id), prfOutput) }
-}
-
-private fun requirePrfOutput(output: ByteArray?): Result<ByteArray> {
-    if (output == null) return Result.failure(unavailableError("Expected a $PRF_OUTPUT_SIZE-byte PRF output, got none"))
-    if (output.size == PRF_OUTPUT_SIZE) return Result.success(output)
-
-    return Result.failure(unavailableError("Expected a $PRF_OUTPUT_SIZE-byte PRF output, got ${output.size} bytes"))
+private fun registrationAuthenticatorData(response: WebAuthnAttestationResponse): ByteArray? {
+    return response.authenticatorData ?: response.attestationObject?.let(::authDataFromAttestationObject)
 }
 
 private fun requireGooglePasswordManager(authenticatorData: ByteArray?): Result<Unit> {
@@ -160,25 +143,19 @@ private fun requireGooglePasswordManager(authenticatorData: ByteArray?): Result<
     return Result.failure(unavailableError("Expected the AAGUID $GOOGLE_PASSWORD_MANAGER_AAGUID, got $aaguid"))
 }
 
-private fun readPasskeyResponse(json: String): Result<PasskeyResponse> {
-    return runCancellableCatching {
-        val credential = JsonParser.parseString(json).asJsonObject
-        val prfResults = credential.objectAt("clientExtensionResults", "prf", "results")
-        PasskeyResponse(
-            id = credential.stringAt("id"),
-            authenticatorData = registrationAuthenticatorData(credential),
-            prfOutput = prfResults?.stringAt("first")?.decodeBase64Url(),
-        )
-    }.mapError { PasskeyError.Unavailable(it) }
+private fun passkeyOutput(id: String, outputs: WebAuthnExtensionOutputs): Result<PasskeyOutput> {
+    if (id.isEmpty()) return Result.failure(unavailableError("Expected a credential id, got none"))
+
+    val prfOutput = outputs.prf?.results?.first
+
+    return requirePrfOutput(prfOutput).map { output -> PasskeyOutput(PasskeyCredentialId(id), output) }
 }
 
-private fun registrationAuthenticatorData(credential: JsonObject): ByteArray? {
-    val response = credential.objectAt("response") ?: return null
-    val authenticatorData = response.stringAt("authenticatorData")?.decodeBase64Url()
+private fun requirePrfOutput(output: ByteArray?): Result<ByteArray> {
+    if (output == null) return Result.failure(unavailableError("Expected a $PRF_OUTPUT_SIZE-byte PRF output, got none"))
+    if (output.size == PRF_OUTPUT_SIZE) return Result.success(output)
 
-    return authenticatorData ?: response.stringAt("attestationObject")
-        ?.decodeBase64Url()
-        ?.let(::authDataFromAttestationObject)
+    return Result.failure(unavailableError("Expected a $PRF_OUTPUT_SIZE-byte PRF output, got ${output.size} bytes"))
 }
 
 private fun aaguidHex(authenticatorData: ByteArray): String? {
@@ -187,18 +164,6 @@ private fun aaguidHex(authenticatorData: ByteArray): String? {
     return authenticatorData.copyOfRange(AAGUID_START, AAGUID_END).toHexString()
 }
 
-private fun JsonObject.objectAt(vararg path: String): JsonObject? {
-    return path.fold<String, JsonObject?>(this) { current, key -> current?.get(key)?.takeIf { it.isJsonObject }?.asJsonObject }
-}
-
-private fun JsonObject.stringAt(key: String): String? {
-    return get(key)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotEmpty() }
-}
-
 private fun unavailableError(message: String): PasskeyError {
     return PasskeyError.Unavailable(IllegalStateException(message))
 }
-
-private fun ByteArray.encodeBase64Url(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(this)
-
-private fun String.decodeBase64Url(): ByteArray = Base64.getUrlDecoder().decode(this)

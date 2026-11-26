@@ -19,23 +19,23 @@ import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
 class PasskeyRegistrationExecutor(
     activity: ComponentActivity,
     private val registration: PendingIntent,
-) : ContractResultExecutor<IntentSenderRequest, ActivityResult, String>(
+) : ContractResultExecutor<IntentSenderRequest, ActivityResult, PublicKeyCredential>(
     activity,
     ActivityResultContracts.StartIntentSenderForResult(),
 ) {
     override fun createInput(): IntentSenderRequest = IntentSenderRequest.Builder(registration).build()
 
-    override fun handleResult(result: ActivityResult): Result<String> {
+    override fun handleResult(result: ActivityResult): Result<PublicKeyCredential> {
         val data = result.data ?: return Result.failure(PasskeyError.Cancelled)
 
-        return runCancellableCatching { registrationResponseJson(data) }
+        return runCancellableCatching { registrationCredential(data) }
             .mapError { PasskeyError.Unavailable(it) }
             .flatten()
     }
 }
 
 // Deserializing a malformed extra throws; the caller reports that as Unavailable instead of crashing.
-private fun registrationResponseJson(data: Intent): Result<String> {
+private fun registrationCredential(data: Intent): Result<PublicKeyCredential> {
     val errorBytes = data.getByteArrayExtra(Fido.FIDO2_KEY_ERROR_EXTRA)
     if (errorBytes != null) return Result.failure(AuthenticatorErrorResponse.deserializeFromBytes(errorBytes).toPasskeyError())
 
@@ -44,7 +44,7 @@ private fun registrationResponseJson(data: Intent): Result<String> {
     val errorResponse = credential.response as? AuthenticatorErrorResponse
     if (errorResponse != null) return Result.failure(errorResponse.toPasskeyError())
 
-    return Result.success(credential.toJson())
+    return Result.success(credential)
 }
 
 private fun AuthenticatorErrorResponse.toPasskeyError(): PasskeyError {

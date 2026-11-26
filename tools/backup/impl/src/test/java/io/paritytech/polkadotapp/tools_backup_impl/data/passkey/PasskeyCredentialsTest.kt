@@ -1,6 +1,6 @@
 package io.paritytech.polkadotapp.tools_backup_impl.data.passkey
 
-import androidx.credentials.CredentialManager
+import androidx.activity.ComponentActivity
 import androidx.credentials.PrepareGetCredentialResponse
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -19,6 +19,8 @@ import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.MalformedWebAuthnResponseException
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.WebAuthnCredentialManager
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -32,13 +34,16 @@ class PasskeyCredentialsTest {
     private val passkeyId = PasskeyCredentialId(CREDENTIAL_ID)
     private val prfOutput = ByteArray(32) { 9 }
 
-    private val contextManager = mockk<ContextManager>()
+    private val activity = mockk<ComponentActivity>()
+    private val contextManager = mockk<ContextManager> {
+        every { requireActivity() } returns activity
+    }
     private val registrationLauncher = mockk<PasskeyRegistrationLauncher>()
-    private val credentialManager = mockk<CredentialManager>()
+    private val webAuthnCredentialManager = mockk<WebAuthnCredentialManager>()
     private val credentials = PasskeyCredentials(
         contextManager = contextManager,
         registrationLauncher = registrationLauncher,
-        credentialManager = credentialManager,
+        webAuthnCredentialManager = webAuthnCredentialManager,
         requests = PasskeyRequests(walletPasskeyConfig("wallet.example.org")),
     )
 
@@ -59,7 +64,28 @@ class PasskeyCredentialsTest {
         val error = credentials.register(CREATED_AT).exceptionOrNull()
 
         assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
-        verify { credentialManager wasNot Called }
+        verify { webAuthnCredentialManager wasNot Called }
+    }
+
+    @Test
+    fun `assertion returns the responding passkey and its PRF output`() = runTest {
+        val response = authenticationResponse(CREDENTIAL_ID, prfOutput)
+        coEvery { webAuthnCredentialManager.getPasskey(activity, any()) } returns Result.success(response)
+
+        val output = credentials.assert(passkeyId).getOrThrow()
+
+        assertEquals(passkeyId, output.passkeyId)
+        assertArrayEquals(prfOutput, output.prfOutput)
+    }
+
+    @Test
+    fun `an assertion response that cannot be read is unavailable`() = runTest {
+        val malformed = MalformedWebAuthnResponseException("Expected a WebAuthn response, got none")
+        coEvery { webAuthnCredentialManager.getPasskey(activity, any()) } returns Result.failure(malformed)
+
+        val error = credentials.assert(allowed = null).exceptionOrNull()
+
+        assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
     }
 
     @Test
@@ -138,8 +164,8 @@ class PasskeyCredentialsTest {
     }
 
     private fun withRegistrationResponse(prfOutput: ByteArray?) {
-        val responseJson = passkeyResponseJson(authenticatorDataResponse(GPM_AAGUID), prfOutput)
-        coEvery { registrationLauncher.launch(any()) } returns Result.success(responseJson)
+        val response = registrationResponse(authenticatorDataResponse(GPM_AAGUID), prfOutput)
+        coEvery { registrationLauncher.launch(any()) } returns Result.success(response)
     }
 
     private fun prepareResponse(hasPasskeyResults: Boolean, hasAuthenticationResults: Boolean): PrepareGetCredentialResponse {

@@ -1,14 +1,10 @@
 package io.paritytech.polkadotapp.tools_backup_impl.di
 
-import androidx.credentials.CredentialManager
-import com.google.android.gms.fido.Fido
-import com.google.android.gms.fido.fido2.Fido2ApiClient
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.tools_backup_api.data.BackupExistsStorage
 import io.paritytech.polkadotapp.tools_backup_api.domain.BackupService
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
@@ -32,18 +28,6 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 interface BackupModule {
     companion object {
-        @Provides
-        @Singleton
-        fun provideCredentialManager(contextManager: ContextManager): CredentialManager {
-            return CredentialManager.create(contextManager.applicationContext)
-        }
-
-        @Provides
-        @Singleton
-        fun provideFido2ApiClient(contextManager: ContextManager): Fido2ApiClient {
-            return Fido.getFido2ApiClient(contextManager.applicationContext)
-        }
-
         @Provides
         fun providePasskeyConfig(): PasskeyConfig {
             return walletPasskeyConfig(rpId = BuildConfig.PASSKEY_RP_ID)
