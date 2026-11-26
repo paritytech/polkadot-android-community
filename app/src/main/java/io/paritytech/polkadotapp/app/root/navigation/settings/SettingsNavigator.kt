@@ -14,10 +14,8 @@ import io.paritytech.polkadotapp.common.utils.openAppLanguageSettings
 import io.paritytech.polkadotapp.common.utils.openAppNotificationSettings
 import io.paritytech.polkadotapp.common.utils.openEmail
 import io.paritytech.polkadotapp.common.utils.toPayloadBundle
-import io.paritytech.polkadotapp.feature_backup_api.presentation.BackupConflictPayload
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatFeedPayload
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
-import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.conflict.BackupConflictBottomSheet
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.deviceDetails.DeviceDetailsFragment
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.deviceDetails.DeviceDetailsPayload
 import javax.inject.Inject
@@ -34,13 +32,6 @@ class SettingsNavigator @Inject constructor(
 
     override fun openMnemonic() {
         performNavigation(R.id.action_BackupStatusFragment_to_mnemonicRevealFragment)
-    }
-
-    override fun openBackupConflict(payload: BackupConflictPayload) {
-        performNavigation(
-            actionId = R.id.action_BackupStatusFragment_to_backupConflictBottomSheet,
-            args = BackupConflictBottomSheet.createBundle(payload)
-        )
     }
 
     override fun openDebugMenu() {

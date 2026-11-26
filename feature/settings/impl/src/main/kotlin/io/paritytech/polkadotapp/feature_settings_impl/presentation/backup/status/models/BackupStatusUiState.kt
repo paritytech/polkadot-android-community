@@ -1,12 +1,18 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models
 
-import io.paritytech.polkadotapp.common.domain.model.Timestamp
+import androidx.compose.runtime.Immutable
+import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 
-sealed interface BackupStatusUiState {
-    data object CheckingForBackup : BackupStatusUiState
-    data object NoAccess : BackupStatusUiState
-    data object NoBackup : BackupStatusUiState
-    data object BackupInProgress : BackupStatusUiState
-    data object BackupExists : BackupStatusUiState
-    data class BackupConflict(val createdAt: Timestamp) : BackupStatusUiState
+@Immutable
+data class BackupStatusUiState(
+    val status: WalletBackupStatus,
+    val passkeyCheck: PasskeyCheckUiState,
+)
+
+sealed interface PasskeyCheckUiState {
+    data object Hidden : PasskeyCheckUiState
+
+    data class Available(val lastCheckedText: String?) : PasskeyCheckUiState
+
+    data object Checking : PasskeyCheckUiState
 }

@@ -6,20 +6,29 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
+import io.paritytech.polkadotapp.common.presentation.loading.dataOrNull
 import io.paritytech.polkadotapp.design.components.bottomsheet.NovaModalBottomSheet
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.components.topbar.PolkadotTopBar
 import io.paritytech.polkadotapp.design.components.topbar.TopBarTitleAlignment
 import io.paritytech.polkadotapp.design.components.topbar.rememberTopBarAction
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.BackupStatusContract
-import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.compose.components.*
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.compose.components.BackupStatusContent
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.compose.components.MnemonicConfirmationContent
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusUiState
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.PasskeyCheckUiState
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
@@ -31,11 +40,8 @@ fun BackupStatusScreen(contract: BackupStatusContract) {
     BackupStatusScreenInternal(
         state = state,
         onBackAction = contract::back,
-        onAllowGoogleDrive = contract::onAllowGoogleDrive,
-        onDeclineGoogleDrive = contract::onDeclineGoogleDrive,
-        onBackupAction = contract::onCreateBackup,
-        onSecretPhraseAction = { isRecoveryPhraseConfirmationVisible = true },
-        onOverrideBackupAction = contract::onOverrideBackup
+        onCheckPasskey = contract::onCheckPasskey,
+        onSecretPhraseAction = { isRecoveryPhraseConfirmationVisible = true }
     )
 
     NovaModalBottomSheet(
@@ -54,13 +60,10 @@ fun BackupStatusScreen(contract: BackupStatusContract) {
 
 @Composable
 private fun BackupStatusScreenInternal(
-    state: BackupStatusUiState,
+    state: LoadingState<BackupStatusUiState>,
     onBackAction: () -> Unit,
-    onAllowGoogleDrive: () -> Unit,
-    onDeclineGoogleDrive: () -> Unit,
-    onBackupAction: () -> Unit,
+    onCheckPasskey: () -> Unit,
     onSecretPhraseAction: () -> Unit,
-    onOverrideBackupAction: () -> Unit
 ) {
     PolkadotSurface {
         Column(
@@ -74,43 +77,12 @@ private fun BackupStatusScreenInternal(
                 titleAlignment = TopBarTitleAlignment.Center
             )
 
-            when (state) {
-                BackupStatusUiState.NoAccess -> {
-                    GoogleDrivePermissionContent(
-                        onAllowAction = onAllowGoogleDrive,
-                        onDeclineAction = onDeclineGoogleDrive
-                    )
-                }
-
-                BackupStatusUiState.BackupExists -> {
-                    BackupExistsContent(
-                        onSecretPhraseAction = onSecretPhraseAction
-                    )
-                }
-
-                BackupStatusUiState.BackupInProgress -> {
-                    BackupInProgressContent(
-                        onSecretPhraseAction = onSecretPhraseAction
-                    )
-                }
-
-                BackupStatusUiState.NoBackup -> {
-                    NoBackupContent(
-                        onBackupAction = onBackupAction,
-                        onSecretPhraseAction = onSecretPhraseAction
-                    )
-                }
-
-                BackupStatusUiState.CheckingForBackup -> {
-                    CheckingForBackup()
-                }
-
-                is BackupStatusUiState.BackupConflict -> {
-                    BackupConflictContent(
-                        onOverrideAction = onOverrideBackupAction,
-                        onSecretPhraseAction = onSecretPhraseAction
-                    )
-                }
+            state.dataOrNull?.let { loaded ->
+                BackupStatusContent(
+                    state = loaded,
+                    onCheckPasskey = onCheckPasskey,
+                    onSecretPhraseAction = onSecretPhraseAction
+                )
             }
         }
     }
@@ -119,15 +91,17 @@ private fun BackupStatusScreenInternal(
 @Preview
 @Composable
 private fun BackupStatusScreenPreview() {
+    val state = BackupStatusUiState(
+        status = WalletBackupStatus.PasskeyMissing,
+        passkeyCheck = PasskeyCheckUiState.Available(lastCheckedText = null)
+    )
+
     PolkadotTheme {
         BackupStatusScreenInternal(
-            state = BackupStatusUiState.NoBackup,
+            state = LoadingState.Loaded(state),
             onBackAction = {},
-            onAllowGoogleDrive = {},
-            onDeclineGoogleDrive = {},
-            onBackupAction = {},
-            onSecretPhraseAction = {},
-            onOverrideBackupAction = {}
+            onCheckPasskey = {},
+            onSecretPhraseAction = {}
         )
     }
 }

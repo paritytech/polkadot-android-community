@@ -16,7 +16,8 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 fun BackupStatusStateContent(
     image: @Composable () -> Unit,
     header: String,
-    description: String?,
+    description: String,
+    note: String?,
     footerContent: @Composable ColumnScope.() -> Unit
 ) {
     Column(
@@ -48,11 +49,20 @@ fun BackupStatusStateContent(
 
                 VerticalSpacer { small }
 
-                description?.let {
+                NovaText(
+                    text = description,
+                    style = PolkadotTheme.typography.body.large,
+                    color = PolkadotTheme.colors.fg.secondary,
+                    textAlign = TextAlign.Center
+                )
+
+                note?.let {
+                    VerticalSpacer { medium }
+
                     NovaText(
                         text = it,
-                        style = PolkadotTheme.typography.body.large,
-                        color = PolkadotTheme.colors.fg.secondary,
+                        style = PolkadotTheme.typography.body.medium,
+                        color = PolkadotTheme.colors.fg.tertiary,
                         textAlign = TextAlign.Center
                     )
                 }

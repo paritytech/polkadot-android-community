@@ -16,6 +16,7 @@ import io.paritytech.polkadotapp.feature_settings_impl.domain.settings.SettingsI
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -28,12 +29,12 @@ class SettingsViewModel @Inject constructor(
     private val isLanguageSettingsAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     val state: StateFlow<SettingsUiState> = combine(
-        interactor.observeBackupExists(),
+        interactor.observeBackupStatus().map { it.toBackupRowUiState() },
         interactor.subscribeHasBlockedContacts(),
         interactor.observePrivacyMode(),
         interactor.observePaymentsBackupStatus(),
         appThemeSelector.selectedTheme
-    ) { backupExists, hasBlockedUsers, privacyMode, paymentsBackupStatus, selectedTheme ->
+    ) { backupRow, hasBlockedUsers, privacyMode, paymentsBackupStatus, selectedTheme ->
         SettingsUiState(
             isDebug = BuildConfig.DEBUG,
             debugMenuEnabled = FeatureOption.DEBUG_MENU.isEnabled,
@@ -43,7 +44,7 @@ class SettingsViewModel @Inject constructor(
             selectedTheme = selectedTheme,
             privacyMode = privacyMode,
             paymentsBackupStatus = paymentsBackupStatus,
-            isBackupMissing = !backupExists,
+            backupRow = backupRow,
             hasBlockedUsers = hasBlockedUsers
         )
     }
@@ -59,7 +60,7 @@ class SettingsViewModel @Inject constructor(
                 selectedTheme = PolkadotAppTheme.DEFAULT,
                 privacyMode = null,
                 paymentsBackupStatus = null,
-                isBackupMissing = false,
+                backupRow = null,
                 hasBlockedUsers = false
             )
         )

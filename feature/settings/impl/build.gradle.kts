@@ -25,8 +25,6 @@ dependencies {
     implementation(project(":feature:sso:api"))
     implementation(project(":feature:tokens:api"))
 
-    implementation(project(":tools:auth:api"))
-    implementation(project(":tools:backup:api"))
     implementation(project(":tools:biometrics:api"))
 
     implementation(libs.hilt.lifecycle.viewmodel.compose)
