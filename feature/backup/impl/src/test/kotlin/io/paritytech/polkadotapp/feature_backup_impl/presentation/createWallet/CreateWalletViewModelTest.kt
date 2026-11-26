@@ -5,11 +5,14 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.paritytech.polkadotapp.common.utils.ActivityResultLostException
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.domain.createWallet.CreateWalletInteractor
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailedAction
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailureReason
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -27,9 +30,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
-import java.io.IOException
 
 class CreateWalletViewModelTest {
+    private val tryAgain = PasskeyFailedAction.Retry(PasskeyRetryAction.TRY_AGAIN)
+    private val setScreenLock = PasskeyFailedAction.Retry(PasskeyRetryAction.SET_SCREEN_LOCK)
     private val mainDispatcher = StandardTestDispatcher()
     private val router = mockk<BackupRouter>(relaxed = true)
     private val interactor = mockk<CreateWalletInteractor>()
@@ -78,7 +82,7 @@ class CreateWalletViewModelTest {
         advanceUntilIdle()
         viewModel.onOpenScreenLockSettings()
 
-        assertEquals(PasskeyFailedAction.SET_SCREEN_LOCK, mainActionOf(viewModel))
+        assertEquals(setScreenLock, mainActionOf(viewModel))
         verify { router.openScreenLockSettings() }
         coVerify(exactly = 0) { interactor.createPasskeyWallet() }
     }
@@ -122,7 +126,7 @@ class CreateWalletViewModelTest {
         viewModel.onScreenResumed()
         advanceUntilIdle()
 
-        assertEquals(PasskeyFailedAction.SET_SCREEN_LOCK, mainActionOf(viewModel))
+        assertEquals(setScreenLock, mainActionOf(viewModel))
         coVerify(exactly = 0) { interactor.createPasskeyWallet() }
     }
 
@@ -130,21 +134,24 @@ class CreateWalletViewModelTest {
     fun `a cancelled passkey sheet offers Try again`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.Cancelled)
 
-        assertEquals(PasskeyFailedAction.TRY_AGAIN, mainActionOf(viewModel))
+        assertEquals(tryAgain, mainActionOf(viewModel))
     }
 
     @Test
-    fun `a transient passkey failure offers Try again`() = runTest(mainDispatcher) {
-        val viewModel = failedViewModel(PasskeyError.Transient(IOException("timeout")))
+    fun `a passkey sheet lost to a recreated activity is transient and offers Try again`() = runTest(mainDispatcher) {
+        val lostResult = ActivityResultLostException("activity destroyed")
+        val viewModel = failedViewModel(PasskeyError.Transient(lostResult))
 
-        assertEquals(PasskeyFailedAction.TRY_AGAIN, mainActionOf(viewModel))
+        val failed = viewModel.state.value as? CreateWalletUiState.PasskeyFailed
+        assertEquals(PasskeyFailureReason.TRANSIENT, failed?.reason)
+        assertEquals(tryAgain, failed?.mainAction)
     }
 
     @Test
     fun `unavailable passkeys offer only Continue with a recovery phrase`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.Unavailable(null))
 
-        assertEquals(PasskeyFailedAction.CONTINUE_WITH_PHRASE, mainActionOf(viewModel))
+        assertEquals(PasskeyFailedAction.ContinueWithPhrase, mainActionOf(viewModel))
     }
 
     @Test
@@ -175,7 +182,7 @@ class CreateWalletViewModelTest {
         advanceUntilIdle()
 
         verify { router.openWriteDownPhrase() }
-        assertEquals(PasskeyFailedAction.TRY_AGAIN, mainActionOf(viewModel))
+        assertEquals(tryAgain, mainActionOf(viewModel))
     }
 
     @Test

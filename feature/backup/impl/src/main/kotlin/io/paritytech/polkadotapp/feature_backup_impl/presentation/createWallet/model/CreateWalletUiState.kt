@@ -1,18 +1,25 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model
 
-import androidx.annotation.StringRes
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 
 sealed interface CreateWalletUiState {
     data class Intro(val isCreating: Boolean) : CreateWalletUiState
 
     data class PasskeyFailed(
-        @param:StringRes val reasonRes: Int,
+        val reason: PasskeyFailureReason,
         val mainAction: PasskeyFailedAction,
     ) : CreateWalletUiState
 }
 
-enum class PasskeyFailedAction {
-    TRY_AGAIN,
-    SET_SCREEN_LOCK,
-    CONTINUE_WITH_PHRASE,
+enum class PasskeyFailureReason {
+    CANCELLED,
+    TRANSIENT,
+    NO_SCREEN_LOCK,
+    UNAVAILABLE,
+}
+
+sealed interface PasskeyFailedAction {
+    data class Retry(val action: PasskeyRetryAction) : PasskeyFailedAction
+
+    data object ContinueWithPhrase : PasskeyFailedAction
 }

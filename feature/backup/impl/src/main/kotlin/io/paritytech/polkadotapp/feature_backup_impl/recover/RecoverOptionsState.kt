@@ -14,7 +14,7 @@ sealed interface RecoverOptionsState {
 enum class RestoreFailure { PASSKEY_NOT_FOUND, NO_SCREEN_LOCK, TRANSIENT, UNAVAILABLE }
 
 // Anything that isn't a known passkey outcome, a failed accounts write included, is worth a retry.
-fun Throwable.toRestoreFailure(): RestoreFailure = when (this) {
+internal fun Throwable.toRestoreFailure(): RestoreFailure = when (this) {
     PasskeyError.NotFound -> RestoreFailure.PASSKEY_NOT_FOUND
     ScreenLockNotSetError -> RestoreFailure.NO_SCREEN_LOCK
     is PasskeyError.Unavailable -> RestoreFailure.UNAVAILABLE

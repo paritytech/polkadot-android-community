@@ -8,7 +8,7 @@ import io.paritytech.polkadotapp.feature_backup_impl.domain.NewWallet
 import javax.inject.Inject
 
 interface ManualMnemonicInteractor {
-    suspend fun createAccounts(entropy: ByteArray): Result<Unit>
+    suspend fun createWalletFromGeneratedPhrase(entropy: ByteArray): Result<Unit>
 
     suspend fun restoreAccountWithEnteredMnemonic(words: String): Result<Unit>
 }
@@ -16,7 +16,7 @@ interface ManualMnemonicInteractor {
 class RealManualMnemonicInteractor @Inject constructor(
     private val initWallet: InitWalletUseCase,
 ) : ManualMnemonicInteractor {
-    override suspend fun createAccounts(entropy: ByteArray): Result<Unit> {
+    override suspend fun createWalletFromGeneratedPhrase(entropy: ByteArray): Result<Unit> {
         return initWallet(NewWallet.FromGeneratedPhrase(entropy))
     }
 

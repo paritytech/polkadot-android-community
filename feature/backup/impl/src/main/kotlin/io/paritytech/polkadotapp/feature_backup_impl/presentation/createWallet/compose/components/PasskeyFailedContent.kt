@@ -1,18 +1,20 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.WarningOutlined
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupScaffold
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupSecondaryButton
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.text
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletActions
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailedAction
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailureReason
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
@@ -26,20 +28,21 @@ fun PasskeyFailedContent(state: CreateWalletUiState.PasskeyFailed, actions: Crea
             icon = NovaIcons.WarningOutlined,
             iconTint = PolkadotTheme.colors.fg.warning,
             title = stringResource(RCommon.string.create_wallet_failed_title),
-            description = stringResource(state.reasonRes)
+            description = state.reason.description()
         )
     }
 }
 
 @Composable
 private fun PasskeyFailedButtons(mainAction: PasskeyFailedAction, actions: CreateWalletActions) {
-    when (mainAction) {
-        PasskeyFailedAction.TRY_AGAIN -> MainActionButton(RCommon.string.passkey_try_again_action, actions::onCreatePasskey)
-        PasskeyFailedAction.SET_SCREEN_LOCK -> MainActionButton(RCommon.string.passkey_set_screen_lock_action, actions::onOpenScreenLockSettings)
-        PasskeyFailedAction.CONTINUE_WITH_PHRASE -> MainActionButton(RCommon.string.common_continue, actions::onUsePhrase)
-    }
+    WalletSetupPrimaryButton(
+        text = mainAction.text(),
+        enabled = true,
+        loading = false,
+        onClick = { actions.perform(mainAction) }
+    )
 
-    if (mainAction != PasskeyFailedAction.CONTINUE_WITH_PHRASE) {
+    if (mainAction is PasskeyFailedAction.Retry) {
         WalletSetupSecondaryButton(
             text = stringResource(RCommon.string.create_wallet_use_phrase_action),
             enabled = true,
@@ -49,6 +52,33 @@ private fun PasskeyFailedButtons(mainAction: PasskeyFailedAction, actions: Creat
 }
 
 @Composable
-private fun MainActionButton(@StringRes textRes: Int, onClick: () -> Unit) {
-    WalletSetupPrimaryButton(text = stringResource(textRes), enabled = true, loading = false, onClick = onClick)
+private fun PasskeyFailureReason.description(): String {
+    val descriptionRes = when (this) {
+        PasskeyFailureReason.CANCELLED -> RCommon.string.create_wallet_failed_cancelled
+        PasskeyFailureReason.TRANSIENT -> RCommon.string.create_wallet_failed_transient
+        PasskeyFailureReason.NO_SCREEN_LOCK -> RCommon.string.create_wallet_failed_no_screen_lock
+        PasskeyFailureReason.UNAVAILABLE -> RCommon.string.create_wallet_failed_unavailable
+    }
+
+    return stringResource(descriptionRes)
+}
+
+@Composable
+private fun PasskeyFailedAction.text(): String = when (this) {
+    is PasskeyFailedAction.Retry -> action.text()
+    PasskeyFailedAction.ContinueWithPhrase -> stringResource(RCommon.string.common_continue)
+}
+
+private fun CreateWalletActions.perform(action: PasskeyFailedAction) {
+    when (action) {
+        is PasskeyFailedAction.Retry -> retry(action.action)
+        PasskeyFailedAction.ContinueWithPhrase -> onUsePhrase()
+    }
+}
+
+private fun CreateWalletActions.retry(action: PasskeyRetryAction) {
+    when (action) {
+        PasskeyRetryAction.TRY_AGAIN -> onCreatePasskey()
+        PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
+    }
 }

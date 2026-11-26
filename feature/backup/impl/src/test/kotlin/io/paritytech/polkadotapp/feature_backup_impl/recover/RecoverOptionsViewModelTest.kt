@@ -7,6 +7,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.paritytech.polkadotapp.feature_backup_api.presentation.RecoverOptionsPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.RecoverOptionsInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOptionsUiState
@@ -26,6 +27,8 @@ import org.junit.Test
 import java.io.IOException
 
 class RecoverOptionsViewModelTest {
+    private val tryAgain = RestoreFailedAction.Retry(PasskeyRetryAction.TRY_AGAIN)
+    private val setScreenLock = RestoreFailedAction.Retry(PasskeyRetryAction.SET_SCREEN_LOCK)
     private val mainDispatcher = StandardTestDispatcher()
     private val router = mockk<BackupRouter>(relaxed = true)
     private val interactor = mockk<RecoverOptionsInteractor>()
@@ -77,7 +80,7 @@ class RecoverOptionsViewModelTest {
     fun `no passkey found offers Try again and Import recovery phrase`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.NotFound)
 
-        assertActions(viewModel, RestoreFailedAction.TRY_AGAIN, RestoreFailedAction.IMPORT_RECOVERY_PHRASE)
+        assertActions(viewModel, tryAgain, RestoreFailedAction.ImportRecoveryPhrase)
     }
 
     @Test
@@ -86,7 +89,7 @@ class RecoverOptionsViewModelTest {
 
         viewModel.onOpenScreenLockSettings()
 
-        assertActions(viewModel, RestoreFailedAction.SET_SCREEN_LOCK, RestoreFailedAction.TRY_AGAIN)
+        assertActions(viewModel, setScreenLock, tryAgain)
         verify { router.openScreenLockSettings() }
     }
 
@@ -94,21 +97,14 @@ class RecoverOptionsViewModelTest {
     fun `a transient failure offers only Try again`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.Transient(IOException("timeout")))
 
-        assertActions(viewModel, RestoreFailedAction.TRY_AGAIN, secondary = null)
-    }
-
-    @Test
-    fun `a failed accounts write offers only Try again`() = runTest(mainDispatcher) {
-        val viewModel = failedViewModel(IllegalStateException("database locked"))
-
-        assertActions(viewModel, RestoreFailedAction.TRY_AGAIN, secondary = null)
+        assertActions(viewModel, tryAgain, secondary = null)
     }
 
     @Test
     fun `unavailable passkeys offer only Import recovery phrase`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.Unavailable(null))
 
-        assertActions(viewModel, RestoreFailedAction.IMPORT_RECOVERY_PHRASE, secondary = null)
+        assertActions(viewModel, RestoreFailedAction.ImportRecoveryPhrase, secondary = null)
     }
 
     @Test

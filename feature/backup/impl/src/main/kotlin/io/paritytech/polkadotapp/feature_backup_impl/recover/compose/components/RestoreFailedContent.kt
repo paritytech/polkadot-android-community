@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.feature_backup_impl.recover.compose.components
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,9 +10,12 @@ import androidx.compose.ui.res.stringResource
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupSecondaryButton
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.text
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsActions
+import io.paritytech.polkadotapp.feature_backup_impl.recover.RestoreFailure
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOptionsUiState
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RestoreFailedAction
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -29,47 +31,87 @@ fun RestoreFailedContent(state: RecoverOptionsUiState.Failed, actions: RecoverOp
             ),
         verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small)
     ) {
-        NovaText(
-            text = stringResource(state.titleRes),
-            style = PolkadotTheme.typography.title.large,
-            color = PolkadotTheme.colors.fg.primary
-        )
-        NovaText(
-            text = stringResource(state.messageRes),
-            style = PolkadotTheme.typography.body.large,
-            color = PolkadotTheme.colors.fg.secondary
-        )
+        RestoreFailedTexts(reason = state.reason)
 
         VerticalSpacer { mediumIncreased }
 
-        WalletSetupPrimaryButton(
-            text = stringResource(state.mainAction.textRes()),
-            enabled = true,
-            loading = false,
-            onClick = { actions.perform(state.mainAction) }
-        )
-
-        if (state.secondaryAction != null) {
-            WalletSetupSecondaryButton(
-                text = stringResource(state.secondaryAction.textRes()),
-                enabled = true,
-                onClick = { actions.perform(state.secondaryAction) }
-            )
-        }
+        RestoreFailedButtons(state = state, actions = actions)
     }
 }
 
-@StringRes
-private fun RestoreFailedAction.textRes(): Int = when (this) {
-    RestoreFailedAction.TRY_AGAIN -> RCommon.string.passkey_try_again_action
-    RestoreFailedAction.SET_SCREEN_LOCK -> RCommon.string.passkey_set_screen_lock_action
-    RestoreFailedAction.IMPORT_RECOVERY_PHRASE -> RCommon.string.create_or_recover_options_recover_phrase_action_title
+@Composable
+private fun RestoreFailedTexts(reason: RestoreFailure) {
+    NovaText(
+        text = reason.title(),
+        style = PolkadotTheme.typography.title.large,
+        color = PolkadotTheme.colors.fg.primary
+    )
+    NovaText(
+        text = reason.message(),
+        style = PolkadotTheme.typography.body.large,
+        color = PolkadotTheme.colors.fg.secondary
+    )
+}
+
+@Composable
+private fun RestoreFailedButtons(state: RecoverOptionsUiState.Failed, actions: RecoverOptionsActions) {
+    WalletSetupPrimaryButton(
+        text = state.mainAction.text(),
+        enabled = true,
+        loading = false,
+        onClick = { actions.perform(state.mainAction) }
+    )
+
+    if (state.secondaryAction != null) {
+        WalletSetupSecondaryButton(
+            text = state.secondaryAction.text(),
+            enabled = true,
+            onClick = { actions.perform(state.secondaryAction) }
+        )
+    }
+}
+
+@Composable
+private fun RestoreFailure.title(): String {
+    val titleRes = when (this) {
+        RestoreFailure.PASSKEY_NOT_FOUND -> RCommon.string.recover_options_failed_not_found_title
+        RestoreFailure.NO_SCREEN_LOCK,
+        RestoreFailure.TRANSIENT,
+        RestoreFailure.UNAVAILABLE -> RCommon.string.recover_options_failed_title
+    }
+
+    return stringResource(titleRes)
+}
+
+@Composable
+private fun RestoreFailure.message(): String {
+    val messageRes = when (this) {
+        RestoreFailure.PASSKEY_NOT_FOUND -> RCommon.string.recover_options_failed_not_found_message
+        RestoreFailure.NO_SCREEN_LOCK -> RCommon.string.recover_options_failed_no_screen_lock_message
+        RestoreFailure.TRANSIENT -> RCommon.string.recover_options_failed_transient_message
+        RestoreFailure.UNAVAILABLE -> RCommon.string.recover_options_failed_unavailable_message
+    }
+
+    return stringResource(messageRes)
+}
+
+@Composable
+private fun RestoreFailedAction.text(): String = when (this) {
+    is RestoreFailedAction.Retry -> action.text()
+    RestoreFailedAction.ImportRecoveryPhrase ->
+        stringResource(RCommon.string.create_or_recover_options_recover_phrase_action_title)
 }
 
 private fun RecoverOptionsActions.perform(action: RestoreFailedAction) {
     when (action) {
-        RestoreFailedAction.TRY_AGAIN -> onTryAgain()
-        RestoreFailedAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
-        RestoreFailedAction.IMPORT_RECOVERY_PHRASE -> onImportRecoveryPhrase()
+        is RestoreFailedAction.Retry -> retry(action.action)
+        RestoreFailedAction.ImportRecoveryPhrase -> onImportRecoveryPhrase()
+    }
+}
+
+private fun RecoverOptionsActions.retry(action: PasskeyRetryAction) {
+    when (action) {
+        PasskeyRetryAction.TRY_AGAIN -> onTryAgain()
+        PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
     }
 }

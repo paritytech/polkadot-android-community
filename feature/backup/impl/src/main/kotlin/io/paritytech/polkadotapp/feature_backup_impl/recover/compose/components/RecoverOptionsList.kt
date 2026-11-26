@@ -30,30 +30,45 @@ fun RecoverOptionsList(state: RecoverOptionsUiState.Options, actions: RecoverOpt
             )
     ) {
         if (state.isPasskeyRestoreAvailable) {
-            OptionButton(
-                title = stringResource(RCommon.string.create_or_recover_options_recover_passkey_action_title),
-                description = stringResource(RCommon.string.create_or_recover_options_recover_passkey_action_description),
-                onAction = actions::onRestoreFromPasskey
-            )
+            PasskeyRestoreOption(onClick = actions::onRestoreFromPasskey)
 
             VerticalSpacer { small }
         }
 
-        OptionButton(
-            modifier = Modifier.testTag(RecoverOptionsTestTags.IMPORT_RECOVERY_PHRASE),
-            title = stringResource(RCommon.string.create_or_recover_options_recover_phrase_action_title),
-            description = stringResource(RCommon.string.create_or_recover_options_recover_phrase_action_description),
-            onAction = actions::onImportRecoveryPhrase
-        )
+        ImportPhraseOption(onClick = actions::onImportRecoveryPhrase)
 
         VerticalSpacer { mediumIncreased }
 
-        PolkadotTextButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(RCommon.string.common_close),
-            style = PolkadotButtonStyle.ghost(),
-            enabled = true,
-            onClick = actions::onBackClick
-        )
+        CloseButton(onClick = actions::onBackClick)
     }
+}
+
+@Composable
+private fun PasskeyRestoreOption(onClick: () -> Unit) {
+    OptionButton(
+        title = stringResource(RCommon.string.create_or_recover_options_recover_passkey_action_title),
+        description = stringResource(RCommon.string.create_or_recover_options_recover_passkey_action_description),
+        onAction = onClick
+    )
+}
+
+@Composable
+private fun ImportPhraseOption(onClick: () -> Unit) {
+    OptionButton(
+        modifier = Modifier.testTag(RecoverOptionsTestTags.IMPORT_RECOVERY_PHRASE),
+        title = stringResource(RCommon.string.create_or_recover_options_recover_phrase_action_title),
+        description = stringResource(RCommon.string.create_or_recover_options_recover_phrase_action_description),
+        onAction = onClick
+    )
+}
+
+@Composable
+private fun CloseButton(onClick: () -> Unit) {
+    PolkadotTextButton(
+        modifier = Modifier.fillMaxWidth(),
+        text = stringResource(RCommon.string.common_close),
+        style = PolkadotButtonStyle.ghost(),
+        enabled = true,
+        onClick = onClick
+    )
 }

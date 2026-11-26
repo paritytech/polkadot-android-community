@@ -72,7 +72,7 @@ class ConfirmMnemonicViewModel @Inject constructor(
         inProgress.enable()
 
         launch {
-            interactor.createAccounts(generatedMnemonic.entropy)
+            interactor.createWalletFromGeneratedPhrase(generatedMnemonic.entropy)
                 .onSuccess {
                     // navigation is handled in RootInteractor
                 }

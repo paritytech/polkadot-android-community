@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.feature_backup_impl.recover.model
 
-import androidx.annotation.StringRes
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
+import io.paritytech.polkadotapp.feature_backup_impl.recover.RestoreFailure
 
 sealed interface RecoverOptionsUiState {
     data class Options(val isPasskeyRestoreAvailable: Boolean) : RecoverOptionsUiState
@@ -8,15 +9,14 @@ sealed interface RecoverOptionsUiState {
     data object Restoring : RecoverOptionsUiState
 
     data class Failed(
-        @param:StringRes val titleRes: Int,
-        @param:StringRes val messageRes: Int,
+        val reason: RestoreFailure,
         val mainAction: RestoreFailedAction,
         val secondaryAction: RestoreFailedAction?,
     ) : RecoverOptionsUiState
 }
 
-enum class RestoreFailedAction {
-    TRY_AGAIN,
-    SET_SCREEN_LOCK,
-    IMPORT_RECOVERY_PHRASE,
+sealed interface RestoreFailedAction {
+    data class Retry(val action: PasskeyRetryAction) : RestoreFailedAction
+
+    data object ImportRecoveryPhrase : RestoreFailedAction
 }

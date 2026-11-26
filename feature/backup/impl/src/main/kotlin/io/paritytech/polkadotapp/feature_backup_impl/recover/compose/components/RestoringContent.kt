@@ -9,14 +9,14 @@ import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.progress.LoadingScreenState
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 
-private val RESTORING_CONTENT_MIN_HEIGHT = 350.dp
+private val RESTORING_CONTENT_HEIGHT = 350.dp
 
 @Composable
 fun RestoringContent() {
     LoadingScreenState(
         modifier = Modifier
             .fillMaxWidth()
-            .height(RESTORING_CONTENT_MIN_HEIGHT)
+            .height(RESTORING_CONTENT_HEIGHT)
             .padding(PolkadotTheme.spacings.extraLarge),
     )
 }

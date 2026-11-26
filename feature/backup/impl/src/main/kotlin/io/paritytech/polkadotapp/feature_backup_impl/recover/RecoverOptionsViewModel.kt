@@ -63,7 +63,9 @@ class RecoverOptionsViewModel @Inject constructor(
     private suspend fun restoreFromPasskey() {
         interactor.restoreFromPasskey()
             .logFailure("Restoring the wallet from a passkey failed")
-            .onSuccess { router.backWithResult(RecoverOptionsPayload.REQUEST_KEY, RecoverOptionsPayload.Result.RESTORED) }
+            .onSuccess {
+                router.backWithResult(RecoverOptionsPayload.REQUEST_KEY, RecoverOptionsPayload.Result.RESTORED)
+            }
             .onFailure { recoverState.value = stateAfterFailure(it) }
     }
 
