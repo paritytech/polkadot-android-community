@@ -4,9 +4,11 @@ import android.app.PendingIntent
 import com.google.android.gms.fido.fido2.Fido2ApiClient
 import com.google.android.gms.fido.fido2.api.common.PublicKeyCredential
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
+import io.paritytech.polkadotapp.common.utils.ActivityResultLostException
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.mapError
+import io.paritytech.polkadotapp.common.utils.mapErrorInstance
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
 import io.paritytech.polkadotapp.tools_common.executeSuspend
@@ -16,7 +18,7 @@ import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnRegistrat
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-class PasskeyRegistrationLauncher @Inject constructor(
+internal class PasskeyRegistrationLauncher @Inject constructor(
     private val contextManager: ContextManager,
     private val fido2ApiClient: Fido2ApiClient,
     private val fido2Requests: WebAuthnFido2Requests,
@@ -38,10 +40,11 @@ class PasskeyRegistrationLauncher @Inject constructor(
         return withContext(coroutineDispatchers.main) {
             runCancellableCatching { contextManager.requireActivity() }
                 .flatMap { activity -> PasskeyRegistrationExecutor(activity, registration).execute() }
+                .mapErrorInstance<_, ActivityResultLostException> { PasskeyError.Transient(it) }
         }
     }
 
     private fun decodeRegistration(credential: PublicKeyCredential): Result<WebAuthnRegistrationResponse> {
-        return fido2Requests.parseRegistration(credential).mapError { PasskeyError.Unavailable(it) }
+        return fido2Requests.decodeRegistration(credential).mapError { PasskeyError.Unavailable(it) }
     }
 }

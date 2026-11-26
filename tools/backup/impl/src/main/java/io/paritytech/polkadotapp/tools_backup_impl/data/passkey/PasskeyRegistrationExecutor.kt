@@ -16,7 +16,7 @@ import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
 
-class PasskeyRegistrationExecutor(
+internal class PasskeyRegistrationExecutor(
     activity: ComponentActivity,
     private val registration: PendingIntent,
 ) : ContractResultExecutor<IntentSenderRequest, ActivityResult, PublicKeyCredential>(
@@ -37,9 +37,13 @@ class PasskeyRegistrationExecutor(
 // Deserializing a malformed extra throws; the caller reports that as Unavailable instead of crashing.
 private fun registrationCredential(data: Intent): Result<PublicKeyCredential> {
     val errorBytes = data.getByteArrayExtra(Fido.FIDO2_KEY_ERROR_EXTRA)
-    if (errorBytes != null) return Result.failure(AuthenticatorErrorResponse.deserializeFromBytes(errorBytes).toPasskeyError())
+    if (errorBytes != null) {
+        val errorResponse = AuthenticatorErrorResponse.deserializeFromBytes(errorBytes)
+        return Result.failure(errorResponse.toPasskeyError())
+    }
 
-    val credentialBytes = data.getByteArrayExtra(Fido.FIDO2_KEY_CREDENTIAL_EXTRA) ?: return Result.failure(PasskeyError.Cancelled)
+    val credentialBytes = data.getByteArrayExtra(Fido.FIDO2_KEY_CREDENTIAL_EXTRA)
+        ?: return Result.failure(PasskeyError.Cancelled)
     val credential = PublicKeyCredential.deserializeFromBytes(credentialBytes)
     val errorResponse = credential.response as? AuthenticatorErrorResponse
     if (errorResponse != null) return Result.failure(errorResponse.toPasskeyError())

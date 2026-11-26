@@ -19,11 +19,11 @@ class WebAuthnFido2Requests @Inject constructor(
         return runCancellableCatching { PublicKeyCredentialCreationOptions(optionsJson) }
     }
 
-    fun parseRegistration(credential: PublicKeyCredential): Result<WebAuthnRegistrationResponse> {
-        return runCancellableCatching { credential.toJson() }.flatMap(::decodeRegistration)
+    fun decodeRegistration(credential: PublicKeyCredential): Result<WebAuthnRegistrationResponse> {
+        return runCancellableCatching { credential.toJson() }.flatMap(::decodeRegistrationJson)
     }
 
-    private fun decodeRegistration(responseJson: String): Result<WebAuthnRegistrationResponse> {
+    private fun decodeRegistrationJson(responseJson: String): Result<WebAuthnRegistrationResponse> {
         return json.decodeWebAuthnResponse(WebAuthnRegistrationResponse.serializer(), responseJson)
     }
 }

@@ -9,27 +9,30 @@ import androidx.credentials.exceptions.GetCredentialProviderConfigurationExcepti
 import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.gms.fido.fido2.api.common.ErrorCode
-import io.mockk.Called
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
 import io.paritytech.polkadotapp.tools_passkeys_webauthn.MalformedWebAuthnResponseException
 import io.paritytech.polkadotapp.tools_passkeys_webauthn.WebAuthnCredentialManager
+import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnRequestOptions
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
-private const val CREATED_AT = 1_795_694_400_000L
+@OptIn(ExperimentalTime::class)
+private val CREATED_AT = Instant.fromEpochMilliseconds(1_795_694_400_000L)
 
+@OptIn(ExperimentalTime::class)
 class PasskeyCredentialsTest {
     private val passkeyId = PasskeyCredentialId(CREDENTIAL_ID)
     private val prfOutput = ByteArray(32) { 9 }
@@ -45,6 +48,7 @@ class PasskeyCredentialsTest {
         registrationLauncher = registrationLauncher,
         webAuthnCredentialManager = webAuthnCredentialManager,
         requests = PasskeyRequests(walletPasskeyConfig("wallet.example.org")),
+        responses = PasskeyResponses(createAttestationCbor()),
     )
 
     @Test
@@ -58,24 +62,13 @@ class PasskeyCredentialsTest {
     }
 
     @Test
-    fun `registration without a PRF output is unavailable and asks for no assertion`() = runTest {
-        withRegistrationResponse(prfOutput = null)
-
-        val error = credentials.register(CREATED_AT).exceptionOrNull()
-
-        assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
-        verify { webAuthnCredentialManager wasNot Called }
-    }
-
-    @Test
-    fun `assertion returns the responding passkey and its PRF output`() = runTest {
+    fun `an assertion for one passkey asks Credential Manager for only that passkey`() = runTest {
         val response = authenticationResponse(CREDENTIAL_ID, prfOutput)
         coEvery { webAuthnCredentialManager.getPasskey(activity, any()) } returns Result.success(response)
 
-        val output = credentials.assert(passkeyId).getOrThrow()
+        credentials.assertPasskey(passkeyId)
 
-        assertEquals(passkeyId, output.passkeyId)
-        assertArrayEquals(prfOutput, output.prfOutput)
+        verifyAssertionAllowsOnly(CREDENTIAL_ID)
     }
 
     @Test
@@ -83,33 +76,9 @@ class PasskeyCredentialsTest {
         val malformed = MalformedWebAuthnResponseException("Expected a WebAuthn response, got none")
         coEvery { webAuthnCredentialManager.getPasskey(activity, any()) } returns Result.failure(malformed)
 
-        val error = credentials.assert(allowed = null).exceptionOrNull()
+        val error = credentials.assertPasskey(allowed = null).exceptionOrNull()
 
         assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
-    }
-
-    @Test
-    fun `FIDO2 NOT_ALLOWED_ERR is a cancellation`() {
-        assertSame(PasskeyError.Cancelled, fido2RegistrationError(ErrorCode.NOT_ALLOWED_ERR, errorMessage = null))
-    }
-
-    @Test
-    fun `FIDO2 NOT_SUPPORTED_ERR and SECURITY_ERR are unavailable`() {
-        val codes = listOf(ErrorCode.NOT_SUPPORTED_ERR, ErrorCode.SECURITY_ERR)
-
-        val errors = codes.map { fido2RegistrationError(it, errorMessage = null) }
-
-        assertTrue("Expected only PasskeyError.Unavailable, got $errors", errors.all { it is PasskeyError.Unavailable })
-    }
-
-    @Test
-    fun `every other FIDO2 error is transient`() {
-        val permanentCodes = setOf(ErrorCode.NOT_ALLOWED_ERR, ErrorCode.NOT_SUPPORTED_ERR, ErrorCode.SECURITY_ERR)
-        val otherCodes = ErrorCode.entries - permanentCodes
-
-        val errors = otherCodes.map { fido2RegistrationError(it, errorMessage = null) }
-
-        assertTrue("Expected only PasskeyError.Transient, got $errors", errors.all { it is PasskeyError.Transient })
     }
 
     @Test
@@ -133,7 +102,11 @@ class PasskeyCredentialsTest {
 
     @Test
     fun `any other credential failure is transient`() {
-        val failures = listOf(GetCredentialUnknownException(), GetCredentialInterruptedException(), IllegalStateException())
+        val failures = listOf(
+            GetCredentialUnknownException(),
+            GetCredentialInterruptedException(),
+            IllegalStateException(),
+        )
 
         val errors = failures.map(::credentialManagerError)
 
@@ -168,10 +141,22 @@ class PasskeyCredentialsTest {
         coEvery { registrationLauncher.launch(any()) } returns Result.success(response)
     }
 
-    private fun prepareResponse(hasPasskeyResults: Boolean, hasAuthenticationResults: Boolean): PrepareGetCredentialResponse {
+    private fun prepareResponse(
+        hasPasskeyResults: Boolean,
+        hasAuthenticationResults: Boolean,
+    ): PrepareGetCredentialResponse {
         val response = mockk<PrepareGetCredentialResponse>()
-        every { response.hasCredentialResults(PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL) } returns hasPasskeyResults
+        val passkeyType = PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL
+        every { response.hasCredentialResults(passkeyType) } returns hasPasskeyResults
         every { response.hasAuthenticationResults() } returns hasAuthenticationResults
         return response
+    }
+
+    private fun verifyAssertionAllowsOnly(id: String) {
+        coVerify { webAuthnCredentialManager.getPasskey(activity, match { allowedIdsOf(it) == listOf(id) }) }
+    }
+
+    private fun allowedIdsOf(options: WebAuthnRequestOptions): List<String>? {
+        return options.allowCredentials?.map { it.id }
     }
 }

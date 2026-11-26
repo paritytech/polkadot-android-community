@@ -34,13 +34,4 @@ class WebAuthnAuthenticatorSelection(
 enum class WebAuthnAttestation {
     @SerialName("none")
     NONE,
-
-    @SerialName("indirect")
-    INDIRECT,
-
-    @SerialName("direct")
-    DIRECT,
-
-    @SerialName("enterprise")
-    ENTERPRISE,
 }

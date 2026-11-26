@@ -56,7 +56,7 @@ class RealWalletPasskeysServiceTest {
 
         service().createWalletPasskey()
 
-        coVerify(exactly = 1) { credentials.register(NOW) }
+        coVerify(exactly = 1) { credentials.register(Instant.fromEpochMilliseconds(NOW)) }
     }
 
     @Test
@@ -65,12 +65,12 @@ class RealWalletPasskeysServiceTest {
 
         service().recoverWalletFromPasskey()
 
-        coVerify(exactly = 1) { credentials.assert(null) }
+        coVerify(exactly = 1) { credentials.assertPasskey(null) }
     }
 
     @Test
     fun `deriving a wallet asks only for the given passkey`() = runTest {
-        coEvery { credentials.assert(passkeyId) } returns Result.success(PasskeyOutput(passkeyId, prfOutput))
+        coEvery { credentials.assertPasskey(passkeyId) } returns Result.success(PasskeyOutput(passkeyId, prfOutput))
 
         val wallet = service().deriveWalletFromPasskey(passkeyId).getOrThrow()
 
@@ -92,7 +92,7 @@ class RealWalletPasskeysServiceTest {
         val error = service().findPasskeySilently(passkeyId).exceptionOrNull()
 
         assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
-        coVerify(exactly = 0) { credentials.prepare(any()) }
+        coVerify(exactly = 0) { credentials.findPasskeyPresence(any()) }
     }
 
     private fun service(rpId: String = "wallet.example.org") = RealWalletPasskeysService(
@@ -106,6 +106,6 @@ class RealWalletPasskeysServiceTest {
     }
 
     private fun withAnyPasskeyAssertion(prfOutput: ByteArray) {
-        coEvery { credentials.assert(null) } returns Result.success(PasskeyOutput(passkeyId, prfOutput))
+        coEvery { credentials.assertPasskey(null) } returns Result.success(PasskeyOutput(passkeyId, prfOutput))
     }
 }

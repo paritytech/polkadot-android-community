@@ -20,7 +20,7 @@ class WebAuthnFido2RequestsTest {
             """,
         )
 
-        val response = fido2Requests.parseRegistration(credential).getOrThrow()
+        val response = fido2Requests.decodeRegistration(credential).getOrThrow()
 
         assertEquals("Y3JlZA", response.id)
         assertArrayEquals(byteArrayOf(1, 2, 3), response.response.authenticatorData)
@@ -31,7 +31,7 @@ class WebAuthnFido2RequestsTest {
     fun `a FIDO2 registration credential without a response is malformed`() {
         val credential = fido2Credential("""{"id":"Y3JlZA","clientExtensionResults":{}}""")
 
-        val error = fido2Requests.parseRegistration(credential).exceptionOrNull()
+        val error = fido2Requests.decodeRegistration(credential).exceptionOrNull()
 
         val isMalformed = error is MalformedWebAuthnResponseException
         assertTrue("Expected MalformedWebAuthnResponseException, got $error", isMalformed)

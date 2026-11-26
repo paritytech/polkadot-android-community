@@ -13,7 +13,7 @@ import io.paritytech.polkadotapp.tools_backup_impl.domain.RealWalletPasskeysServ
 
 @Module
 @InstallIn(SingletonComponent::class)
-interface BackupModule {
+internal interface BackupModule {
     companion object {
         @Provides
         fun providePasskeyConfig(): PasskeyConfig {

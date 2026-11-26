@@ -13,9 +13,9 @@ private class AttestationObject(
 )
 
 @OptIn(ExperimentalSerializationApi::class)
-private val attestationCbor = Cbor { ignoreUnknownKeys = true }
+internal fun createAttestationCbor(): Cbor = Cbor { ignoreUnknownKeys = true }
 
 @OptIn(ExperimentalSerializationApi::class)
-internal fun authDataFromAttestationObject(attestationObject: ByteArray): ByteArray {
-    return attestationCbor.decodeFromByteArray<AttestationObject>(attestationObject).authData
+internal fun Cbor.decodeAuthData(attestationObject: ByteArray): ByteArray {
+    return decodeFromByteArray<AttestationObject>(attestationObject).authData
 }

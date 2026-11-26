@@ -16,7 +16,7 @@ import kotlin.time.ExperimentalTime
 
 private const val WALLET_ENTROPY_SIZE = 16
 
-class RealWalletPasskeysService @Inject constructor(
+internal class RealWalletPasskeysService @Inject constructor(
     private val credentials: PasskeyCredentials,
     private val config: PasskeyConfig,
     private val timeProvider: TimeProvider,
@@ -25,23 +25,24 @@ class RealWalletPasskeysService @Inject constructor(
 
     @OptIn(ExperimentalTime::class)
     override suspend fun createWalletPasskey(): Result<PasskeyWallet> {
-        val createdAt = timeProvider.now().toEpochMilliseconds()
+        val createdAt = timeProvider.now()
 
         return credentials.register(createdAt).map(::toPasskeyWallet)
     }
 
     override suspend fun recoverWalletFromPasskey(): Result<PasskeyWallet> {
-        return credentials.assert(allowed = null).map(::toPasskeyWallet)
+        return credentials.assertPasskey(allowed = null).map(::toPasskeyWallet)
     }
 
     override suspend fun deriveWalletFromPasskey(id: PasskeyCredentialId): Result<PasskeyWallet> {
-        return credentials.assert(allowed = id).map(::toPasskeyWallet)
+        return credentials.assertPasskey(allowed = id).map(::toPasskeyWallet)
     }
 
     override suspend fun findPasskeySilently(id: PasskeyCredentialId): Result<PasskeyPresence> {
-        if (canFindPasskeySilently()) return credentials.prepare(id)
+        if (canFindPasskeySilently()) return credentials.findPasskeyPresence(id)
 
-        val cause = IllegalStateException("Silent passkey check needs API 34 or newer, running ${Build.VERSION.SDK_INT}")
+        val sdkVersion = Build.VERSION.SDK_INT
+        val cause = IllegalStateException("Silent passkey check needs API 34 or newer, running $sdkVersion")
         return Result.failure(PasskeyError.Unavailable(cause))
     }
 

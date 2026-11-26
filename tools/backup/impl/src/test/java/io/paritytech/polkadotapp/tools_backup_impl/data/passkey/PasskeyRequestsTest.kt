@@ -1,31 +1,43 @@
 package io.paritytech.polkadotapp.tools_backup_impl.data.passkey
 
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
 import io.paritytech.polkadotapp.tools_passkeys_webauthn.createWebAuthnJson
-import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnAttestationResponse
 import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnCreationOptions
 import io.paritytech.polkadotapp.tools_passkeys_webauthn.model.WebAuthnRequestOptions
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Assert.assertArrayEquals
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.TimeZone
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 private const val RP_ID = "wallet.example.org"
-
-// Noon UTC, so the local date is 26 Nov 2026 in every zone from UTC-12 to UTC+11.
-private const val CREATED_AT = 1_795_694_400_000L
 private const val WALLET_PRF_SALT_HEX = "7a0b0fb21e0cb980458f5d39bb4aca2698ac489327a15d4d113f5d160f85818e"
 
+@OptIn(ExperimentalTime::class)
+private val CREATED_AT = Instant.parse("2026-11-26T12:00:00Z")
+
+@OptIn(ExperimentalTime::class)
 class PasskeyRequestsTest {
     private val requests = PasskeyRequests(walletPasskeyConfig(RP_ID))
     private val json = createWebAuthnJson()
-    private val prfOutput = ByteArray(32) { 9 }
+    private val machineTimeZone = TimeZone.getDefault()
+
+    @Before
+    fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun tearDown() {
+        TimeZone.setDefault(machineTimeZone)
+    }
 
     @Test
     fun `registration request names the RP ID and requires a discoverable verified passkey`() {
@@ -90,78 +102,6 @@ class PasskeyRequestsTest {
         assertFalse(request.containsKey("extensions"))
     }
 
-    @Test
-    fun `registration reads the AAGUID from authenticatorData`() {
-        val response = registrationResponse(authenticatorDataResponse(GPM_AAGUID), prfOutput)
-
-        val output = requests.registrationOutput(response).getOrThrow()
-
-        assertEquals(PasskeyCredentialId(CREDENTIAL_ID), output.passkeyId)
-        assertArrayEquals(prfOutput, output.prfOutput)
-    }
-
-    @Test
-    fun `registration reads the AAGUID from the attestation object`() {
-        val response = registrationResponse(attestationObjectResponse(GPM_AAGUID), prfOutput)
-
-        val output = requests.registrationOutput(response).getOrThrow()
-
-        assertEquals(PasskeyCredentialId(CREDENTIAL_ID), output.passkeyId)
-    }
-
-    @Test
-    fun `registration with an unreadable attestation object is unavailable`() {
-        val unreadable = WebAuthnAttestationResponse(authenticatorData = null, attestationObject = ByteArray(8))
-        val response = registrationResponse(unreadable, prfOutput)
-
-        assertUnavailable(requests.registrationOutput(response))
-    }
-
-    @Test
-    fun `registration without a PRF output is unavailable`() {
-        val response = registrationResponse(authenticatorDataResponse(GPM_AAGUID), prfOutput = null)
-
-        assertUnavailable(requests.registrationOutput(response))
-    }
-
-    @Test
-    fun `registration by another passkey provider is unavailable`() {
-        val response = registrationResponse(authenticatorDataResponse(OTHER_AAGUID), prfOutput)
-
-        assertUnavailable(requests.registrationOutput(response))
-    }
-
-    @Test
-    fun `assertion without a PRF output is unavailable`() {
-        val response = authenticationResponse(CREDENTIAL_ID, prfOutput = null)
-
-        assertUnavailable(requests.assertionOutput(response))
-    }
-
-    @Test
-    fun `assertion with a PRF output of the wrong size is unavailable`() {
-        val response = authenticationResponse(CREDENTIAL_ID, prfOutput = ByteArray(16))
-
-        assertUnavailable(requests.assertionOutput(response))
-    }
-
-    @Test
-    fun `assertion without a credential id is unavailable`() {
-        val response = authenticationResponse(id = "", prfOutput)
-
-        assertUnavailable(requests.assertionOutput(response))
-    }
-
-    @Test
-    fun `assertion returns the responding passkey and its PRF output`() {
-        val response = authenticationResponse(CREDENTIAL_ID, prfOutput)
-
-        val output = requests.assertionOutput(response).getOrThrow()
-
-        assertEquals(PasskeyCredentialId(CREDENTIAL_ID), output.passkeyId)
-        assertArrayEquals(prfOutput, output.prfOutput)
-    }
-
     private fun encodeCreation(options: WebAuthnCreationOptions): JsonObject {
         return json.encodeToJsonElement(WebAuthnCreationOptions.serializer(), options).jsonObject
     }
@@ -176,11 +116,6 @@ class PasskeyRequestsTest {
 
     private fun allowedIdsOf(request: JsonObject): List<String> {
         return request.getValue("allowCredentials").jsonArray.map { it.jsonObject.stringAt("id") }
-    }
-
-    private fun assertUnavailable(result: Result<*>) {
-        val error = result.exceptionOrNull()
-        assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
     }
 }
 

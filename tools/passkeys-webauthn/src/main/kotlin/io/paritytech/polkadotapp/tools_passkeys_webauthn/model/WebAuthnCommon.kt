@@ -16,9 +16,6 @@ enum class WebAuthnRequirement {
 
     @SerialName("preferred")
     PREFERRED,
-
-    @SerialName("discouraged")
-    DISCOURAGED,
 }
 
 @Serializable
