@@ -258,7 +258,6 @@
     <string name="settings_backup_recovery_phrase_warning_proceed_action">Show recovery phrase</string>
 
     <string name="debug_menu_title">Debug menu</string>
-    <string name="debug_menu_clear_backup">Clear backup</string>
     <string name="debug_menu_share_logs">Share logs</string>
     <string name="debug_menu_copy_deposit_account">Copy wallet account address</string>
     <string name="debug_menu_copy_deposit_mnemonic">Copy wallet mnemonic</string>

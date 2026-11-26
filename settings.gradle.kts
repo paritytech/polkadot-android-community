@@ -101,8 +101,6 @@ include(":feature:w3s-pay:impl")
 
 include(":tools:assethub-sdk:api")
 include(":tools:assethub-sdk:impl")
-include(":tools:auth:api")
-include(":tools:auth:impl")
 include(":tools:backup:api")
 include(":tools:backup:impl")
 include(":tools:biometrics:api")

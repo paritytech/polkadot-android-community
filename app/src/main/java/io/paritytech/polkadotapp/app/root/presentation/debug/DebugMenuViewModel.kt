@@ -1,7 +1,6 @@
 package io.paritytech.polkadotapp.app.root.presentation.debug
 
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.paritytech.polkadotapp.app.root.domain.debug.ClearBackupUseCase
 import io.paritytech.polkadotapp.app.root.domain.debug.CollectLogsUseCase
 import io.paritytech.polkadotapp.app.root.domain.debug.GetAddressUseCase
 import io.paritytech.polkadotapp.app.root.domain.debug.GetWalletMnemonicUseCase
@@ -21,7 +20,6 @@ import javax.inject.Inject
 @HiltViewModel
 class DebugMenuViewModel @Inject constructor(
     private val clipboardService: ClipboardService,
-    private val clearBackupUseCase: ClearBackupUseCase,
     private val collectLogsUseCase: CollectLogsUseCase,
     private val getAddressUseCase: GetAddressUseCase,
     private val getWalletMnemonicUseCase: GetWalletMnemonicUseCase,
@@ -39,15 +37,6 @@ class DebugMenuViewModel @Inject constructor(
 
     override fun onBackClick() {
         router.back()
-    }
-
-    override fun onClearBackupClick() = launchUnit {
-        state.update { it.copy(isClearingBackup = true) }
-
-        clearBackupUseCase()
-            .onFailure(::showError)
-
-        state.update { it.copy(isClearingBackup = false) }
     }
 
     override fun onShareLogsClick() = launchUnit {

@@ -159,7 +159,6 @@ dependencies {
     // Endregion features
 
     // Region tools
-    implementation(project(":tools:auth:impl"))
     implementation(project(":tools:backup:impl"))
     implementation(project(":tools:integrity:impl"))
     implementation(project(":tools:jwt-auth:impl"))
