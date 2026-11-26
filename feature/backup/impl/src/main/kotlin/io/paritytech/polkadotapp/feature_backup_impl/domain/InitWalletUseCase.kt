@@ -10,13 +10,18 @@ import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import javax.inject.Inject
+import kotlin.time.Instant
 
 sealed interface NewWallet {
-    class FromPasskey(val wallet: PasskeyWallet) : NewWallet
+    val entropy: ByteArray
 
-    class FromGeneratedPhrase(val entropy: ByteArray) : NewWallet
+    class FromPasskey(val wallet: PasskeyWallet) : NewWallet {
+        override val entropy: ByteArray get() = wallet.entropy
+    }
 
-    class FromImportedPhrase(val entropy: ByteArray) : NewWallet
+    class FromGeneratedPhrase(override val entropy: ByteArray) : NewWallet
+
+    class FromImportedPhrase(override val entropy: ByteArray) : NewWallet
 }
 
 class InitWalletUseCase @Inject constructor(
@@ -26,26 +31,23 @@ class InitWalletUseCase @Inject constructor(
 ) {
     // The record goes first: accounts without it would read as an imported phrase and never warn.
     suspend operator fun invoke(wallet: NewWallet): Result<Unit> {
-        val backup = backupOf(wallet)
-        val entropy = entropyOf(wallet)
+        val now = timeProvider.now()
+        val backup = wallet.toWalletBackup(now)
 
-        return walletBackupStore.save(backup)
-            .flatMap { runCancellableCatching { accountRepository.initAccounts(entropy) } }
+        return walletBackupStore.save(backup).flatMap { initAccounts(wallet.entropy) }
     }
 
-    private fun backupOf(wallet: NewWallet): WalletBackup = when (wallet) {
-        is NewWallet.FromPasskey -> WalletBackup.Passkey(
-            id = wallet.wallet.passkeyId,
-            lastCheck = PasskeyCheck(PasskeyPresence.FOUND, timeProvider.now()),
-            isPhraseConfirmed = false,
-        )
-        is NewWallet.FromGeneratedPhrase -> WalletBackup.GeneratedPhrase
-        is NewWallet.FromImportedPhrase -> WalletBackup.ImportedPhrase
+    private suspend fun initAccounts(entropy: ByteArray): Result<Unit> {
+        return runCancellableCatching { accountRepository.initAccounts(entropy) }
     }
+}
 
-    private fun entropyOf(wallet: NewWallet): ByteArray = when (wallet) {
-        is NewWallet.FromPasskey -> wallet.wallet.entropy
-        is NewWallet.FromGeneratedPhrase -> wallet.entropy
-        is NewWallet.FromImportedPhrase -> wallet.entropy
-    }
+private fun NewWallet.toWalletBackup(now: Instant): WalletBackup = when (this) {
+    is NewWallet.FromPasskey -> WalletBackup.Passkey(
+        id = wallet.passkeyId,
+        lastCheck = PasskeyCheck(PasskeyPresence.FOUND, now),
+        isPhraseConfirmed = false,
+    )
+    is NewWallet.FromGeneratedPhrase -> WalletBackup.GeneratedPhrase
+    is NewWallet.FromImportedPhrase -> WalletBackup.ImportedPhrase
 }

@@ -84,7 +84,7 @@ class WalletBackupStoreTest {
     fun `confirming the phrase marks the passkey record confirmed`() = runTest {
         store.save(unconfirmedPasskey()).getOrThrow()
 
-        store.confirmPhrase().getOrThrow()
+        store.confirmPhraseWrittenDown().getOrThrow()
 
         assertEquals(unconfirmedPasskey().copy(isPhraseConfirmed = true), store.read().getOrThrow())
     }
@@ -94,7 +94,7 @@ class WalletBackupStoreTest {
         store.save(unconfirmedPasskey()).getOrThrow()
 
         launch { store.recordPasskeyCheck(passkeyId, laterCheck).getOrThrow() }
-        launch { store.confirmPhrase().getOrThrow() }
+        launch { store.confirmPhraseWrittenDown().getOrThrow() }
         testScheduler.advanceUntilIdle()
 
         val expected = WalletBackup.Passkey(passkeyId, laterCheck, isPhraseConfirmed = true)
@@ -106,7 +106,7 @@ class WalletBackupStoreTest {
         storedJson.value = json.encodeWalletBackup(WalletBackup.GeneratedPhrase)
 
         store.recordPasskeyCheck(passkeyId, laterCheck).getOrThrow()
-        store.confirmPhrase().getOrThrow()
+        store.confirmPhraseWrittenDown().getOrThrow()
 
         assertEquals(WalletBackup.GeneratedPhrase, store.read().getOrThrow())
         verifyNothingSaved()

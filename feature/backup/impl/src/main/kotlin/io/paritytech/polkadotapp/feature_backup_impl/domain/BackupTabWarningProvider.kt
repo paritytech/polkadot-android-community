@@ -13,5 +13,7 @@ class BackupTabWarningProvider @Inject constructor(
 ) : TabWarningProvider {
     override val tab: BottomTab = BottomTab.SETTINGS
 
-    override fun observeWarning(): Flow<Boolean> = statusService.observeStatus().map { it is WalletBackupStatus.PasskeyMissing }
+    override fun observeWarning(): Flow<Boolean> {
+        return statusService.observeStatus().map { it is WalletBackupStatus.PasskeyMissing }
+    }
 }

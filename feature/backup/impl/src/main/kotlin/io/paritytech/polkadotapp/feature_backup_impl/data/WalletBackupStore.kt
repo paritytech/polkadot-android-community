@@ -39,10 +39,15 @@ class WalletBackupStore @Inject constructor(
     suspend fun save(backup: WalletBackup): Result<Unit> = writeMutex.withLock { write(backup) }
 
     suspend fun recordPasskeyCheck(id: PasskeyCredentialId, check: PasskeyCheck): Result<Unit> {
-        return updatePasskey { passkey -> passkey.takeIf { it.id == id }?.copy(lastCheck = check) }
+        return updatePasskey { passkey ->
+            val isCheckedPasskey = passkey.id == id
+            if (isCheckedPasskey) passkey.copy(lastCheck = check) else null
+        }
     }
 
-    suspend fun confirmPhrase(): Result<Unit> = updatePasskey { passkey -> passkey.copy(isPhraseConfirmed = true) }
+    suspend fun confirmPhraseWrittenDown(): Result<Unit> {
+        return updatePasskey { passkey -> passkey.copy(isPhraseConfirmed = true) }
+    }
 
     private suspend fun updatePasskey(transform: (WalletBackup.Passkey) -> WalletBackup.Passkey?): Result<Unit> {
         return writeMutex.withLock {

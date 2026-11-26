@@ -8,7 +8,6 @@ import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
-import io.paritytech.polkadotapp.test_shared.FakeTimeProvider
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
@@ -18,8 +17,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Instant
-
-private const val NOW_MILLIS = 1_795_694_400_000L
 
 class PasskeyPresenceCheckTest {
     private val passkeyId = PasskeyCredentialId("passkey-id")
@@ -31,10 +28,11 @@ class PasskeyPresenceCheckTest {
 
     private val walletBackupStore = mockk<WalletBackupStore>()
     private val walletPasskeysService = mockk<WalletPasskeysService>()
+    private val recordPasskeyPresence = mockk<RecordPasskeyPresenceUseCase>()
     private val presenceCheck = PasskeyPresenceCheck(
         walletBackupStore = walletBackupStore,
         walletPasskeysService = walletPasskeysService,
-        timeProvider = FakeTimeProvider { NOW_MILLIS },
+        recordPasskeyPresence = recordPasskeyPresence,
     )
 
     @Test
@@ -60,7 +58,7 @@ class PasskeyPresenceCheckTest {
     }
 
     @Test
-    fun `a found passkey is recorded as found now`() = runTest {
+    fun `a found passkey is recorded as found`() = runTest {
         withSilentCheckSupported(true)
         withRecord(passkeyRecord)
         withSilentCheckResult(Result.success(PasskeyPresence.FOUND))
@@ -71,7 +69,7 @@ class PasskeyPresenceCheckTest {
     }
 
     @Test
-    fun `a missing passkey is recorded as missing now`() = runTest {
+    fun `a missing passkey is recorded as missing`() = runTest {
         withSilentCheckSupported(true)
         withRecord(passkeyRecord)
         withSilentCheckResult(Result.success(PasskeyPresence.MISSING))
@@ -105,7 +103,7 @@ class PasskeyPresenceCheckTest {
 
     private fun withRecord(record: WalletBackup) {
         coEvery { walletBackupStore.read() } returns Result.success(record)
-        coEvery { walletBackupStore.recordPasskeyCheck(any(), any()) } returns Result.success(Unit)
+        coEvery { recordPasskeyPresence(any(), any()) } returns Result.success(Unit)
     }
 
     private fun withSilentCheckResult(result: Result<PasskeyPresence>) {
@@ -113,12 +111,11 @@ class PasskeyPresenceCheckTest {
     }
 
     private fun verifyRecorded(presence: PasskeyPresence) {
-        val check = PasskeyCheck(presence, Instant.fromEpochMilliseconds(NOW_MILLIS))
-        coVerify(exactly = 1) { walletBackupStore.recordPasskeyCheck(passkeyId, check) }
+        coVerify(exactly = 1) { recordPasskeyPresence(passkeyId, presence) }
     }
 
     private fun verifyNothingRecorded() {
-        coVerify(exactly = 0) { walletBackupStore.recordPasskeyCheck(any(), any()) }
+        coVerify(exactly = 0) { recordPasskeyPresence(any(), any()) }
     }
 
     private fun verifyNoSilentCheck() {

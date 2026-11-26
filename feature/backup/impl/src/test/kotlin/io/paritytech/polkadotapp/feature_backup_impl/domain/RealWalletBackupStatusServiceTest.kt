@@ -9,7 +9,6 @@ import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepo
 import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
-import io.paritytech.polkadotapp.test_shared.FakeTimeProvider
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
@@ -25,8 +24,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Instant
 
-private const val NOW_MILLIS = 1_795_694_400_000L
-
 class RealWalletBackupStatusServiceTest {
     private val passkeyId = PasskeyCredentialId("passkey-id")
     private val storedEntropy = ByteArray(16) { 7 }
@@ -39,15 +36,16 @@ class RealWalletBackupStatusServiceTest {
     private val walletBackupStore = mockk<WalletBackupStore>()
     private val walletPasskeysService = mockk<WalletPasskeysService>()
     private val accountRepository = mockk<AccountRepository>()
+    private val recordPasskeyPresence = mockk<RecordPasskeyPresenceUseCase>()
     private val statusService = RealWalletBackupStatusService(
         walletBackupStore = walletBackupStore,
         walletPasskeysService = walletPasskeysService,
         accountRepository = accountRepository,
-        timeProvider = FakeTimeProvider { NOW_MILLIS },
+        recordPasskeyPresence = recordPasskeyPresence,
     )
 
     @Test
-    fun `a passkey deriving the stored wallet is recorded as found now`() = runTest {
+    fun `a passkey deriving the stored wallet is recorded as found`() = runTest {
         withRecord(passkeyRecord)
         withStoredWallet()
         withDerivedWallet(Result.success(PasskeyWallet(passkeyId, storedEntropy.copyOf())))
@@ -59,7 +57,7 @@ class RealWalletBackupStatusServiceTest {
     }
 
     @Test
-    fun `a passkey that isn't found is recorded as missing now`() = runTest {
+    fun `a passkey that isn't found is recorded as missing`() = runTest {
         withRecord(passkeyRecord)
         withDerivedWallet(Result.failure(PasskeyError.NotFound))
 
@@ -115,8 +113,22 @@ class RealWalletBackupStatusServiceTest {
     }
 
     @Test
+    fun `an unreadable record can't be checked on request`() = runTest {
+        withSilentCheckSupported(false)
+        every { walletBackupStore.observe() } returns flowOf(passkeyRecord)
+        coEvery { walletBackupStore.read() } returns Result.failure(IllegalStateException("corrupted record"))
+
+        assertFalse(statusService.canCheckPasskeyOnRequest())
+    }
+
+    @Test
     fun `only a passkey wallet with an unconfirmed phrase needs the phrase confirmed`() = runTest {
-        val records = listOf(passkeyRecord, passkeyRecord.copy(isPhraseConfirmed = true), WalletBackup.GeneratedPhrase, WalletBackup.ImportedPhrase)
+        val records = listOf(
+            passkeyRecord,
+            passkeyRecord.copy(isPhraseConfirmed = true),
+            WalletBackup.GeneratedPhrase,
+            WalletBackup.ImportedPhrase,
+        )
 
         val needsConfirmation = records.map { record -> needsPhraseConfirmation(record) }
 
@@ -132,7 +144,7 @@ class RealWalletBackupStatusServiceTest {
     private fun withRecord(record: WalletBackup) {
         coEvery { walletBackupStore.read() } returns Result.success(record)
         every { walletBackupStore.observe() } returns flowOf(record)
-        coEvery { walletBackupStore.recordPasskeyCheck(any(), any()) } returns Result.success(Unit)
+        coEvery { recordPasskeyPresence(any(), any()) } returns Result.success(Unit)
     }
 
     private fun withStoredWallet() {
@@ -148,11 +160,10 @@ class RealWalletBackupStatusServiceTest {
     }
 
     private fun verifyRecorded(presence: PasskeyPresence) {
-        val check = PasskeyCheck(presence, Instant.fromEpochMilliseconds(NOW_MILLIS))
-        coVerify(exactly = 1) { walletBackupStore.recordPasskeyCheck(passkeyId, check) }
+        coVerify(exactly = 1) { recordPasskeyPresence(passkeyId, presence) }
     }
 
     private fun verifyNothingRecorded() {
-        coVerify(exactly = 0) { walletBackupStore.recordPasskeyCheck(any(), any()) }
+        coVerify(exactly = 0) { recordPasskeyPresence(any(), any()) }
     }
 }

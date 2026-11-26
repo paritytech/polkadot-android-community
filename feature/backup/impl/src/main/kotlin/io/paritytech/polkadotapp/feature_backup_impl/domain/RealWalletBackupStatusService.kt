@@ -1,13 +1,12 @@
 package io.paritytech.polkadotapp.feature_backup_impl.domain
 
-import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.flatRecover
+import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
-import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
@@ -16,7 +15,6 @@ import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
 import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -24,7 +22,7 @@ class RealWalletBackupStatusService @Inject constructor(
     private val walletBackupStore: WalletBackupStore,
     private val walletPasskeysService: WalletPasskeysService,
     private val accountRepository: AccountRepository,
-    private val timeProvider: TimeProvider,
+    private val recordPasskeyPresence: RecordPasskeyPresenceUseCase,
 ) : WalletBackupStatusService {
     override fun observeStatus(): Flow<WalletBackupStatus> = walletBackupStore.observe().map { it.toStatus() }
 
@@ -32,12 +30,16 @@ class RealWalletBackupStatusService @Inject constructor(
         return walletBackupStore.observe().map { it is WalletBackup.Passkey && !it.isPhraseConfirmed }
     }
 
-    override suspend fun confirmPhraseWrittenDown(): Result<Unit> = walletBackupStore.confirmPhrase()
+    override suspend fun confirmPhraseWrittenDown(): Result<Unit> = walletBackupStore.confirmPhraseWrittenDown()
 
     override suspend fun canCheckPasskeyOnRequest(): Boolean {
         if (walletPasskeysService.canFindPasskeySilently()) return false
 
-        return walletBackupStore.observe().first() is WalletBackup.Passkey
+        val backup = walletBackupStore.read()
+            .logFailure("Unreadable wallet backup record, hiding the passkey check")
+            .getOrNull()
+
+        return backup is WalletBackup.Passkey
     }
 
     override suspend fun checkPasskeyOnRequest(): Result<Unit> {
@@ -47,26 +49,25 @@ class RealWalletBackupStatusService @Inject constructor(
     }
 
     private suspend fun checkPasskey(id: PasskeyCredentialId): Result<Unit> {
-        return presenceOnRequest(id).flatMap { presence ->
-            val check = PasskeyCheck(presence, timeProvider.now())
-            walletBackupStore.recordPasskeyCheck(id, check)
-        }
+        return presenceOnRequest(id).flatMap { presence -> recordPasskeyPresence(id, presence) }
     }
 
     private suspend fun presenceOnRequest(id: PasskeyCredentialId): Result<PasskeyPresence> {
         return walletPasskeysService.deriveWalletFromPasskey(id)
-            .flatMap { wallet -> requireStoredWallet(wallet) }
+            .flatMap { wallet -> requireDerivesStoredWallet(wallet) }
             .map { PasskeyPresence.FOUND }
             .flatRecover(::missingWhenNotFound)
     }
 
-    private suspend fun requireStoredWallet(wallet: PasskeyWallet): Result<Unit> {
+    private suspend fun requireDerivesStoredWallet(wallet: PasskeyWallet): Result<Unit> {
         val storedEntropy = runCancellableCatching { accountRepository.getWalletMnemonic().entropy }
 
         return storedEntropy.flatMap { entropy ->
             if (entropy.contentEquals(wallet.entropy)) return@flatMap Result.success(Unit)
 
-            Result.failure(IllegalStateException("Passkey ${wallet.passkeyId.base64Url} derives a different wallet than the stored one"))
+            val passkeyId = wallet.passkeyId.base64Url
+            val error = IllegalStateException("Passkey $passkeyId derives a different wallet than the stored one")
+            Result.failure(error)
         }
     }
 }
@@ -92,5 +93,6 @@ private fun missingWhenNotFound(error: Throwable): Result<PasskeyPresence> {
 private fun requirePasskey(backup: WalletBackup): Result<WalletBackup.Passkey> {
     if (backup is WalletBackup.Passkey) return Result.success(backup)
 
-    return Result.failure(IllegalStateException("Checking a passkey needs a passkey wallet, the wallet is backed up as $backup"))
+    val error = IllegalStateException("Checking a passkey needs a passkey wallet, the wallet is backed up as $backup")
+    return Result.failure(error)
 }
