@@ -3,6 +3,7 @@ import com.android.build.gradle.internal.cxx.configure.gradleLocalProperties
 plugins {
     id("polkadotapp.android.library")
     id("polkadotapp.android.hilt")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -41,8 +42,14 @@ android {
     flavorDimensions += "distribution"
 
     productFlavors {
-        create("gp") { dimension = "distribution" }
-        create("vanilla") { dimension = "distribution" }
+        create("gp") {
+            dimension = "distribution"
+            buildConfigString("PASSKEY_RP_ID", localProperties.readSecretOrThrow("PASSKEY_RP_ID"))
+        }
+        create("vanilla") {
+            dimension = "distribution"
+            buildConfigString("PASSKEY_RP_ID", "")
+        }
     }
 }
 
@@ -59,10 +66,13 @@ dependencies {
     implementation(libs.bouncycastle.jdk18)
     implementation(libs.androidx.credentials.core)
     implementation(libs.androidx.credentials.play)
+    implementation(libs.google.play.services.fido)
+    implementation(libs.kotlinx.serialization.cbor)
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
 }
