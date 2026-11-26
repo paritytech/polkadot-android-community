@@ -10,7 +10,8 @@ class KeyguardDeviceLockStatus @Inject constructor(
     private val contextManager: ContextManager,
 ) : DeviceLockStatus {
     override fun isDeviceSecure(): Boolean {
-        val keyguardManager = contextManager.applicationContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val context = contextManager.applicationContext
+        val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         return keyguardManager.isDeviceSecure
     }
 }

@@ -65,7 +65,8 @@ class RealAccountRepository @Inject constructor(
     }
 
     override suspend fun getWalletMnemonic(): Mnemonic {
-        return accountSecretsStorage.requireMetaAccountPassphrase(getWalletAccount().id)
+        val walletAccount = getWalletAccount()
+        return accountSecretsStorage.requireMetaAccountPassphrase(walletAccount.id)
     }
 
     override suspend fun getAccountById(id: Long): MetaAccount? {

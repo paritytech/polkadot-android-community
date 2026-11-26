@@ -14,7 +14,7 @@ interface DeviceLockStatus {
 }
 
 /**
- * Opens the system screen where the user sets a screen lock.
+ * Returns an Intent for the system screen where the user sets a screen lock.
  */
 fun screenLockSettingsIntent(): Intent {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Intent(Settings.ACTION_SECURITY_SETTINGS)
