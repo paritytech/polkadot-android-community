@@ -1,5 +1,6 @@
 plugins {
     id("polkadotapp.android.library")
+    id("polkadotapp.android.compose")
     id("polkadotapp.android.hilt")
     alias(libs.plugins.kotlin.serialization)
 }
@@ -23,6 +24,7 @@ dependencies {
     implementation(project(":chains"))
 
     implementation(project(":common"))
+    implementation(project(":design"))
 
     testImplementation(project(":test-shared"))
 }
