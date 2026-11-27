@@ -5,6 +5,7 @@ import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.exponentialRetryDelay
 import io.paritytech.polkadotapp.common.utils.flatMap
+import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.retryUntilSuccess
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_coinage_api.data.installation.CoinageCurrentInstallationRepository
@@ -54,7 +55,7 @@ class RealActiveInstallationManager @Inject constructor(
     private var hasUnreadableRecord = false
 
     override suspend fun activateThisInstallation(): Result<Unit> = withContext(dispatchers.io) {
-        getTrackingContext().flatMap { publishOwnRecord(it) }
+        getTrackingContext().flatMap { context -> publishOwnRecordWithRetries(context) }
     }
 
     override suspend fun followActiveInstallation() {
@@ -98,6 +99,20 @@ class RealActiveInstallationManager @Inject constructor(
 
             delay(FIRST_INSTALL_RETRY_DELAY.delayFor(attempt))
         }
+    }
+
+    private suspend fun publishOwnRecordWithRetries(context: TrackingContext): Result<Unit> {
+        var attempt = 1
+        var result = publishOwnRecord(context)
+
+        while (result.isFailure && attempt < ACTIVATION_ATTEMPTS) {
+            result.logFailure("Failed to publish the active installation record, attempt $attempt")
+            delay(ACTIVATION_RETRY_DELAY.delayFor(attempt))
+            attempt++
+            result = publishOwnRecord(context)
+        }
+
+        return result
     }
 
     private suspend fun publishOwnRecord(context: TrackingContext): Result<Unit> {
@@ -168,6 +183,8 @@ class RealActiveInstallationManager @Inject constructor(
     )
 
     private companion object {
+        const val ACTIVATION_ATTEMPTS = 10
+        val ACTIVATION_RETRY_DELAY = exponentialRetryDelay(initialDelay = 1.seconds, maxDelay = 5.minutes)
         val FIRST_INSTALL_RETRY_DELAY = exponentialRetryDelay(initialDelay = 1.seconds, maxDelay = 60.seconds)
         val FOLLOW_RETRY_DELAY = exponentialRetryDelay(initialDelay = 5.seconds, maxDelay = 1.minutes)
 
