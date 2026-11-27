@@ -87,6 +87,7 @@ fun DeviceTransferConfirmationSheetContent(
     points: ImmutableList<String>,
     confirmText: String,
     dismissText: String,
+    isConfirming: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -130,12 +131,14 @@ fun DeviceTransferConfirmationSheetContent(
                 modifier = Modifier.fillMaxWidth(),
                 text = confirmText,
                 style = PolkadotButtonStyle.destructive(),
+                loading = isConfirming,
                 onClick = onConfirm,
             )
             PolkadotTextButton(
                 modifier = Modifier.fillMaxWidth(),
                 text = dismissText,
                 style = PolkadotButtonStyle.tertiary(),
+                enabled = !isConfirming,
                 onClick = onDismiss,
             )
         }
@@ -168,6 +171,7 @@ private fun DeviceTransferConfirmationSheetContentPreview() {
             points = persistentListOf("Chats, contacts and files won't be moved", "You can't transfer data later"),
             confirmText = "Activate this phone",
             dismissText = "Cancel",
+            isConfirming = false,
             onConfirm = {},
             onDismiss = {},
         )
