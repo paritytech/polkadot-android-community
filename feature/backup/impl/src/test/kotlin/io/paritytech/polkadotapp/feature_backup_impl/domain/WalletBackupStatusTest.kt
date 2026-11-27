@@ -3,8 +3,8 @@ package io.paritytech.polkadotapp.feature_backup_impl.domain
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.time.Instant
@@ -52,7 +52,7 @@ class WalletBackupStatusTest {
 
     private fun passkey(presence: PasskeyPresence, isPhraseConfirmed: Boolean): WalletBackup.Passkey {
         return WalletBackup.Passkey(
-            id = PasskeyCredentialId("passkey-id"),
+            id = PasskeyId("passkey-id"),
             lastCheck = PasskeyCheck(presence, checkedAt),
             isPhraseConfirmed = isPhraseConfirmed,
         )

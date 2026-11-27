@@ -7,7 +7,7 @@ import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_backup_impl.di.WalletBackupJson
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -38,7 +38,7 @@ class WalletBackupStore @Inject constructor(
 
     suspend fun save(backup: WalletBackup): Result<Unit> = writeMutex.withLock { write(backup) }
 
-    suspend fun recordPasskeyCheck(id: PasskeyCredentialId, check: PasskeyCheck): Result<Unit> {
+    suspend fun recordPasskeyCheck(id: PasskeyId, check: PasskeyCheck): Result<Unit> {
         return updatePasskey { passkey ->
             val isCheckedPasskey = passkey.id == id
             if (isCheckedPasskey) passkey.copy(lastCheck = check) else null

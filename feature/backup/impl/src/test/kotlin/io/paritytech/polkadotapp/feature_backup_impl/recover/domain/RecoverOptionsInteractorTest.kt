@@ -7,17 +7,17 @@ import io.mockk.mockk
 import io.paritytech.polkadotapp.feature_backup_impl.domain.InitWalletUseCase
 import io.paritytech.polkadotapp.feature_backup_impl.domain.NewWallet
 import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecoverOptionsInteractorTest {
-    private val passkeyWallet = PasskeyWallet(PasskeyCredentialId("passkey-id"), ByteArray(16) { 5 })
+    private val passkeyWallet = PasskeyWallet(PasskeyId("passkey-id"), ByteArray(16) { 5 })
 
     private val walletPasskeysService = mockk<WalletPasskeysService>()
     private val initWallet = mockk<InitWalletUseCase>()

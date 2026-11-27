@@ -11,7 +11,7 @@ import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.statu
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.PasskeyCheckUiState
 import io.paritytech.polkadotapp.test_shared.thenSuspend
 import io.paritytech.polkadotapp.test_shared.whenever
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf

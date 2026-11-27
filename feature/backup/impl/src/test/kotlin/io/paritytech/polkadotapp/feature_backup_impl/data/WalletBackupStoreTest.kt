@@ -6,8 +6,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorage
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -19,7 +19,7 @@ import org.junit.Test
 import kotlin.time.Instant
 
 class WalletBackupStoreTest {
-    private val passkeyId = PasskeyCredentialId("passkey-id")
+    private val passkeyId = PasskeyId("passkey-id")
     private val createdCheck = PasskeyCheck(PasskeyPresence.FOUND, Instant.fromEpochMilliseconds(1_000L))
     private val laterCheck = PasskeyCheck(PasskeyPresence.MISSING, Instant.fromEpochMilliseconds(2_000L))
 
@@ -75,7 +75,7 @@ class WalletBackupStoreTest {
     fun `a check of another passkey is ignored`() = runTest {
         store.save(unconfirmedPasskey()).getOrThrow()
 
-        store.recordPasskeyCheck(PasskeyCredentialId("other-passkey-id"), laterCheck).getOrThrow()
+        store.recordPasskeyCheck(PasskeyId("other-passkey-id"), laterCheck).getOrThrow()
 
         assertEquals(unconfirmedPasskey(), store.read().getOrThrow())
     }

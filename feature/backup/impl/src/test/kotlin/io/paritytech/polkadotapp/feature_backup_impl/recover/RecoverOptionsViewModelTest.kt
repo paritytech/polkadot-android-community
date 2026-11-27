@@ -12,7 +12,7 @@ import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.RecoverOptio
 import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOptionsUiState
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RestoreFailedAction
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope

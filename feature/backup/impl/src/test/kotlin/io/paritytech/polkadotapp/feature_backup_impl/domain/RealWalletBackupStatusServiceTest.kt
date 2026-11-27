@@ -9,11 +9,11 @@ import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepo
 import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -25,7 +25,7 @@ import org.junit.Test
 import kotlin.time.Instant
 
 class RealWalletBackupStatusServiceTest {
-    private val passkeyId = PasskeyCredentialId("passkey-id")
+    private val passkeyId = PasskeyId("passkey-id")
     private val storedEntropy = ByteArray(16) { 7 }
     private val passkeyRecord = WalletBackup.Passkey(
         id = passkeyId,

@@ -11,7 +11,7 @@ import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsState
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsState.Restoring
 import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.RecoverOptionsInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOptionsUiState
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

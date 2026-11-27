@@ -1,6 +1,6 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet
 
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 
 sealed interface CreateWalletState {
     sealed interface CanCreatePasskey : CreateWalletState

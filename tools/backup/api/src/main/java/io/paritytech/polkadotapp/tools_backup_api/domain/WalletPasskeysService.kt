@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.tools_backup_api.domain
 
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 
 /**
  * Derives the wallet from a Google Password Manager passkey: the PRF output for a fixed salt becomes
@@ -19,22 +20,19 @@ interface WalletPasskeysService {
     suspend fun recoverWalletFromPasskey(): Result<PasskeyWallet>
 
     /** Shows the Credential Manager sheet for the passkey [id] only. */
-    suspend fun deriveWalletFromPasskey(id: PasskeyCredentialId): Result<PasskeyWallet>
+    suspend fun deriveWalletFromPasskey(id: PasskeyId): Result<PasskeyWallet>
 
     /** Checks for the passkey [id] without UI. Fails unless [canFindPasskeySilently]. */
-    suspend fun findPasskeySilently(id: PasskeyCredentialId): Result<PasskeyPresence>
+    suspend fun findPasskeySilently(id: PasskeyId): Result<PasskeyPresence>
 
     /** True on Android 14 and newer. */
     fun canFindPasskeySilently(): Boolean
 }
 
 class PasskeyWallet(
-    val passkeyId: PasskeyCredentialId,
+    val passkeyId: PasskeyId,
     /** BIP39 entropy of a 12-word phrase. */
     val entropy: ByteArray,
 )
-
-@JvmInline
-value class PasskeyCredentialId(val base64Url: String)
 
 enum class PasskeyPresence { FOUND, MISSING }

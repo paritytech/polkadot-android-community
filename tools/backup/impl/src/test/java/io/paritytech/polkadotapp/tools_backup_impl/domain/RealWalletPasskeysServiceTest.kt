@@ -5,107 +5,114 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
-import io.paritytech.polkadotapp.tools_backup_impl.data.passkey.PasskeyConfig
-import io.paritytech.polkadotapp.tools_backup_impl.data.passkey.PasskeyCredentials
-import io.paritytech.polkadotapp.tools_backup_impl.data.passkey.PasskeyOutput
+import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeysService
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PrfPasskey
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.TimeZone
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-private const val NOW = 1_795_694_400_000L
+private const val WALLET_PRF_SALT_HEX = "7a0b0fb21e0cb980458f5d39bb4aca2698ac489327a15d4d113f5d160f85818e"
+
+@OptIn(ExperimentalTime::class)
+private val CREATED_AT = Instant.parse("2026-11-26T12:00:00Z")
 
 @OptIn(ExperimentalTime::class)
 class RealWalletPasskeysServiceTest {
-    private val passkeyId = PasskeyCredentialId("cGFzc2tleS1h")
+    private val passkeyId = PasskeyId("cGFzc2tleS1h")
     private val prfOutput = ByteArray(32) { it.toByte() }
+    private val walletPrfSalt = hexBytes(WALLET_PRF_SALT_HEX)
 
-    private val credentials = mockk<PasskeyCredentials>()
-    private val timeProvider = mockk<TimeProvider> { every { now() } returns Instant.fromEpochMilliseconds(NOW) }
+    private val passkeysService = mockk<PasskeysService>()
+    private val timeProvider = mockk<TimeProvider> { every { now() } returns CREATED_AT }
+    private val service = RealWalletPasskeysService(passkeysService, timeProvider)
+    private val machineTimeZone = TimeZone.getDefault()
+
+    @Before
+    fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun tearDown() {
+        TimeZone.setDefault(machineTimeZone)
+    }
 
     @Test
     fun `wallet entropy is the first 16 bytes of the PRF output`() = runTest {
-        withRegistration(prfOutput)
+        withRegistration()
 
-        val wallet = service().createWalletPasskey().getOrThrow()
+        val wallet = service.createWalletPasskey().getOrThrow()
 
         assertEquals(passkeyId, wallet.passkeyId)
         assertArrayEquals(prfOutput.copyOf(16), wallet.entropy)
     }
 
     @Test
-    fun `the same PRF output restores the wallet it created`() = runTest {
-        withRegistration(prfOutput)
-        withAnyPasskeyAssertion(prfOutput.copyOf())
+    fun `a new wallet passkey is named after its creation date and evaluates the wallet salt`() = runTest {
+        withRegistration()
 
-        val created = service().createWalletPasskey().getOrThrow()
-        val restored = service().recoverWalletFromPasskey().getOrThrow()
+        service.createWalletPasskey()
+
+        coVerify { passkeysService.registerPrfPasskey("Polkadot App wallet · 26 Nov 2026", match(::isWalletSalt)) }
+    }
+
+    @Test
+    fun `the same PRF output restores the wallet it created`() = runTest {
+        withRegistration()
+        coEvery { passkeysService.getPrfPasskey(null, any()) } returns Result.success(prfPasskey())
+
+        val created = service.createWalletPasskey().getOrThrow()
+        val restored = service.recoverWalletFromPasskey().getOrThrow()
 
         assertArrayEquals(created.entropy, restored.entropy)
     }
 
     @Test
-    fun `a new passkey is dated now`() = runTest {
-        withRegistration(prfOutput)
+    fun `recovery lets the user pick any passkey for the wallet salt`() = runTest {
+        coEvery { passkeysService.getPrfPasskey(null, any()) } returns Result.success(prfPasskey())
 
-        service().createWalletPasskey()
+        service.recoverWalletFromPasskey()
 
-        coVerify(exactly = 1) { credentials.register(Instant.fromEpochMilliseconds(NOW)) }
-    }
-
-    @Test
-    fun `recovery lets the user pick any passkey`() = runTest {
-        withAnyPasskeyAssertion(prfOutput)
-
-        service().recoverWalletFromPasskey()
-
-        coVerify(exactly = 1) { credentials.assertPasskey(null) }
+        coVerify(exactly = 1) { passkeysService.getPrfPasskey(null, match(::isWalletSalt)) }
     }
 
     @Test
     fun `deriving a wallet asks only for the given passkey`() = runTest {
-        coEvery { credentials.assertPasskey(passkeyId) } returns Result.success(PasskeyOutput(passkeyId, prfOutput))
+        coEvery { passkeysService.getPrfPasskey(passkeyId, any()) } returns Result.success(prfPasskey())
 
-        val wallet = service().deriveWalletFromPasskey(passkeyId).getOrThrow()
+        val wallet = service.deriveWalletFromPasskey(passkeyId).getOrThrow()
 
         assertArrayEquals(prfOutput.copyOf(16), wallet.entropy)
+        coVerify(exactly = 1) { passkeysService.getPrfPasskey(passkeyId, match(::isWalletSalt)) }
     }
 
     @Test
-    fun `passkeys are available with an RP ID`() {
-        assertTrue(service(rpId = "wallet.example.org").isAvailable())
+    fun `an existing passkey is found and a gone one is missing`() = runTest {
+        coEvery { passkeysService.checkPrfPasskeyExists(passkeyId) } returnsMany listOf(
+            Result.success(true),
+            Result.success(false),
+        )
+
+        val presences = List(2) { service.findPasskeySilently(passkeyId).getOrThrow() }
+
+        assertEquals(listOf(PasskeyPresence.FOUND, PasskeyPresence.MISSING), presences)
     }
 
-    @Test
-    fun `passkeys are unavailable without an RP ID`() {
-        assertFalse(service(rpId = "").isAvailable())
+    private fun withRegistration() {
+        coEvery { passkeysService.registerPrfPasskey(any(), any()) } returns Result.success(prfPasskey())
     }
 
-    @Test
-    fun `the silent check is unavailable below Android 14 and asks no provider`() = runTest {
-        val error = service().findPasskeySilently(passkeyId).exceptionOrNull()
+    private fun prfPasskey(): PrfPasskey = PrfPasskey(passkeyId, prfOutput.copyOf())
 
-        assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
-        coVerify(exactly = 0) { credentials.findPasskeyPresence(any()) }
-    }
-
-    private fun service(rpId: String = "wallet.example.org") = RealWalletPasskeysService(
-        credentials = credentials,
-        config = PasskeyConfig(rpId, prfSalt = ByteArray(32)),
-        timeProvider = timeProvider,
-    )
-
-    private fun withRegistration(prfOutput: ByteArray) {
-        coEvery { credentials.register(any()) } returns Result.success(PasskeyOutput(passkeyId, prfOutput))
-    }
-
-    private fun withAnyPasskeyAssertion(prfOutput: ByteArray) {
-        coEvery { credentials.assertPasskey(null) } returns Result.success(PasskeyOutput(passkeyId, prfOutput))
-    }
+    private fun isWalletSalt(salt: ByteArray): Boolean = salt.contentEquals(walletPrfSalt)
 }
+
+private fun hexBytes(hex: String): ByteArray = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()

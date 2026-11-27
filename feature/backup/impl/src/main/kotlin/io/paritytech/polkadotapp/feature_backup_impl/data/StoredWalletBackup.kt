@@ -1,7 +1,7 @@
 package io.paritytech.polkadotapp.feature_backup_impl.data
 
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -52,7 +52,7 @@ private fun WalletBackup.toStored(): StoredWalletBackup = when (this) {
 
 private fun StoredWalletBackup.toDomain(): WalletBackup = when (this) {
     is StoredWalletBackup.Passkey -> WalletBackup.Passkey(
-        id = PasskeyCredentialId(id),
+        id = PasskeyId(id),
         lastCheck = PasskeyCheck(presence, Instant.fromEpochMilliseconds(checkedAtMillis)),
         isPhraseConfirmed = isPhraseConfirmed,
     )

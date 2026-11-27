@@ -9,11 +9,11 @@ import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
-import io.paritytech.polkadotapp.tools_backup_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -48,11 +48,11 @@ class RealWalletBackupStatusService @Inject constructor(
             .flatMap { passkey -> checkPasskey(passkey.id) }
     }
 
-    private suspend fun checkPasskey(id: PasskeyCredentialId): Result<Unit> {
+    private suspend fun checkPasskey(id: PasskeyId): Result<Unit> {
         return presenceOnRequest(id).flatMap { presence -> recordPasskeyPresence(id, presence) }
     }
 
-    private suspend fun presenceOnRequest(id: PasskeyCredentialId): Result<PasskeyPresence> {
+    private suspend fun presenceOnRequest(id: PasskeyId): Result<PasskeyPresence> {
         return walletPasskeysService.deriveWalletFromPasskey(id)
             .flatMap { wallet -> requireDerivesStoredWallet(wallet) }
             .map { PasskeyPresence.FOUND }

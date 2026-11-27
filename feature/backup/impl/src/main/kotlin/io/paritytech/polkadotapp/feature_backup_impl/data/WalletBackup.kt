@@ -1,12 +1,12 @@
 package io.paritytech.polkadotapp.feature_backup_impl.data
 
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyCredentialId
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlin.time.Instant
 
 sealed interface WalletBackup {
     data class Passkey(
-        val id: PasskeyCredentialId,
+        val id: PasskeyId,
         val lastCheck: PasskeyCheck,
         val isPhraseConfirmed: Boolean,
     ) : WalletBackup
