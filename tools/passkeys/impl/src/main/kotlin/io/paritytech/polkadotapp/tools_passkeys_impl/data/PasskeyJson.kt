@@ -5,11 +5,6 @@ import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 
-fun createPasskeyJson(): Json = Json {
-    explicitNulls = false
-    ignoreUnknownKeys = true
-}
-
 class MalformedPasskeyResponseException(message: String) : IllegalStateException(message)
 
 // The decoding error is not kept as the cause: its message can quote the response, PRF output included.

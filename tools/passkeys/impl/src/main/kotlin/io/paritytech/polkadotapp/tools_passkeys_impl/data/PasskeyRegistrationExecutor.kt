@@ -2,7 +2,6 @@ package io.paritytech.polkadotapp.tools_passkeys_impl.data
 
 import android.app.PendingIntent
 import android.content.Intent
-import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,6 +9,7 @@ import com.google.android.gms.fido.Fido
 import com.google.android.gms.fido.fido2.api.common.AuthenticatorErrorResponse
 import com.google.android.gms.fido.fido2.api.common.ErrorCode
 import com.google.android.gms.fido.fido2.api.common.PublicKeyCredential
+import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.ContractResultExecutor
 import io.paritytech.polkadotapp.common.utils.flatten
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
@@ -20,10 +20,10 @@ class Fido2AuthenticatorException(val errorCode: ErrorCode, errorMessage: String
 class Fido2RegistrationCancelledException : IllegalStateException("FIDO2 registration returned no credential")
 
 internal class PasskeyRegistrationExecutor(
-    activity: ComponentActivity,
+    contextManager: ContextManager,
     private val registration: PendingIntent,
 ) : ContractResultExecutor<IntentSenderRequest, ActivityResult, PublicKeyCredential>(
-    activity,
+    contextManager,
     ActivityResultContracts.StartIntentSenderForResult(),
 ) {
     override fun createInput(): IntentSenderRequest = IntentSenderRequest.Builder(registration).build()

@@ -11,18 +11,22 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletS
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupScaffold
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupSecondaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.text
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletActions
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailedAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailureReason
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun PasskeyFailedContent(state: CreateWalletUiState.PasskeyFailed, actions: CreateWalletActions) {
+fun PasskeyFailedContent(
+    state: CreateWalletUiState.PasskeyFailed,
+    onRetry: (PasskeyRetryAction) -> Unit,
+    onUsePhrase: () -> Unit,
+    onBackClick: () -> Unit,
+) {
     WalletSetupScaffold(
-        onBackClick = actions::onBackClick,
+        onBackClick = onBackClick,
         contentAlignment = Alignment.CenterHorizontally,
-        footer = { PasskeyFailedButtons(mainAction = state.mainAction, actions = actions) }
+        footer = { PasskeyFailedButtons(mainAction = state.mainAction, onRetry = onRetry, onUsePhrase = onUsePhrase) }
     ) {
         PasskeyHeader(
             icon = NovaIcons.WarningOutlined,
@@ -34,19 +38,28 @@ fun PasskeyFailedContent(state: CreateWalletUiState.PasskeyFailed, actions: Crea
 }
 
 @Composable
-private fun PasskeyFailedButtons(mainAction: PasskeyFailedAction, actions: CreateWalletActions) {
+private fun PasskeyFailedButtons(
+    mainAction: PasskeyFailedAction,
+    onRetry: (PasskeyRetryAction) -> Unit,
+    onUsePhrase: () -> Unit,
+) {
     WalletSetupPrimaryButton(
         text = mainAction.text(),
         enabled = true,
         loading = false,
-        onClick = { actions.perform(mainAction) }
+        onClick = {
+            when (mainAction) {
+                is PasskeyFailedAction.Retry -> onRetry(mainAction.action)
+                PasskeyFailedAction.ContinueWithPhrase -> onUsePhrase()
+            }
+        }
     )
 
     if (mainAction is PasskeyFailedAction.Retry) {
         WalletSetupSecondaryButton(
             text = stringResource(RCommon.string.create_wallet_use_phrase_action),
             enabled = true,
-            onClick = actions::onUsePhrase
+            onClick = onUsePhrase
         )
     }
 }
@@ -67,18 +80,4 @@ private fun PasskeyFailureReason.description(): String {
 private fun PasskeyFailedAction.text(): String = when (this) {
     is PasskeyFailedAction.Retry -> action.text()
     PasskeyFailedAction.ContinueWithPhrase -> stringResource(RCommon.string.common_continue)
-}
-
-private fun CreateWalletActions.perform(action: PasskeyFailedAction) {
-    when (action) {
-        is PasskeyFailedAction.Retry -> retry(action.action)
-        PasskeyFailedAction.ContinueWithPhrase -> onUsePhrase()
-    }
-}
-
-private fun CreateWalletActions.retry(action: PasskeyRetryAction) {
-    when (action) {
-        PasskeyRetryAction.TRY_AGAIN -> onCreatePasskey()
-        PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
-    }
 }

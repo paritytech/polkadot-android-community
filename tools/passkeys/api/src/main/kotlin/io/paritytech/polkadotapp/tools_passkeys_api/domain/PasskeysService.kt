@@ -11,17 +11,29 @@ interface PasskeysService {
     /** False when no relying party is configured, which is always the case in vanilla builds. */
     fun isAvailable(): Boolean
 
-    /** Shows the FIDO2 sheet and returns the new passkey, saved under [name], with its PRF output for [prfSalt]. */
-    suspend fun registerPrfPasskey(name: String, prfSalt: ByteArray): Result<PrfPasskey>
+    /**
+     * Shows the FIDO2 sheet and returns the new passkey with its PRF output for [prfSalt].
+     *
+     * The passkey is saved for the account [userName] and shown as [displayName].
+     */
+    suspend fun registerPrfPasskey(userName: String, displayName: String, prfSalt: ByteArray): Result<PrfPasskey>
 
     /** Shows the Credential Manager sheet for [allowedId], or for any passkey of this app when it is null. */
     suspend fun getPrfPasskey(allowedId: PasskeyId?, prfSalt: ByteArray): Result<PrfPasskey>
 
-    /** Checks for the passkey [id] without UI. Fails unless [canCheckPrfPasskeyExists]. */
+    /** Checks that the passkey [id] still exists, the way [prfPasskeyExistenceCheck] says. */
     suspend fun checkPrfPasskeyExists(id: PasskeyId): Result<Boolean>
 
-    /** True on Android 14 and newer. */
-    fun canCheckPrfPasskeyExists(): Boolean
+    /** How [checkPrfPasskeyExists] runs on this device. */
+    fun prfPasskeyExistenceCheck(): PasskeyExistenceCheck
+}
+
+enum class PasskeyExistenceCheck {
+    /** Android 14 and newer: no UI. */
+    SILENT,
+
+    /** Android 13 and older: shows the Credential Manager sheet for the passkey, which the user confirms. */
+    CONFIRMATION_REQUIRED,
 }
 
 class PrfPasskey(val id: PasskeyId, val prfOutput: ByteArray)

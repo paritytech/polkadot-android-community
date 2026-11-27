@@ -2,12 +2,9 @@ package io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhra
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.paritytech.polkadotapp.design.components.compound.PolkadotCheckboxRow
 import io.paritytech.polkadotapp.design.components.mnemonic.Mnemonic
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
@@ -15,35 +12,47 @@ import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupScaffold
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.WriteDownPhraseActions
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.WriteDownPhraseContract
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.model.WriteDownPhraseUiState
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.WriteDownPhraseViewModel
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import io.paritytech.polkadotapp.common.R as RCommon
 
 private const val PREVIEW_WORD_COUNT = 12
 
 @Composable
-fun WriteDownPhraseScreen(contract: WriteDownPhraseContract) {
-    val state by contract.state.collectAsStateWithLifecycle()
+fun WriteDownPhraseScreen(viewModel: WriteDownPhraseViewModel) {
+    BackHandler { viewModel.onBackClick() }
 
-    BackHandler { contract.onBackClick() }
-
-    WriteDownPhraseScreenInternal(state = state, actions = contract)
+    WriteDownPhraseScreenInternal(
+        words = viewModel.words,
+        onWrittenDown = viewModel::onWrittenDown,
+        onBackClick = viewModel::onBackClick,
+    )
 }
 
 @Composable
-private fun WriteDownPhraseScreenInternal(state: WriteDownPhraseUiState, actions: WriteDownPhraseActions) {
+private fun WriteDownPhraseScreenInternal(
+    words: ImmutableList<Word>,
+    onWrittenDown: () -> Unit,
+    onBackClick: () -> Unit,
+) {
     WalletSetupScaffold(
-        onBackClick = actions::onBackClick,
+        onBackClick = onBackClick,
         contentAlignment = Alignment.Start,
-        footer = { PhraseFooter(state = state, actions = actions) }
+        footer = {
+            WalletSetupPrimaryButton(
+                text = stringResource(RCommon.string.phrase_written_down_action),
+                enabled = true,
+                loading = false,
+                onClick = onWrittenDown
+            )
+        }
     ) {
         PhraseIntro()
 
         VerticalSpacer { extraLarge }
 
-        Mnemonic(mnemonic = state.words)
+        Mnemonic(mnemonic = words)
     }
 }
 
@@ -64,43 +73,12 @@ private fun PhraseIntro() {
     )
 }
 
-@Composable
-private fun PhraseFooter(state: WriteDownPhraseUiState, actions: WriteDownPhraseActions) {
-    PolkadotCheckboxRow(
-        text = stringResource(RCommon.string.write_down_phrase_confirmation),
-        checked = state.isConfirmed,
-        enabled = !state.isSaving,
-        onClick = { actions.onConfirmedChange(!state.isConfirmed) }
-    )
-
-    WalletSetupPrimaryButton(
-        text = stringResource(RCommon.string.common_continue),
-        enabled = state.isContinueEnabled,
-        loading = state.isSaving,
-        onClick = actions::onContinue
-    )
-}
-
 @Preview
 @Composable
 private fun WriteDownPhraseScreenPreview() {
     val words = List(PREVIEW_WORD_COUNT) { Word(it + 1, "word${it + 1}") }.toImmutableList()
 
     PolkadotTheme {
-        WriteDownPhraseScreenInternal(
-            state = WriteDownPhraseUiState(
-                words = words,
-                isConfirmed = false,
-                isContinueEnabled = false,
-                isSaving = false
-            ),
-            actions = NoOpWriteDownPhraseActions
-        )
+        WriteDownPhraseScreenInternal(words = words, onWrittenDown = {}, onBackClick = {})
     }
-}
-
-private object NoOpWriteDownPhraseActions : WriteDownPhraseActions {
-    override fun onConfirmedChange(isConfirmed: Boolean) = Unit
-    override fun onContinue() = Unit
-    override fun onBackClick() = Unit
 }

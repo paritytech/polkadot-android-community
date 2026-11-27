@@ -16,5 +16,15 @@
     <fragment
         android:id="@+id/mnemonicRevealFragment"
         android:name="io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.mnemonic.MnemonicRevealFragment"
-        android:label="MnemonicRevealFragment" />
+        android:label="MnemonicRevealFragment">
+
+        <action
+            android:id="@+id/action_mnemonicReveal_to_backupConfirmMnemonicFragment"
+            app:destination="@id/backupConfirmMnemonicFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/backupConfirmMnemonicFragment"
+        android:name="io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.ConfirmMnemonicFragment"
+        android:label="ConfirmMnemonicFragment" />
 </navigation>

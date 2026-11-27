@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.stat
 import io.paritytech.polkadotapp.common.presentation.formatters.time.TimeFormatter
 import io.paritytech.polkadotapp.common.presentation.loading.dataOrNull
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModelEvent
+import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
 import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.BackupStatusInteractor
@@ -219,7 +220,12 @@ class BackupStatusViewModelTest {
     }
 
     private suspend fun withPasskeyCheckOnRequest(isAvailable: Boolean) {
-        whenever(interactor.canCheckPasskeyOnRequest()).thenReturn(isAvailable)
+        val method = if (isAvailable) {
+            ExistingPasskeyVerificationMethod.ConfirmationRequired
+        } else {
+            ExistingPasskeyVerificationMethod.Silent
+        }
+        whenever(interactor.passkeyVerificationMethod()).thenReturn(method)
     }
 
     private suspend fun withPasskeyCheckResult(result: Result<Unit>) {

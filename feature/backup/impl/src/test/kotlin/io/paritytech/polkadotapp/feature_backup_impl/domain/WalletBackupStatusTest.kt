@@ -3,7 +3,6 @@ package io.paritytech.polkadotapp.feature_backup_impl.domain
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -14,28 +13,28 @@ class WalletBackupStatusTest {
 
     @Test
     fun `a found passkey is backed up with the passkey since its last check`() {
-        val status = passkey(PasskeyPresence.FOUND, isPhraseConfirmed = false).toStatus()
+        val status = passkey(exists = true, isPhraseConfirmed = false).toStatus()
 
         assertEquals(WalletBackupStatus.BackedUpWithPasskey(checkedAt), status)
     }
 
     @Test
     fun `a found passkey stays backed up with the passkey once the phrase is confirmed`() {
-        val status = passkey(PasskeyPresence.FOUND, isPhraseConfirmed = true).toStatus()
+        val status = passkey(exists = true, isPhraseConfirmed = true).toStatus()
 
         assertEquals(WalletBackupStatus.BackedUpWithPasskey(checkedAt), status)
     }
 
     @Test
     fun `a missing passkey with an unconfirmed phrase is missing`() {
-        val status = passkey(PasskeyPresence.MISSING, isPhraseConfirmed = false).toStatus()
+        val status = passkey(exists = false, isPhraseConfirmed = false).toStatus()
 
         assertEquals(WalletBackupStatus.PasskeyMissing, status)
     }
 
     @Test
     fun `a missing passkey with a confirmed phrase is backed up with the phrase`() {
-        val status = passkey(PasskeyPresence.MISSING, isPhraseConfirmed = true).toStatus()
+        val status = passkey(exists = false, isPhraseConfirmed = true).toStatus()
 
         assertEquals(WalletBackupStatus.BackedUpWithPhrase, status)
     }
@@ -50,10 +49,10 @@ class WalletBackupStatusTest {
         assertEquals(WalletBackupStatus.ImportedPhrase, WalletBackup.ImportedPhrase.toStatus())
     }
 
-    private fun passkey(presence: PasskeyPresence, isPhraseConfirmed: Boolean): WalletBackup.Passkey {
+    private fun passkey(exists: Boolean, isPhraseConfirmed: Boolean): WalletBackup.Passkey {
         return WalletBackup.Passkey(
             id = PasskeyId("passkey-id"),
-            lastCheck = PasskeyCheck(presence, checkedAt),
+            lastCheck = PasskeyCheck(exists, checkedAt),
             isPhraseConfirmed = isPhraseConfirmed,
         )
     }

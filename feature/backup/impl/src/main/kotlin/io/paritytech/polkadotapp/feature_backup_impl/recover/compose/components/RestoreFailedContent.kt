@@ -14,14 +14,17 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.Passkey
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupSecondaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.text
-import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsActions
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RestoreFailure
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOptionsUiState
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RestoreFailedAction
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun RestoreFailedContent(state: RecoverOptionsUiState.Failed, actions: RecoverOptionsActions) {
+fun RestoreFailedContent(
+    state: RecoverOptionsUiState.Failed,
+    onRetry: (PasskeyRetryAction) -> Unit,
+    onImportRecoveryPhrase: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -35,7 +38,7 @@ fun RestoreFailedContent(state: RecoverOptionsUiState.Failed, actions: RecoverOp
 
         VerticalSpacer { mediumIncreased }
 
-        RestoreFailedButtons(state = state, actions = actions)
+        RestoreFailedButtons(state = state, onRetry = onRetry, onImportRecoveryPhrase = onImportRecoveryPhrase)
     }
 }
 
@@ -54,19 +57,30 @@ private fun RestoreFailedTexts(reason: RestoreFailure) {
 }
 
 @Composable
-private fun RestoreFailedButtons(state: RecoverOptionsUiState.Failed, actions: RecoverOptionsActions) {
+private fun RestoreFailedButtons(
+    state: RecoverOptionsUiState.Failed,
+    onRetry: (PasskeyRetryAction) -> Unit,
+    onImportRecoveryPhrase: () -> Unit,
+) {
+    val perform: (RestoreFailedAction) -> Unit = { action ->
+        when (action) {
+            is RestoreFailedAction.Retry -> onRetry(action.action)
+            RestoreFailedAction.ImportRecoveryPhrase -> onImportRecoveryPhrase()
+        }
+    }
+
     WalletSetupPrimaryButton(
         text = state.mainAction.text(),
         enabled = true,
         loading = false,
-        onClick = { actions.perform(state.mainAction) }
+        onClick = { perform(state.mainAction) }
     )
 
     if (state.secondaryAction != null) {
         WalletSetupSecondaryButton(
             text = state.secondaryAction.text(),
             enabled = true,
-            onClick = { actions.perform(state.secondaryAction) }
+            onClick = { perform(state.secondaryAction) }
         )
     }
 }
@@ -100,18 +114,4 @@ private fun RestoreFailedAction.text(): String = when (this) {
     is RestoreFailedAction.Retry -> action.text()
     RestoreFailedAction.ImportRecoveryPhrase ->
         stringResource(RCommon.string.create_or_recover_options_recover_phrase_action_title)
-}
-
-private fun RecoverOptionsActions.perform(action: RestoreFailedAction) {
-    when (action) {
-        is RestoreFailedAction.Retry -> retry(action.action)
-        RestoreFailedAction.ImportRecoveryPhrase -> onImportRecoveryPhrase()
-    }
-}
-
-private fun RecoverOptionsActions.retry(action: PasskeyRetryAction) {
-    when (action) {
-        PasskeyRetryAction.TRY_AGAIN -> onTryAgain()
-        PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
-    }
 }

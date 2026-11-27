@@ -7,6 +7,7 @@ import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -17,7 +18,7 @@ class PasskeyPresenceCheck @Inject constructor(
 ) : AppInitializer {
     context(scope: ComputationalScope)
     override fun initialize(): Result<Unit> {
-        if (!walletPasskeysService.canFindPasskeySilently()) return Result.success(Unit)
+        if (walletPasskeysService.passkeyExistenceCheck() != PasskeyExistenceCheck.SILENT) return Result.success(Unit)
 
         scope.launch { checkStoredPasskey().logFailure("Launch passkey check failed") }
 
@@ -33,7 +34,7 @@ class PasskeyPresenceCheck @Inject constructor(
     }
 
     private suspend fun checkPasskey(passkey: WalletBackup.Passkey): Result<Unit> {
-        return walletPasskeysService.findPasskeySilently(passkey.id)
-            .flatMap { presence -> recordPasskeyPresence(passkey.id, presence) }
+        return walletPasskeysService.checkPasskeyExists(passkey.id)
+            .flatMap { exists -> recordPasskeyPresence(exists) }
     }
 }

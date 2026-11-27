@@ -1,9 +1,9 @@
 package io.paritytech.polkadotapp.tools_passkeys_impl.data.model
 
+import io.paritytech.polkadotapp.common.utils.createAppJson
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_impl.CREDENTIAL_ID
 import io.paritytech.polkadotapp.tools_passkeys_impl.base64Url
-import io.paritytech.polkadotapp.tools_passkeys_impl.data.createPasskeyJson
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -13,16 +13,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 private const val RP_ID = "wallet.example.org"
-private const val USER_NAME = "Polkadot App wallet · 26 Nov 2026"
+private const val USER_NAME = "Polkadot App"
+private const val DISPLAY_NAME = "26 Nov 2026"
 private val PRF_SALT = ByteArray(32) { 7 }
 
 class PasskeyOptionsBuildersTest {
-    private val json = createPasskeyJson()
+    private val json = createAppJson()
     private val relyingParty = PasskeyRelyingParty(id = RP_ID, name = "Polkadot App")
 
     @Test
     fun `a PRF passkey is discoverable, user-verified and unattested`() {
-        val request = encodeCreation(PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, PRF_SALT))
+        val request = encodeCreation(PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, DISPLAY_NAME, PRF_SALT))
         val authenticatorSelection = request.objectAt("authenticatorSelection")
 
         assertEquals(RP_ID, request.objectAt("rp").stringAt("id"))
@@ -33,18 +34,18 @@ class PasskeyOptionsBuildersTest {
 
     @Test
     fun `a PRF passkey is named after the user name and evaluates the salt`() {
-        val request = encodeCreation(PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, PRF_SALT))
+        val request = encodeCreation(PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, DISPLAY_NAME, PRF_SALT))
         val user = request.objectAt("user")
 
         assertEquals(USER_NAME, user.stringAt("name"))
-        assertEquals(USER_NAME, user.stringAt("displayName"))
+        assertEquals(DISPLAY_NAME, user.stringAt("displayName"))
         assertEquals(base64Url(PRF_SALT), prfSaltOf(request))
     }
 
     @Test
     fun `every PRF passkey gets a random 16-byte user ID`() {
-        val firstUserId = PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, PRF_SALT).user.id
-        val secondUserId = PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, PRF_SALT).user.id
+        val firstUserId = PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, DISPLAY_NAME, PRF_SALT).user.id
+        val secondUserId = PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, DISPLAY_NAME, PRF_SALT).user.id
 
         assertEquals(16, firstUserId.size)
         assertFalse(firstUserId.contentEquals(secondUserId))

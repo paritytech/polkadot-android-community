@@ -5,6 +5,8 @@ import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_backup_api.presentation.RecoverOptionsPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureIdleStateOnce
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureState
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsState.Failed
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsState.Options
@@ -23,40 +25,45 @@ import javax.inject.Inject
 class RecoverOptionsViewModel @Inject constructor(
     private val router: BackupRouter,
     private val interactor: RecoverOptionsInteractor,
-) : BaseViewModel(), RecoverOptionsContract {
+) : BaseViewModel() {
     private val options = Options(isPasskeyRestoreAvailable = interactor.isPasskeyRestoreAvailable())
 
     private val recoverState = MutableStateFlow<RecoverOptionsState>(options)
 
-    override val state: StateFlow<RecoverOptionsUiState> = recoverState
+    val state: StateFlow<RecoverOptionsUiState> = recoverState
         .map { it.toUiState() }
         .stateIn(this, SharingStarted.Eagerly, recoverState.value.toUiState())
 
-    override fun onRestoreFromPasskey() = recoverState.ensureState<_, Options>(this, loading = { Restoring }) {
+    fun onRestoreFromPasskey() = recoverState.ensureIdleStateOnce<_, Options>(loading = Restoring) {
         restoreFromPasskey()
     }
 
-    override fun onTryAgain() = recoverState.ensureState<_, Failed>(this, loading = { Restoring }) {
-        restoreFromPasskey()
+    fun onRetry(action: PasskeyRetryAction) = when (action) {
+        PasskeyRetryAction.TRY_AGAIN -> onTryAgain()
+        PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
     }
 
-    override fun onOpenScreenLockSettings() {
-        if (recoverState.value != Failed(RestoreFailure.NO_SCREEN_LOCK)) return
-
-        router.openScreenLockSettings()
-    }
-
-    override fun onImportRecoveryPhrase() {
+    fun onImportRecoveryPhrase() {
         if (recoverState.value == Restoring) return
 
         router.openRecoverMnemonic()
     }
 
-    override fun onBackClick() {
+    fun onBackClick() {
         when (recoverState.value) {
             is Options -> router.back()
             is Failed -> recoverState.value = options
             Restoring -> Unit
+        }
+    }
+
+    private fun onTryAgain() = recoverState.ensureIdleStateOnce<_, Failed>(loading = Restoring) {
+        restoreFromPasskey()
+    }
+
+    private fun onOpenScreenLockSettings() = recoverState.ensureState<_, Failed> { failed ->
+        if (failed.reason == RestoreFailure.NO_SCREEN_LOCK) {
+            router.openScreenLockSettings()
         }
     }
 

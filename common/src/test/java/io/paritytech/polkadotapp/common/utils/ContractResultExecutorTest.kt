@@ -12,6 +12,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.paritytech.polkadotapp.common.domain.errors.UserCancellation
+import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -33,6 +34,9 @@ class ContractResultExecutorTest {
         every { activityResultRegistry } returns registry
         every { lifecycle } returns activityLifecycle
         every { runOnUiThread(any()) } answers { firstArg<Runnable>().run() }
+    }
+    private val contextManager = mockk<ContextManager> {
+        every { getActivity() } returns activity
     }
     private val handledOutputs = mutableListOf<String>()
     private val executor = RecordingExecutor()
@@ -89,6 +93,16 @@ class ContractResultExecutorTest {
     }
 
     @Test
+    fun `fails without launching when no activity is attached`() = runTest {
+        every { contextManager.getActivity() } returns null
+
+        val error = executor.execute().exceptionOrNull()
+
+        assertTrue("Expected NoAttachedActivityException, got $error", error is NoAttachedActivityException)
+        verify(exactly = 0) { launcher.launch(any()) }
+    }
+
+    @Test
     fun `stops watching the activity once the result arrives`() = runTest {
         val execution = async(start = CoroutineStart.UNDISPATCHED) { executor.execute() }
 
@@ -107,7 +121,7 @@ class ContractResultExecutorTest {
         verify(exactly = 1) { activityLifecycle.removeObserver(lifecycleObserver.captured) }
     }
 
-    private inner class RecordingExecutor : ContractResultExecutor<String, String, String>(activity, mockk()) {
+    private inner class RecordingExecutor : ContractResultExecutor<String, String, String>(contextManager, mockk()) {
         override fun createInput(): String = "input"
 
         override fun handleResult(result: String): Result<String> {

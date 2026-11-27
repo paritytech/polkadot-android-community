@@ -132,17 +132,22 @@ Reviewer flags **only when granular states cause inconsistency** — one updates
 
 ### Exception: state machines that launch system sheets
 
-A screen whose actions open a system sheet (passkey, Credential Manager, biometrics) may hold **one `MutableStateFlow` of a nested `sealed interface` state machine** and map it to the UI state with a pure `toUiState()`. Every action goes through `ensureState` (`feature/backup/impl/.../presentation/common/EnsureState.kt`): it runs only in the expected state and moves to the in-progress state before anything suspends, so a double tap can't open two sheets. The action then sets the state it ends in.
+A screen whose actions open a system sheet (passkey, Credential Manager, biometrics) may hold **one `MutableStateFlow` of a nested `sealed interface` state machine** and map it to the UI state with a pure `toUiState()`. Every action is a top-level guard from `feature/backup/impl/.../presentation/common/EnsureState.kt`:
+
+- `ensureIdleStateOnce<_, Expected>(loading = InProgress) { ... }` runs only in the expected state and moves to the in-progress state before anything suspends, so a double tap can't open two sheets. The action then sets the state it ends in. The `CoroutineScope` comes from the ViewModel as a context parameter.
+- `ensureState<_, Expected> { ... }` runs a synchronous action (navigation) only in the expected state.
 
 ```kotlin
-override fun onCreatePasskey() = walletState.ensureState<_, CanCreatePasskey>(this, loading = { CreatingPasskey }) {
+fun onCreatePasskey() = walletState.ensureIdleStateOnce<_, CanCreatePasskey>(loading = CreatingPasskey) {
     interactor.createPasskeyWallet()
         .onSuccess { finish() }
         .onFailure { walletState.value = it.toPasskeyFailed() }
 }
+
+fun onUsePhrase() = walletState.ensureState<_, PasskeyFailed> { router.openWriteDownPhrase() }
 ```
 
-Each state is a whole value (`data object` / `data class`), never `.copy(...)`-patched field by field. Reference: `CreateWalletViewModel`, `WriteDownPhraseViewModel`.
+Each state is a whole value (`data object` / `data class`), never `.copy(...)`-patched field by field. Reference: `CreateWalletViewModel`, `RecoverOptionsViewModel`.
 
 ### When `combine` arity gets ugly
 

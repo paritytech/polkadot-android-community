@@ -1,43 +1,36 @@
 package io.paritytech.polkadotapp.feature_backup_impl.data
 
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.paritytech.polkadotapp.common.data.storage.SingleValueStorage
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
+import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
+import io.paritytech.polkadotapp.common.utils.createAppJson
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Instant
 
+private const val WALLET_BACKUP_KEY = "wallet_backup"
+
 class WalletBackupStoreTest {
     private val passkeyId = PasskeyId("passkey-id")
-    private val createdCheck = PasskeyCheck(PasskeyPresence.FOUND, Instant.fromEpochMilliseconds(1_000L))
-    private val laterCheck = PasskeyCheck(PasskeyPresence.MISSING, Instant.fromEpochMilliseconds(2_000L))
+    private val createdCheck = PasskeyCheck(exists = true, checkedAt = Instant.fromEpochMilliseconds(1_000L))
+    private val laterCheck = PasskeyCheck(exists = false, checkedAt = Instant.fromEpochMilliseconds(2_000L))
 
-    private val storedJson = MutableStateFlow<String?>(null)
-    private val storage = mockk<SingleValueStorage<String>> {
-        every { valueFlow() } returns storedJson
-        coEvery { getValue() } coAnswers {
-            val current = storedJson.value
-            yield()
-            current
-        }
-        coEvery { saveValue(any()) } coAnswers { storedJson.value = firstArg() }
+    private val storedValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val preferences = mockk<Preferences> {
+        every { getString(any()) } answers { storedValues.value[firstArg()] }
+        every { putString(any(), any()) } answers { putStored(firstArg(), secondArg()) }
+        every { removeField(any()) } answers { putStored(firstArg(), null) }
+        every { keyFlow(any()) } answers { storedValues.map { firstArg() } }
     }
-    private val storageFactory = mockk<SingleValueStorageFactory> {
-        every { preferences<String>("wallet_backup", any(), any()) } returns storage
-    }
-    private val json = createWalletBackupJson()
-    private val store = WalletBackupStore(storageFactory, json)
+    private val store = WalletBackupStore(SingleValueStorageFactory(preferences), createAppJson())
 
     @Test
     fun `a missing record reads as an imported phrase`() = runTest {
@@ -47,7 +40,7 @@ class WalletBackupStoreTest {
 
     @Test
     fun `an unparseable record is observed as an imported phrase and fails to read`() = runTest {
-        storedJson.value = "not a wallet backup"
+        putStored(WALLET_BACKUP_KEY, "not a wallet backup")
 
         assertEquals(WalletBackup.ImportedPhrase, store.observe().first())
         assertTrue("Expected a read failure, got ${store.read()}", store.read().isFailure)
@@ -63,25 +56,16 @@ class WalletBackupStoreTest {
     }
 
     @Test
-    fun `a check of the recorded passkey replaces its last check`() = runTest {
+    fun `a recorded check replaces the passkey's last check`() = runTest {
         store.save(unconfirmedPasskey()).getOrThrow()
 
-        store.recordPasskeyCheck(passkeyId, laterCheck).getOrThrow()
+        store.recordPasskeyCheck(laterCheck).getOrThrow()
 
         assertEquals(unconfirmedPasskey().copy(lastCheck = laterCheck), store.read().getOrThrow())
     }
 
     @Test
-    fun `a check of another passkey is ignored`() = runTest {
-        store.save(unconfirmedPasskey()).getOrThrow()
-
-        store.recordPasskeyCheck(PasskeyId("other-passkey-id"), laterCheck).getOrThrow()
-
-        assertEquals(unconfirmedPasskey(), store.read().getOrThrow())
-    }
-
-    @Test
-    fun `confirming the phrase marks the passkey record confirmed`() = runTest {
+    fun `confirming the phrase marks the passkey wallet confirmed`() = runTest {
         store.save(unconfirmedPasskey()).getOrThrow()
 
         store.confirmPhraseWrittenDown().getOrThrow()
@@ -90,26 +74,62 @@ class WalletBackupStoreTest {
     }
 
     @Test
-    fun `a concurrent check and confirmation both persist`() = runTest {
+    fun `a check and a confirmation are both kept`() = runTest {
         store.save(unconfirmedPasskey()).getOrThrow()
 
-        launch { store.recordPasskeyCheck(passkeyId, laterCheck).getOrThrow() }
-        launch { store.confirmPhraseWrittenDown().getOrThrow() }
-        testScheduler.advanceUntilIdle()
+        store.recordPasskeyCheck(laterCheck).getOrThrow()
+        store.confirmPhraseWrittenDown().getOrThrow()
 
         val expected = WalletBackup.Passkey(passkeyId, laterCheck, isPhraseConfirmed = true)
         assertEquals(expected, store.read().getOrThrow())
     }
 
     @Test
-    fun `a check and a confirmation leave phrase records untouched`() = runTest {
-        storedJson.value = json.encodeWalletBackup(WalletBackup.GeneratedPhrase)
+    fun `a new passkey wallet starts unconfirmed with its own check`() = runTest {
+        store.save(unconfirmedPasskey()).getOrThrow()
+        store.confirmPhraseWrittenDown().getOrThrow()
+        val newPasskey = WalletBackup.Passkey(PasskeyId("new-passkey-id"), laterCheck, isPhraseConfirmed = false)
 
-        store.recordPasskeyCheck(passkeyId, laterCheck).getOrThrow()
+        store.save(newPasskey).getOrThrow()
+
+        assertEquals(newPasskey, store.read().getOrThrow())
+    }
+
+    @Test
+    fun `a phrase wallet keeps no passkey check or confirmation`() = runTest {
+        store.save(unconfirmedPasskey()).getOrThrow()
+        store.confirmPhraseWrittenDown().getOrThrow()
+
+        store.save(WalletBackup.GeneratedPhrase).getOrThrow()
+
+        assertEquals(setOf(WALLET_BACKUP_KEY), storedValues.value.keys)
+    }
+
+    @Test
+    fun `a check and a confirmation leave a phrase wallet as it is`() = runTest {
+        store.save(WalletBackup.GeneratedPhrase).getOrThrow()
+
+        store.recordPasskeyCheck(laterCheck).getOrThrow()
         store.confirmPhraseWrittenDown().getOrThrow()
 
         assertEquals(WalletBackup.GeneratedPhrase, store.read().getOrThrow())
-        verifyNothingSaved()
+    }
+
+    @Test
+    fun `a passkey record without a check fails to read`() = runTest {
+        putStored(WALLET_BACKUP_KEY, """{"type":"passkey","id":"passkey-id"}""")
+
+        assertTrue("Expected a read failure, got ${store.read()}", store.read().isFailure)
+        assertEquals(WalletBackup.ImportedPhrase, store.observe().first())
+    }
+
+    @Test
+    fun `the observed wallet follows a recorded check`() = runTest {
+        store.save(unconfirmedPasskey()).getOrThrow()
+
+        store.recordPasskeyCheck(laterCheck).getOrThrow()
+
+        assertEquals(unconfirmedPasskey().copy(lastCheck = laterCheck), store.observe().first())
     }
 
     private suspend fun saveAndRead(record: WalletBackup): WalletBackup {
@@ -122,7 +142,7 @@ class WalletBackupStoreTest {
         return WalletBackup.Passkey(passkeyId, createdCheck, isPhraseConfirmed = false)
     }
 
-    private fun verifyNothingSaved() {
-        coVerify(exactly = 0) { storage.saveValue(any()) }
+    private fun putStored(key: String, value: String?) {
+        storedValues.update { values -> if (value == null) values - key else values + (key to value) }
     }
 }

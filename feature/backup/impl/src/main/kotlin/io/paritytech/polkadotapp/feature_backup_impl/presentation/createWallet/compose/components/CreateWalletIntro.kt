@@ -22,16 +22,21 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupScaffold
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupSecondaryButton
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletActions
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun CreateWalletIntro(state: CreateWalletUiState.Intro, actions: CreateWalletActions) {
+fun CreateWalletIntro(
+    state: CreateWalletUiState.Intro,
+    onCreatePasskey: () -> Unit,
+    onBackClick: () -> Unit,
+) {
     WalletSetupScaffold(
-        onBackClick = actions::onBackClick,
+        onBackClick = onBackClick,
         contentAlignment = Alignment.CenterHorizontally,
-        footer = { IntroButtons(isCreating = state.isCreating, actions = actions) }
+        footer = {
+            IntroButtons(isCreating = state.isCreating, onCreatePasskey = onCreatePasskey, onCancel = onBackClick)
+        }
     ) {
         PasskeyHeader(
             icon = NovaIcons.ShieldLock,
@@ -72,17 +77,17 @@ private fun PasskeyFact(icon: ImageVector, @StringRes textRes: Int) {
 }
 
 @Composable
-private fun IntroButtons(isCreating: Boolean, actions: CreateWalletActions) {
+private fun IntroButtons(isCreating: Boolean, onCreatePasskey: () -> Unit, onCancel: () -> Unit) {
     WalletSetupPrimaryButton(
         text = stringResource(RCommon.string.create_wallet_create_passkey_action),
         enabled = true,
         loading = isCreating,
-        onClick = actions::onCreatePasskey
+        onClick = onCreatePasskey
     )
 
     WalletSetupSecondaryButton(
         text = stringResource(RCommon.string.common_cancel),
         enabled = !isCreating,
-        onClick = actions::onBackClick
+        onClick = onCancel
     )
 }

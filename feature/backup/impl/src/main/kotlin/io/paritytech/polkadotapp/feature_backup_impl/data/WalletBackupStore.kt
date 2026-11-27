@@ -3,84 +3,95 @@ package io.paritytech.polkadotapp.feature_backup_impl.data
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorage
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
 import io.paritytech.polkadotapp.common.data.storage.preferences.store.PreferencesSingleValueSerializer
-import io.paritytech.polkadotapp.common.utils.flatMap
+import io.paritytech.polkadotapp.common.utils.flatten
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
-import io.paritytech.polkadotapp.feature_backup_impl.di.WalletBackupJson
-import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val WALLET_BACKUP_KEY = "wallet_backup"
+private const val PASSKEY_CHECK_KEY = "wallet_passkey_check"
+private const val PHRASE_CONFIRMED_KEY = "wallet_phrase_confirmed"
 
 @Singleton
 class WalletBackupStore @Inject constructor(
     storageFactory: SingleValueStorageFactory,
-    @WalletBackupJson private val json: Json,
+    json: Json,
 ) {
-    private val storage: SingleValueStorage<String> = storageFactory.preferences(
+    private val recordStorage: SingleValueStorage<StoredWalletBackup> = storageFactory.preferences(
         key = WALLET_BACKUP_KEY,
         default = null,
-        serializer = PreferencesSingleValueSerializer.from(toString = { it }, fromString = { it }),
+        serializer = PreferencesSingleValueSerializer.json(json, StoredWalletBackup.serializer()),
     )
-    private val writeMutex = Mutex()
+    private val checkStorage: SingleValueStorage<StoredPasskeyCheck> = storageFactory.preferences(
+        key = PASSKEY_CHECK_KEY,
+        default = null,
+        serializer = PreferencesSingleValueSerializer.json(json, StoredPasskeyCheck.serializer()),
+    )
+    private val phraseConfirmedStorage: SingleValueStorage<Boolean> = storageFactory.preferences(
+        key = PHRASE_CONFIRMED_KEY,
+        default = false,
+        serializer = PreferencesSingleValueSerializer.json(json, Boolean.serializer()),
+    )
 
-    fun observe(): Flow<WalletBackup> = storage.valueFlow().map { stored -> json.decodeOrImportedPhrase(stored) }
-
-    suspend fun read(): Result<WalletBackup> {
-        return runCancellableCatching { storage.getValue() }.flatMap { stored -> json.decodeStored(stored) }
+    fun observe(): Flow<WalletBackup> {
+        return combine(
+            recordStorage.valueFlow(),
+            checkStorage.valueFlow(),
+            phraseConfirmedStorage.valueFlow(),
+        ) { record, check, isPhraseConfirmed ->
+            mergeWalletBackup(record, check, isPhraseConfirmed == true).orImportedPhrase()
+        }.catch { error ->
+            Timber.e(error, "Undecodable wallet backup record, treating it as an imported phrase")
+            emit(WalletBackup.ImportedPhrase)
+        }
     }
 
-    suspend fun save(backup: WalletBackup): Result<Unit> = writeMutex.withLock { write(backup) }
+    suspend fun read(): Result<WalletBackup> {
+        return runCancellableCatching { readStored() }.flatten()
+    }
 
-    suspend fun recordPasskeyCheck(id: PasskeyId, check: PasskeyCheck): Result<Unit> {
-        return updatePasskey { passkey ->
-            val isCheckedPasskey = passkey.id == id
-            if (isCheckedPasskey) passkey.copy(lastCheck = check) else null
-        }
+    // The record goes last, so a new record is never read with the previous wallet's check or confirmation.
+    suspend fun save(backup: WalletBackup): Result<Unit> = runCancellableCatching {
+        saveWalletFields(backup)
+        recordStorage.saveValue(backup.toStored())
+    }
+
+    suspend fun recordPasskeyCheck(check: PasskeyCheck): Result<Unit> {
+        return runCancellableCatching { checkStorage.saveValue(check.toStored()) }
     }
 
     suspend fun confirmPhraseWrittenDown(): Result<Unit> {
-        return updatePasskey { passkey -> passkey.copy(isPhraseConfirmed = true) }
+        return runCancellableCatching { phraseConfirmedStorage.saveValue(true) }
     }
 
-    private suspend fun updatePasskey(transform: (WalletBackup.Passkey) -> WalletBackup.Passkey?): Result<Unit> {
-        return writeMutex.withLock {
-            read().flatMap { backup -> writeUpdatedPasskey(backup, transform) }
+    private suspend fun readStored(): Result<WalletBackup> {
+        val record = recordStorage.getValue()
+        val check = checkStorage.getValue()
+        val isPhraseConfirmed = phraseConfirmedStorage.getValue() == true
+
+        return mergeWalletBackup(record, check, isPhraseConfirmed)
+    }
+
+    private suspend fun saveWalletFields(backup: WalletBackup) {
+        if (backup !is WalletBackup.Passkey) {
+            checkStorage.removeValue()
+            phraseConfirmedStorage.removeValue()
+            return
         }
-    }
 
-    private suspend fun writeUpdatedPasskey(
-        backup: WalletBackup,
-        transform: (WalletBackup.Passkey) -> WalletBackup.Passkey?,
-    ): Result<Unit> {
-        if (backup !is WalletBackup.Passkey) return Result.success(Unit)
-
-        val updated = transform(backup) ?: return Result.success(Unit)
-
-        return write(updated)
-    }
-
-    private suspend fun write(backup: WalletBackup): Result<Unit> {
-        val encoded = json.encodeWalletBackup(backup)
-
-        return runCancellableCatching { storage.saveValue(encoded) }
+        checkStorage.saveValue(backup.lastCheck.toStored())
+        phraseConfirmedStorage.saveValue(backup.isPhraseConfirmed)
     }
 }
 
-private fun Json.decodeStored(stored: String?): Result<WalletBackup> {
-    if (stored == null) return Result.success(WalletBackup.ImportedPhrase)
-
-    return decodeWalletBackup(stored)
-}
-
-private fun Json.decodeOrImportedPhrase(stored: String?): WalletBackup {
-    return decodeStored(stored)
-        .logFailure("Unreadable wallet backup record, treating it as an imported phrase")
+private fun Result<WalletBackup>.orImportedPhrase(): WalletBackup {
+    return logFailure("Unreadable wallet backup record, treating it as an imported phrase")
         .getOrDefault(WalletBackup.ImportedPhrase)
 }

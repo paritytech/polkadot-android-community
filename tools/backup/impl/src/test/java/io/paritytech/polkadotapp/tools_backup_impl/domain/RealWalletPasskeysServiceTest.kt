@@ -4,8 +4,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeysService
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PrfPasskey
@@ -28,7 +28,7 @@ private val CREATED_AT = Instant.parse("2026-11-26T12:00:00Z")
 class RealWalletPasskeysServiceTest {
     private val passkeyId = PasskeyId("cGFzc2tleS1h")
     private val prfOutput = ByteArray(32) { it.toByte() }
-    private val walletPrfSalt = hexBytes(WALLET_PRF_SALT_HEX)
+    private val walletPrfSalt = WALLET_PRF_SALT_HEX.fromHex()
 
     private val passkeysService = mockk<PasskeysService>()
     private val timeProvider = mockk<TimeProvider> { every { now() } returns CREATED_AT }
@@ -61,7 +61,7 @@ class RealWalletPasskeysServiceTest {
 
         service.createWalletPasskey()
 
-        coVerify { passkeysService.registerPrfPasskey("Polkadot App wallet · 26 Nov 2026", match(::isWalletSalt)) }
+        coVerify { passkeysService.registerPrfPasskey("Polkadot App", "26 Nov 2026", match(::isWalletSalt)) }
     }
 
     @Test
@@ -94,25 +94,11 @@ class RealWalletPasskeysServiceTest {
         coVerify(exactly = 1) { passkeysService.getPrfPasskey(passkeyId, match(::isWalletSalt)) }
     }
 
-    @Test
-    fun `an existing passkey is found and a gone one is missing`() = runTest {
-        coEvery { passkeysService.checkPrfPasskeyExists(passkeyId) } returnsMany listOf(
-            Result.success(true),
-            Result.success(false),
-        )
-
-        val presences = List(2) { service.findPasskeySilently(passkeyId).getOrThrow() }
-
-        assertEquals(listOf(PasskeyPresence.FOUND, PasskeyPresence.MISSING), presences)
-    }
-
     private fun withRegistration() {
-        coEvery { passkeysService.registerPrfPasskey(any(), any()) } returns Result.success(prfPasskey())
+        coEvery { passkeysService.registerPrfPasskey(any(), any(), any()) } returns Result.success(prfPasskey())
     }
 
     private fun prfPasskey(): PrfPasskey = PrfPasskey(passkeyId, prfOutput.copyOf())
 
     private fun isWalletSalt(salt: ByteArray): Boolean = salt.contentEquals(walletPrfSalt)
 }
-
-private fun hexBytes(hex: String): ByteArray = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()

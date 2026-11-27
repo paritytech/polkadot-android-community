@@ -6,6 +6,8 @@ import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.domain.createWallet.CreateWalletInteractor
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureIdleStateOnce
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CanCreatePasskey
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CreatingPasskey
@@ -24,50 +26,39 @@ import javax.inject.Inject
 class CreateWalletViewModel @Inject constructor(
     private val interactor: CreateWalletInteractor,
     private val router: BackupRouter,
-) : BaseViewModel(), CreateWalletContract {
+) : BaseViewModel() {
     private val walletState = MutableStateFlow<CreateWalletState>(Intro)
 
-    override val state: StateFlow<CreateWalletUiState> = walletState
+    val state: StateFlow<CreateWalletUiState> = walletState
         .map { it.toUiState() }
         .stateIn(this, SharingStarted.Eagerly, walletState.value.toUiState())
 
-    override fun onCreatePasskey() {
-        val current = walletState.value as? CanCreatePasskey ?: return
-        if (!interactor.isScreenLockSet()) {
-            walletState.compareAndSet(current, PasskeyFailed.NoScreenLock)
-            return
-        }
-
-        walletState.ensureState<_, CanCreatePasskey>(this, loading = { CreatingPasskey }) { createPasskeyWallet() }
+    fun onCreatePasskey() = walletState.ensureIdleStateOnce<_, CanCreatePasskey>(loading = CreatingPasskey) {
+        createPasskeyWallet()
     }
 
-    override fun onOpenScreenLockSettings() {
-        if (walletState.value != PasskeyFailed.NoScreenLock) return
-
-        router.openScreenLockSettings()
+    fun onRetry(action: PasskeyRetryAction) = when (action) {
+        PasskeyRetryAction.TRY_AGAIN -> onCreatePasskey()
+        PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
     }
 
     fun onScreenResumed() {
-        if (walletState.value != PasskeyFailed.NoScreenLock || !interactor.isScreenLockSet()) return
-
-        onCreatePasskey()
+        if (walletState.value == PasskeyFailed.NoScreenLock && interactor.isScreenLockSet()) {
+            onCreatePasskey()
+        }
     }
 
     // The failure stays, so Back from the phrase screen shows it again.
-    override fun onUsePhrase() {
-        if (walletState.value !is PasskeyFailed) return
+    fun onUsePhrase() = walletState.ensureState<_, PasskeyFailed> { router.openWriteDownPhrase() }
 
-        router.openWriteDownPhrase()
-    }
-
-    fun onWalletCreatedWithPhrase() {
-        finish()
-    }
-
-    override fun onBackClick() {
+    fun onBackClick() {
         if (walletState.value.isBusy()) return
 
         router.back()
+    }
+
+    private fun onOpenScreenLockSettings() = walletState.ensureState<_, PasskeyFailed.NoScreenLock> {
+        router.openScreenLockSettings()
     }
 
     private suspend fun createPasskeyWallet() {

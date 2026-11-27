@@ -69,15 +69,20 @@ class PasskeyErrorMappingTest {
     }
 
     @Test
-    fun `FIDO2 NOT_SUPPORTED_ERR and SECURITY_ERR are unavailable`() {
-        val codes = listOf(ErrorCode.NOT_SUPPORTED_ERR, ErrorCode.SECURITY_ERR)
+    fun `FIDO2 NOT_SUPPORTED_ERR, SECURITY_ERR and DATA_ERR are unavailable`() {
+        val codes = listOf(ErrorCode.NOT_SUPPORTED_ERR, ErrorCode.SECURITY_ERR, ErrorCode.DATA_ERR)
 
         assertAllUnavailable(codes.map(::fido2CodeError))
     }
 
     @Test
     fun `every other FIDO2 error code is transient`() {
-        val permanentCodes = setOf(ErrorCode.NOT_ALLOWED_ERR, ErrorCode.NOT_SUPPORTED_ERR, ErrorCode.SECURITY_ERR)
+        val permanentCodes = setOf(
+            ErrorCode.NOT_ALLOWED_ERR,
+            ErrorCode.NOT_SUPPORTED_ERR,
+            ErrorCode.SECURITY_ERR,
+            ErrorCode.DATA_ERR,
+        )
         val otherCodes = ErrorCode.entries - permanentCodes
 
         assertAllTransient(otherCodes.map(::fido2CodeError))
@@ -101,21 +106,21 @@ class PasskeyErrorMappingTest {
     fun `a passkey among the credential results exists`() {
         val response = prepareResponse(hasPasskeyResults = true, hasAuthenticationResults = false)
 
-        assertEquals(true, passkeyExists(response, passkeyId).getOrThrow())
+        assertEquals(true, preparedPasskeyExists(response, passkeyId).getOrThrow())
     }
 
     @Test
     fun `no passkey and no locked provider means the passkey does not exist`() {
         val response = prepareResponse(hasPasskeyResults = false, hasAuthenticationResults = false)
 
-        assertEquals(false, passkeyExists(response, passkeyId).getOrThrow())
+        assertEquals(false, preparedPasskeyExists(response, passkeyId).getOrThrow())
     }
 
     @Test
     fun `a locked provider leaves the existence unknown`() {
         val response = prepareResponse(hasPasskeyResults = false, hasAuthenticationResults = true)
 
-        val error = passkeyExists(response, passkeyId).exceptionOrNull()
+        val error = preparedPasskeyExists(response, passkeyId).exceptionOrNull()
 
         assertAllTransient(listOf(error))
     }

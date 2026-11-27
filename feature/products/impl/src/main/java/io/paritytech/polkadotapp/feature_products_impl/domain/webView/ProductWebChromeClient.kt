@@ -98,7 +98,7 @@ class ProductWebChromeClient @AssistedInject constructor(
             // and never reopens. The user picking a file is the consent, so no permission gate here —
             // matching the iOS/desktop clients.
             val uris = runCatching {
-                WebFileChooserExecutor(contextManager.requireActivity(), fileChooserParams, fileProvider).execute()
+                WebFileChooserExecutor(contextManager, fileChooserParams, fileProvider).execute()
             }.flatMap { it }
                 .logFailure("$logPrefix: file chooser failed")
                 .getOrNull()

@@ -6,6 +6,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.feature_backup_impl.domain.InitWalletUseCase
 import io.paritytech.polkadotapp.feature_backup_impl.domain.NewWallet
+import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService

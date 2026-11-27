@@ -7,7 +7,6 @@ import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepo
 import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import javax.inject.Inject
 import kotlin.time.Instant
@@ -45,7 +44,7 @@ class InitWalletUseCase @Inject constructor(
 private fun NewWallet.toWalletBackup(now: Instant): WalletBackup = when (this) {
     is NewWallet.FromPasskey -> WalletBackup.Passkey(
         id = wallet.passkeyId,
-        lastCheck = PasskeyCheck(PasskeyPresence.FOUND, now),
+        lastCheck = PasskeyCheck(exists = true, checkedAt = now),
         isPhraseConfirmed = false,
     )
     is NewWallet.FromGeneratedPhrase -> WalletBackup.GeneratedPhrase

@@ -8,28 +8,49 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletActions
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletContract
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletViewModel
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.CreateWalletIntro
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.PasskeyFailedContent
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.toUiState
 
 @Composable
-fun CreateWalletScreen(contract: CreateWalletContract) {
-    val state by contract.state.collectAsStateWithLifecycle()
+fun CreateWalletScreen(viewModel: CreateWalletViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
-    BackHandler { contract.onBackClick() }
+    BackHandler { viewModel.onBackClick() }
 
-    CreateWalletScreenInternal(state = state, actions = contract)
+    CreateWalletScreenInternal(
+        state = state,
+        onCreatePasskey = viewModel::onCreatePasskey,
+        onRetry = viewModel::onRetry,
+        onUsePhrase = viewModel::onUsePhrase,
+        onBackClick = viewModel::onBackClick,
+    )
 }
 
 @Composable
-private fun CreateWalletScreenInternal(state: CreateWalletUiState, actions: CreateWalletActions) {
+private fun CreateWalletScreenInternal(
+    state: CreateWalletUiState,
+    onCreatePasskey: () -> Unit,
+    onRetry: (PasskeyRetryAction) -> Unit,
+    onUsePhrase: () -> Unit,
+    onBackClick: () -> Unit,
+) {
     when (state) {
-        is CreateWalletUiState.Intro -> CreateWalletIntro(state = state, actions = actions)
-        is CreateWalletUiState.PasskeyFailed -> PasskeyFailedContent(state = state, actions = actions)
+        is CreateWalletUiState.Intro -> CreateWalletIntro(
+            state = state,
+            onCreatePasskey = onCreatePasskey,
+            onBackClick = onBackClick,
+        )
+        is CreateWalletUiState.PasskeyFailed -> PasskeyFailedContent(
+            state = state,
+            onRetry = onRetry,
+            onUsePhrase = onUsePhrase,
+            onBackClick = onBackClick,
+        )
     }
 }
 
@@ -50,13 +71,12 @@ private fun CreateWalletScreenPreview(
     @PreviewParameter(CreateWalletPreviewStates::class) state: CreateWalletState,
 ) {
     PolkadotTheme {
-        CreateWalletScreenInternal(state = state.toUiState(), actions = NoOpCreateWalletActions)
+        CreateWalletScreenInternal(
+            state = state.toUiState(),
+            onCreatePasskey = {},
+            onRetry = {},
+            onUsePhrase = {},
+            onBackClick = {},
+        )
     }
-}
-
-private object NoOpCreateWalletActions : CreateWalletActions {
-    override fun onCreatePasskey() = Unit
-    override fun onOpenScreenLockSettings() = Unit
-    override fun onUsePhrase() = Unit
-    override fun onBackClick() = Unit
 }

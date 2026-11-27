@@ -23,7 +23,7 @@ import io.paritytech.polkadotapp.design.components.topbar.PolkadotTopBar
 import io.paritytech.polkadotapp.design.components.topbar.TopBarTitleAlignment
 import io.paritytech.polkadotapp.design.components.topbar.rememberTopBarAction
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.BackupStatusContract
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.BackupStatusViewModel
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.compose.components.BackupStatusContent
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.compose.components.MnemonicConfirmationContent
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusKind
@@ -32,14 +32,14 @@ import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.statu
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun BackupStatusScreen(contract: BackupStatusContract) {
-    val state by contract.state.collectAsStateWithLifecycle()
+fun BackupStatusScreen(viewModel: BackupStatusViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     var isRecoveryPhraseConfirmationVisible by remember { mutableStateOf(false) }
 
     BackupStatusScreenInternal(
         state = state,
-        onBackAction = contract::back,
-        onCheckPasskey = contract::onCheckPasskey,
+        onBackAction = viewModel::back,
+        onCheckPasskey = viewModel::onCheckPasskey,
         onSecretPhraseAction = { isRecoveryPhraseConfirmationVisible = true }
     )
 
@@ -47,7 +47,7 @@ fun BackupStatusScreen(contract: BackupStatusContract) {
         isVisible = isRecoveryPhraseConfirmationVisible,
         onConfirm = {
             isRecoveryPhraseConfirmationVisible = false
-            contract.onShowMnemonic()
+            viewModel.onShowMnemonic()
         },
         onDismiss = { isRecoveryPhraseConfirmationVisible = false }
     )

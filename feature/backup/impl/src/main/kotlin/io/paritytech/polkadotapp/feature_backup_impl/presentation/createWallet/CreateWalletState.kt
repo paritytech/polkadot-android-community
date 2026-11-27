@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet
 
+import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 
 sealed interface CreateWalletState {
@@ -30,6 +31,7 @@ internal fun CreateWalletState.isBusy(): Boolean {
 // Anything that isn't a known passkey outcome, a failed accounts write included, is worth a retry.
 internal fun Throwable.toPasskeyFailed(): CreateWalletState.PasskeyFailed = when (this) {
     PasskeyError.Cancelled -> CreateWalletState.PasskeyFailed.Cancelled
+    ScreenLockNotSetError -> CreateWalletState.PasskeyFailed.NoScreenLock
     is PasskeyError.Unavailable -> CreateWalletState.PasskeyFailed.Unavailable
     else -> CreateWalletState.PasskeyFailed.Transient
 }

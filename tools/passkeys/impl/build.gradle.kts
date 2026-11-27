@@ -19,9 +19,12 @@ android {
         }
         create("vanilla") {
             dimension = "distribution"
-            buildConfigString("PASSKEY_RP_ID", "")
+            buildConfigField("String", "PASSKEY_RP_ID", "null")
         }
     }
+
+    // Credential Manager options build Android Bundles; JVM tests only need them to not throw.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {

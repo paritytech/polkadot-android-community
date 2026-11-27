@@ -13,13 +13,17 @@ import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonS
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsActions
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsTestTags
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOptionsUiState
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun RecoverOptionsList(state: RecoverOptionsUiState.Options, actions: RecoverOptionsActions) {
+fun RecoverOptionsList(
+    state: RecoverOptionsUiState.Options,
+    onRestoreFromPasskey: () -> Unit,
+    onImportRecoveryPhrase: () -> Unit,
+    onClose: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -27,16 +31,16 @@ fun RecoverOptionsList(state: RecoverOptionsUiState.Options, actions: RecoverOpt
             .padding(vertical = PolkadotTheme.spacings.large, horizontal = PolkadotTheme.spacings.mediumIncreased)
     ) {
         if (state.isPasskeyRestoreAvailable) {
-            PasskeyRestoreOption(onClick = actions::onRestoreFromPasskey)
+            PasskeyRestoreOption(onClick = onRestoreFromPasskey)
 
             VerticalSpacer { small }
         }
 
-        ImportPhraseOption(onClick = actions::onImportRecoveryPhrase)
+        ImportPhraseOption(onClick = onImportRecoveryPhrase)
 
         VerticalSpacer { mediumIncreased }
 
-        CloseButton(onClick = actions::onBackClick)
+        CloseButton(onClick = onClose)
     }
 }
 

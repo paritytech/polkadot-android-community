@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.feature_account_api.data.repository
 
-import io.novasama.substrate_sdk_android.encrypt.mnemonic.Mnemonic
 import io.paritytech.polkadotapp.bandersnatch_crypto.BandersnatchAlias
 import io.paritytech.polkadotapp.bandersnatch_crypto.BandersnatchContext
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.model.Chain
@@ -18,8 +17,6 @@ interface AccountRepository {
     fun walletAccountFlow(): Flow<MetaAccount>
 
     suspend fun getWalletAccount(): MetaAccount
-
-    suspend fun getWalletMnemonic(): Mnemonic
 
     suspend fun getAccountById(id: Long): MetaAccount?
 

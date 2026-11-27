@@ -10,9 +10,9 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.design.components.bottomsheet.NovaBottomSheetSurface
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsActions
-import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsContract
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsState
+import io.paritytech.polkadotapp.feature_backup_impl.recover.RecoverOptionsViewModel
 import io.paritytech.polkadotapp.feature_backup_impl.recover.RestoreFailure
 import io.paritytech.polkadotapp.feature_backup_impl.recover.compose.components.RecoverOptionsList
 import io.paritytech.polkadotapp.feature_backup_impl.recover.compose.components.RestoreFailedContent
@@ -21,22 +21,43 @@ import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOption
 import io.paritytech.polkadotapp.feature_backup_impl.recover.toUiState
 
 @Composable
-fun RecoverOptionsScreen(contract: RecoverOptionsContract) {
-    val state by contract.state.collectAsStateWithLifecycle()
+fun RecoverOptionsScreen(viewModel: RecoverOptionsViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
-    BackHandler { contract.onBackClick() }
+    BackHandler { viewModel.onBackClick() }
 
-    RecoverOptionsScreenInternal(state = state, actions = contract)
+    RecoverOptionsScreenInternal(
+        state = state,
+        onRestoreFromPasskey = viewModel::onRestoreFromPasskey,
+        onRetry = viewModel::onRetry,
+        onImportRecoveryPhrase = viewModel::onImportRecoveryPhrase,
+        onBackClick = viewModel::onBackClick,
+    )
 }
 
 @Composable
-private fun RecoverOptionsScreenInternal(state: RecoverOptionsUiState, actions: RecoverOptionsActions) {
+private fun RecoverOptionsScreenInternal(
+    state: RecoverOptionsUiState,
+    onRestoreFromPasskey: () -> Unit,
+    onRetry: (PasskeyRetryAction) -> Unit,
+    onImportRecoveryPhrase: () -> Unit,
+    onBackClick: () -> Unit,
+) {
     NovaBottomSheetSurface {
         AnimatedContent(targetState = state, label = "RecoverOptionsContent") { shownState ->
             when (shownState) {
-                is RecoverOptionsUiState.Options -> RecoverOptionsList(state = shownState, actions = actions)
+                is RecoverOptionsUiState.Options -> RecoverOptionsList(
+                    state = shownState,
+                    onRestoreFromPasskey = onRestoreFromPasskey,
+                    onImportRecoveryPhrase = onImportRecoveryPhrase,
+                    onClose = onBackClick,
+                )
                 RecoverOptionsUiState.Restoring -> RestoringContent()
-                is RecoverOptionsUiState.Failed -> RestoreFailedContent(state = shownState, actions = actions)
+                is RecoverOptionsUiState.Failed -> RestoreFailedContent(
+                    state = shownState,
+                    onRetry = onRetry,
+                    onImportRecoveryPhrase = onImportRecoveryPhrase,
+                )
             }
         }
     }
@@ -56,14 +77,12 @@ private fun RecoverOptionsScreenPreview(
     @PreviewParameter(RecoverOptionsPreviewStates::class) state: RecoverOptionsState,
 ) {
     PolkadotTheme {
-        RecoverOptionsScreenInternal(state = state.toUiState(), actions = NoOpRecoverOptionsActions)
+        RecoverOptionsScreenInternal(
+            state = state.toUiState(),
+            onRestoreFromPasskey = {},
+            onRetry = {},
+            onImportRecoveryPhrase = {},
+            onBackClick = {},
+        )
     }
-}
-
-private object NoOpRecoverOptionsActions : RecoverOptionsActions {
-    override fun onRestoreFromPasskey() = Unit
-    override fun onTryAgain() = Unit
-    override fun onOpenScreenLockSettings() = Unit
-    override fun onImportRecoveryPhrase() = Unit
-    override fun onBackClick() = Unit
 }

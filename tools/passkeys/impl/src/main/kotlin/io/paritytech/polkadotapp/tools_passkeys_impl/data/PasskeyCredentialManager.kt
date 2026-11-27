@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.tools_passkeys_impl.data
 
-import android.app.Activity
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.credentials.Credential
@@ -9,22 +8,22 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PrepareGetCredentialResponse
 import androidx.credentials.PublicKeyCredential
+import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
+import io.paritytech.polkadotapp.common.utils.NoAttachedActivityException
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAuthenticationResponse
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyRequestOptions
-import io.paritytech.polkadotapp.tools_passkeys_impl.di.PasskeyJson
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 internal class PasskeyCredentialManager @Inject constructor(
     private val credentialManager: CredentialManager,
-    @PasskeyJson private val json: Json,
+    private val contextManager: ContextManager,
+    private val json: Json,
 ) {
-    suspend fun getPasskey(
-        activity: Activity,
-        options: PasskeyRequestOptions,
-    ): Result<PasskeyAuthenticationResponse> {
+    suspend fun getPasskey(options: PasskeyRequestOptions): Result<PasskeyAuthenticationResponse> {
+        val activity = contextManager.getActivity() ?: return Result.failure(noActivityError())
         val request = passkeyRequest(options)
 
         return runCancellableCatching { credentialManager.getCredential(activity, request) }
@@ -38,7 +37,7 @@ internal class PasskeyCredentialManager @Inject constructor(
         return runCancellableCatching { credentialManager.prepareGetCredential(request) }
     }
 
-    internal fun decodeAuthentication(credential: Credential): Result<PasskeyAuthenticationResponse> {
+    private fun decodeAuthentication(credential: Credential): Result<PasskeyAuthenticationResponse> {
         if (credential !is PublicKeyCredential) return Result.failure(unexpectedCredential(credential))
 
         val responseJson = credential.authenticationResponseJson
@@ -62,6 +61,10 @@ internal class PasskeyCredentialManager @Inject constructor(
 
         return GetPublicKeyCredentialOption(requestJson)
     }
+}
+
+private fun noActivityError(): NoAttachedActivityException {
+    return NoAttachedActivityException("Expected an attached activity to show the Credential Manager sheet, but none is attached")
 }
 
 private fun unexpectedCredential(credential: Credential): MalformedPasskeyResponseException {

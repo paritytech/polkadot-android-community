@@ -1,34 +1,15 @@
 package io.paritytech.polkadotapp.feature_backup_impl.data
 
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
-internal fun createWalletBackupJson(): Json = Json { ignoreUnknownKeys = true }
-
-internal fun Json.encodeWalletBackup(backup: WalletBackup): String {
-    val stored = backup.toStored()
-
-    return encodeToString(StoredWalletBackup.serializer(), stored)
-}
-
-internal fun Json.decodeWalletBackup(text: String): Result<WalletBackup> = runCatching {
-    decodeFromString(StoredWalletBackup.serializer(), text).toDomain()
-}
-
 @Serializable
-private sealed interface StoredWalletBackup {
+internal sealed interface StoredWalletBackup {
     @Serializable
     @SerialName("passkey")
-    class Passkey(
-        val id: String,
-        val presence: PasskeyPresence,
-        val checkedAtMillis: Long,
-        val isPhraseConfirmed: Boolean,
-    ) : StoredWalletBackup
+    class Passkey(val id: String) : StoredWalletBackup
 
     @Serializable
     @SerialName("generated_phrase")
@@ -39,23 +20,43 @@ private sealed interface StoredWalletBackup {
     data object ImportedPhrase : StoredWalletBackup
 }
 
-private fun WalletBackup.toStored(): StoredWalletBackup = when (this) {
-    is WalletBackup.Passkey -> StoredWalletBackup.Passkey(
-        id = id.base64Url,
-        presence = lastCheck.presence,
-        checkedAtMillis = lastCheck.checkedAt.toEpochMilliseconds(),
-        isPhraseConfirmed = isPhraseConfirmed,
-    )
+@Serializable
+internal class StoredPasskeyCheck(val exists: Boolean, val checkedAtMillis: Long)
+
+internal fun WalletBackup.toStored(): StoredWalletBackup = when (this) {
+    is WalletBackup.Passkey -> StoredWalletBackup.Passkey(id.base64Url)
     WalletBackup.GeneratedPhrase -> StoredWalletBackup.GeneratedPhrase
     WalletBackup.ImportedPhrase -> StoredWalletBackup.ImportedPhrase
 }
 
-private fun StoredWalletBackup.toDomain(): WalletBackup = when (this) {
-    is StoredWalletBackup.Passkey -> WalletBackup.Passkey(
-        id = PasskeyId(id),
-        lastCheck = PasskeyCheck(presence, Instant.fromEpochMilliseconds(checkedAtMillis)),
-        isPhraseConfirmed = isPhraseConfirmed,
-    )
-    StoredWalletBackup.GeneratedPhrase -> WalletBackup.GeneratedPhrase
-    StoredWalletBackup.ImportedPhrase -> WalletBackup.ImportedPhrase
+internal fun PasskeyCheck.toStored(): StoredPasskeyCheck {
+    return StoredPasskeyCheck(exists, checkedAt.toEpochMilliseconds())
+}
+
+// A missing record is a wallet made before backups were recorded, so it reads as an imported phrase.
+internal fun mergeWalletBackup(
+    record: StoredWalletBackup?,
+    check: StoredPasskeyCheck?,
+    isPhraseConfirmed: Boolean,
+): Result<WalletBackup> = when (record) {
+    is StoredWalletBackup.Passkey -> passkeyBackup(record, check, isPhraseConfirmed)
+    StoredWalletBackup.GeneratedPhrase -> Result.success(WalletBackup.GeneratedPhrase)
+    StoredWalletBackup.ImportedPhrase, null -> Result.success(WalletBackup.ImportedPhrase)
+}
+
+private fun passkeyBackup(
+    record: StoredWalletBackup.Passkey,
+    check: StoredPasskeyCheck?,
+    isPhraseConfirmed: Boolean,
+): Result<WalletBackup> {
+    if (check == null) return Result.failure(missingCheckError(record))
+
+    val lastCheck = PasskeyCheck(check.exists, Instant.fromEpochMilliseconds(check.checkedAtMillis))
+    val backup = WalletBackup.Passkey(PasskeyId(record.id), lastCheck, isPhraseConfirmed)
+
+    return Result.success(backup)
+}
+
+private fun missingCheckError(record: StoredWalletBackup.Passkey): IllegalStateException {
+    return IllegalStateException("Expected a stored check for passkey ${record.id}, found none")
 }

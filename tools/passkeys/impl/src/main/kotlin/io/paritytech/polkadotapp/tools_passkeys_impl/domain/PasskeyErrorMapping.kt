@@ -10,6 +10,7 @@ import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.gms.fido.fido2.api.common.ErrorCode
 import io.paritytech.polkadotapp.common.utils.ActivityResultLostException
+import io.paritytech.polkadotapp.common.utils.NoAttachedActivityException
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.Fido2AuthenticatorException
@@ -32,7 +33,8 @@ internal fun fido2RegistrationError(error: Throwable): PasskeyError {
     return when (error) {
         is Fido2AuthenticatorException -> fido2AuthenticatorError(error)
         is Fido2RegistrationCancelledException -> PasskeyError.Cancelled
-        is ActivityResultLostException -> PasskeyError.Transient(error)
+        is ActivityResultLostException,
+        is NoAttachedActivityException -> PasskeyError.Transient(error)
         else -> PasskeyError.Unavailable(error)
     }
 }
@@ -40,13 +42,22 @@ internal fun fido2RegistrationError(error: Throwable): PasskeyError {
 private fun fido2AuthenticatorError(error: Fido2AuthenticatorException): PasskeyError {
     return when (error.errorCode) {
         ErrorCode.NOT_ALLOWED_ERR -> PasskeyError.Cancelled
-        ErrorCode.NOT_SUPPORTED_ERR, ErrorCode.SECURITY_ERR -> PasskeyError.Unavailable(error)
+        // DATA_ERR includes an RP ID that fails the assetlinks.json check, which retrying never fixes.
+        ErrorCode.NOT_SUPPORTED_ERR,
+        ErrorCode.SECURITY_ERR,
+        ErrorCode.DATA_ERR -> PasskeyError.Unavailable(error)
         else -> PasskeyError.Transient(error)
     }
 }
 
+internal fun absentWhenNotFound(error: Throwable): Result<Boolean> {
+    if (error is PasskeyError.NotFound) return Result.success(false)
+
+    return Result.failure(error)
+}
+
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-internal fun passkeyExists(response: PrepareGetCredentialResponse, id: PasskeyId): Result<Boolean> {
+internal fun preparedPasskeyExists(response: PrepareGetCredentialResponse, id: PasskeyId): Result<Boolean> {
     val hasPasskey = response.hasCredentialResults(PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL)
     if (hasPasskey) return Result.success(true)
     if (!response.hasAuthenticationResults()) return Result.success(false)

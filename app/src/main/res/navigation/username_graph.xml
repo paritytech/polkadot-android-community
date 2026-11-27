@@ -72,6 +72,16 @@
     <fragment
         android:id="@+id/writeDownPhraseFragment"
         android:name="io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.WriteDownPhraseFragment"
-        android:label="WriteDownPhraseFragment" />
+        android:label="WriteDownPhraseFragment">
+
+        <action
+            android:id="@+id/action_write_down_phrase_to_confirmMnemonicFragment"
+            app:destination="@id/confirmMnemonicFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/confirmMnemonicFragment"
+        android:name="io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.ConfirmMnemonicFragment"
+        android:label="ConfirmMnemonicFragment" />
 
 </navigation>

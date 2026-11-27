@@ -3,11 +3,10 @@ package io.paritytech.polkadotapp.feature_backup_impl.recover.domain
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.feature_backup_impl.domain.InitWalletUseCase
 import io.paritytech.polkadotapp.feature_backup_impl.domain.NewWallet
+import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
 import javax.inject.Inject
-
-object ScreenLockNotSetError : Exception("Restoring from a passkey needs a screen lock, but none is set")
 
 class RecoverOptionsInteractor @Inject constructor(
     private val walletPasskeysService: WalletPasskeysService,

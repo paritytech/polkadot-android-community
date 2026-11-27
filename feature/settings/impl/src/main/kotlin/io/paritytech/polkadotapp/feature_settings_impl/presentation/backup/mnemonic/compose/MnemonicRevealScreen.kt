@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.mnemonic.ProtectedMnemonic
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
@@ -25,25 +26,24 @@ import io.paritytech.polkadotapp.design.components.topbar.PolkadotTopBar
 import io.paritytech.polkadotapp.design.components.topbar.TopBarTitleAlignment
 import io.paritytech.polkadotapp.design.components.topbar.rememberTopBarAction
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.mnemonic.MnemonicRevealContract
-import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.mnemonic.models.WrittenDownCheckUiState
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.mnemonic.MnemonicRevealViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun MnemonicRevealScreen(contract: MnemonicRevealContract) {
-    val mnemonic by contract.mnemonic.collectAsStateWithLifecycle()
-    val isMnemonicHidden by contract.isMnemonicHidden.collectAsStateWithLifecycle()
-    val writtenDownCheck by contract.writtenDownCheck.collectAsStateWithLifecycle()
+fun MnemonicRevealScreen(viewModel: MnemonicRevealViewModel) {
+    val words by viewModel.words.collectAsStateWithLifecycle()
+    val isMnemonicHidden by viewModel.isMnemonicHidden.collectAsStateWithLifecycle()
+    val isWrittenDownActionVisible by viewModel.isWrittenDownActionVisible.collectAsStateWithLifecycle()
 
     MnemonicRevealScreenInternal(
-        onBackAction = contract::back,
-        mnemonic = mnemonic,
+        onBackAction = viewModel::back,
+        mnemonic = words,
         isMnemonicHidden = isMnemonicHidden,
-        onRevealMnemonic = contract::revealMnemonic,
-        writtenDownCheck = writtenDownCheck,
-        onWrittenDownTicked = contract::onWrittenDownTicked
+        onRevealMnemonic = viewModel::revealMnemonic,
+        isWrittenDownActionVisible = isWrittenDownActionVisible,
+        onWrittenDown = viewModel::onWrittenDown
     )
 }
 
@@ -53,8 +53,8 @@ private fun MnemonicRevealScreenInternal(
     mnemonic: ImmutableList<Word>,
     isMnemonicHidden: Boolean,
     onRevealMnemonic: () -> Unit,
-    writtenDownCheck: WrittenDownCheckUiState,
-    onWrittenDownTicked: () -> Unit,
+    isWrittenDownActionVisible: Boolean,
+    onWrittenDown: () -> Unit,
 ) {
     PolkadotSurface {
         Column(
@@ -100,29 +100,28 @@ private fun MnemonicRevealScreenInternal(
                 coverDescription = stringResource(RCommon.string.manual_backup_confirm_reveal_action_description)
             )
 
-            WrittenDownCheckFooter(
-                state = writtenDownCheck,
-                enabled = !isMnemonicHidden,
-                onTicked = onWrittenDownTicked
-            )
+            if (isWrittenDownActionVisible) {
+                WrittenDownFooter(enabled = !isMnemonicHidden, onWrittenDown = onWrittenDown)
+            }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.WrittenDownCheckFooter(
-    state: WrittenDownCheckUiState,
-    enabled: Boolean,
-    onTicked: () -> Unit,
-) {
+private fun ColumnScope.WrittenDownFooter(enabled: Boolean, onWrittenDown: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .weight(1f)
             .padding(PolkadotTheme.spacings.large),
-        contentAlignment = Alignment.BottomStart
+        contentAlignment = Alignment.BottomCenter
     ) {
-        WrittenDownCheckRow(state = state, enabled = enabled, onTicked = onTicked)
+        PolkadotTextButton(
+            modifier = Modifier.fillMaxWidth(),
+            text = stringResource(RCommon.string.phrase_written_down_action),
+            enabled = enabled,
+            onClick = onWrittenDown
+        )
     }
 }
 
@@ -135,8 +134,8 @@ private fun MnemonicRevealScreenPreview() {
             mnemonic = List(12) { Word(it, "word$it") }.toImmutableList(),
             isMnemonicHidden = false,
             onRevealMnemonic = {},
-            writtenDownCheck = WrittenDownCheckUiState.Unticked,
-            onWrittenDownTicked = {},
+            isWrittenDownActionVisible = true,
+            onWrittenDown = {},
         )
     }
 }

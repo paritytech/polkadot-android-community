@@ -11,7 +11,7 @@ import io.paritytech.polkadotapp.tools_authentication_api.domain.screenLockSetti
 class BiometricExecutor(
     contextManager: ContextManager,
     private val deviceLockStatus: DeviceLockStatus,
-) : ActivityResultExecutor<Unit>(contextManager.requireActivity()) {
+) : ActivityResultExecutor<Unit>(contextManager) {
     override fun createIntent(): Intent = screenLockSettingsIntent()
 
     override fun handleResult(result: ActivityResult): Result<Unit> {

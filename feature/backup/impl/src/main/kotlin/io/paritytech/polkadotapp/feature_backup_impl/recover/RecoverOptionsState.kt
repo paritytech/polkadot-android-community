@@ -1,6 +1,6 @@
 package io.paritytech.polkadotapp.feature_backup_impl.recover
 
-import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.ScreenLockNotSetError
+import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 
 sealed interface RecoverOptionsState {

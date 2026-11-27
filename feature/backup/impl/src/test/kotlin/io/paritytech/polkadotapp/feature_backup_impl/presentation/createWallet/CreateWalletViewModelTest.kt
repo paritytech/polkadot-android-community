@@ -8,6 +8,7 @@ import io.mockk.verify
 import io.paritytech.polkadotapp.common.utils.ActivityResultLostException
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
+import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.feature_backup_impl.domain.createWallet.CreateWalletInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
@@ -16,18 +17,14 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.m
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -80,39 +77,25 @@ class CreateWalletViewModelTest {
 
         viewModel.onCreatePasskey()
         advanceUntilIdle()
-        viewModel.onOpenScreenLockSettings()
+        viewModel.onRetry(PasskeyRetryAction.SET_SCREEN_LOCK)
 
         assertEquals(setScreenLock, mainActionOf(viewModel))
         verify { router.openScreenLockSettings() }
-        coVerify(exactly = 0) { interactor.createPasskeyWallet() }
-    }
-
-    @Test
-    fun `no screen lock never shows the passkey as being created`() = runTest(mainDispatcher) {
-        withScreenLock(isSet = false)
-        val viewModel = CreateWalletViewModel(interactor, router)
-        val shownStates = collectStates(viewModel)
-
-        viewModel.onCreatePasskey()
-        advanceUntilIdle()
-
-        val creating = CreateWalletUiState.Intro(isCreating = true)
-        assertFalse("Expected no creating state, got $shownStates", creating in shownStates)
     }
 
     @Test
     fun `resuming with a screen lock now set starts creation`() = runTest(mainDispatcher) {
         withScreenLock(isSet = false)
-        withPasskeyWalletResult(Result.success(Unit))
         val viewModel = CreateWalletViewModel(interactor, router)
         viewModel.onCreatePasskey()
         advanceUntilIdle()
 
         withScreenLock(isSet = true)
+        withPasskeyWalletResult(Result.success(Unit))
         viewModel.onScreenResumed()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { interactor.createPasskeyWallet() }
+        coVerify(exactly = 2) { interactor.createPasskeyWallet() }
         verifyFinishedWithCreated()
     }
 
@@ -127,7 +110,7 @@ class CreateWalletViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setScreenLock, mainActionOf(viewModel))
-        coVerify(exactly = 0) { interactor.createPasskeyWallet() }
+        coVerify(exactly = 1) { interactor.createPasskeyWallet() }
     }
 
     @Test
@@ -158,7 +141,7 @@ class CreateWalletViewModelTest {
     fun `Try again after a failure creates the wallet again`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.Cancelled)
 
-        viewModel.onCreatePasskey()
+        viewModel.onRetry(PasskeyRetryAction.TRY_AGAIN)
         advanceUntilIdle()
 
         coVerify(exactly = 2) { interactor.createPasskeyWallet() }
@@ -168,7 +151,7 @@ class CreateWalletViewModelTest {
     fun `Try again is ignored when the passkeys are unavailable`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.Unavailable(null))
 
-        viewModel.onCreatePasskey()
+        viewModel.onRetry(PasskeyRetryAction.TRY_AGAIN)
         advanceUntilIdle()
 
         coVerify(exactly = 1) { interactor.createPasskeyWallet() }
@@ -183,15 +166,6 @@ class CreateWalletViewModelTest {
 
         verify { router.openWriteDownPhrase() }
         assertEquals(tryAgain, mainActionOf(viewModel))
-    }
-
-    @Test
-    fun `a CREATED result from the phrase screen finishes with CREATED`() = runTest(mainDispatcher) {
-        val viewModel = failedViewModel(PasskeyError.Unavailable(null))
-
-        viewModel.onWalletCreatedWithPhrase()
-
-        verifyFinishedWithCreated()
     }
 
     @Test
@@ -229,14 +203,9 @@ class CreateWalletViewModelTest {
         return viewModel
     }
 
-    private fun TestScope.collectStates(viewModel: CreateWalletViewModel): List<CreateWalletUiState> {
-        val states = mutableListOf<CreateWalletUiState>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.toList(states) }
-        return states
-    }
-
     private fun withScreenLock(isSet: Boolean) {
         every { interactor.isScreenLockSet() } returns isSet
+        if (!isSet) withPasskeyWalletResult(Result.failure(ScreenLockNotSetError))
     }
 
     private fun withPasskeyWalletResult(result: Result<Unit>) {

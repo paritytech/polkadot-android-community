@@ -6,6 +6,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import io.paritytech.polkadotapp.common.domain.errors.UserCancellation
+import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.UUID
@@ -15,22 +16,37 @@ import kotlin.coroutines.resume
 // The user left the screen that waited for the result, so callers ignore it like a cancellation.
 class ActivityResultLostException(message: String) : IllegalStateException(message), UserCancellation
 
+class NoAttachedActivityException(message: String) : IllegalStateException(message)
+
 abstract class ContractResultExecutor<I, O, T>(
-    private val activity: ComponentActivity,
+    private val contextManager: ContextManager,
     private val contract: ActivityResultContract<I, O>,
 ) {
     protected abstract fun createInput(): I
     protected abstract fun handleResult(result: O): Result<T>
 
-    suspend fun execute(): Result<T> = suspendCancellableCoroutine { continuation ->
-        val pendingResult = PendingContractResult(continuation)
+    suspend fun execute(): Result<T> {
+        val activity = contextManager.getActivity() ?: return Result.failure(noActivityError())
+
+        return awaitResult(activity)
+    }
+
+    private suspend fun awaitResult(activity: ComponentActivity): Result<T> = suspendCancellableCoroutine { continuation ->
+        val pendingResult = PendingContractResult(activity, continuation)
 
         // Lifecycle observers may only be removed on the main thread; cancellation can come from any.
         continuation.invokeOnCancellation { activity.runOnUiThread(pendingResult::release) }
         pendingResult.launch()
     }
 
+    private fun noActivityError(): NoAttachedActivityException {
+        val contractName = contract::class.simpleName
+
+        return NoAttachedActivityException("Expected an attached activity to launch $contractName, but none is attached")
+    }
+
     private inner class PendingContractResult(
+        private val activity: ComponentActivity,
         private val continuation: CancellableContinuation<Result<T>>,
     ) : LifecycleEventObserver {
         private val released = AtomicBoolean(false)

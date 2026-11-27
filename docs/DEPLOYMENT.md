@@ -324,7 +324,7 @@ or a `BuildConfig` field. Mandatory ones have no fallback; optional ones list th
 | `CONTACT_EMAIL`             | `app`                         | yes      | —                              | Recipient address for the "Contact us" action on the Legal & Support screen |
 | `CURRENCY_SYMBOL`           | `common`                      | yes      | —                              | Symbol of the in-app digital currency rendered in the UI                     |
 | `FIAT_SYMBOL`               | `common`                      | yes      | —                              | Fiat symbol prefixed to amounts; `$` also puts the dollar icon on the chat pay button, any other value the neutral cash icon |
-| `PASSKEY_RP_ID`             | `tools/backup/impl` (`gp`)    | yes      | —                              | Domain of the passkeys that wallets are derived from; it must serve the `assetlinks.json` in §4.2. Changing or losing it loses every passkey wallet whose recovery phrase was not written down. `vanilla` compiles an empty value but still needs it set to configure |
+| `PASSKEY_RP_ID`             | `tools/passkeys/impl` (`gp`)  | yes      | —                              | Domain of the passkeys that wallets are derived from; it must serve the `assetlinks.json` in §4.2. Changing or losing it loses every passkey wallet whose recovery phrase was not written down. `vanilla` compiles no value (passkeys unavailable) but still needs it set to configure |
 | `NIGHTLY_FUNDING_MNEMONIC`  | `feature/transactions/impl`   | yes      | —                              | Mnemonic of the funding account used to top up accounts on nightly/production test contours |
 
 > `NIGHTLY_FUNDING_MNEMONIC` controls a funding account — keep it in a secret store

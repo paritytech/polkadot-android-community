@@ -2,9 +2,9 @@ package io.paritytech.polkadotapp.tools_backup_impl.domain
 
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.blake2b256
-import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyPresence
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeysService
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PrfPasskey
@@ -13,7 +13,7 @@ import kotlin.time.ExperimentalTime
 
 private const val WALLET_ENTROPY_SIZE = 16
 private const val WALLET_PRF_SALT_LABEL = "polkadot-app/wallet-entropy/v1"
-private const val WALLET_PASSKEY_NAME_PREFIX = "Polkadot App wallet · "
+private const val WALLET_PASSKEY_USER_NAME = "Polkadot App"
 
 internal class RealWalletPasskeysService @Inject constructor(
     private val passkeysService: PasskeysService,
@@ -25,10 +25,10 @@ internal class RealWalletPasskeysService @Inject constructor(
 
     @OptIn(ExperimentalTime::class)
     override suspend fun createWalletPasskey(): Result<PasskeyWallet> {
-        val createdAt = timeProvider.now()
-        val name = WALLET_PASSKEY_NAME_PREFIX + formatPasskeyDate(createdAt)
+        val displayName = formatPasskeyDate(timeProvider.now())
 
-        return passkeysService.registerPrfPasskey(name, walletPrfSalt).map(::toPasskeyWallet)
+        return passkeysService.registerPrfPasskey(WALLET_PASSKEY_USER_NAME, displayName, walletPrfSalt)
+            .map(::toPasskeyWallet)
     }
 
     override suspend fun recoverWalletFromPasskey(): Result<PasskeyWallet> {
@@ -39,17 +39,11 @@ internal class RealWalletPasskeysService @Inject constructor(
         return passkeysService.getPrfPasskey(allowedId = id, walletPrfSalt).map(::toPasskeyWallet)
     }
 
-    override suspend fun findPasskeySilently(id: PasskeyId): Result<PasskeyPresence> {
-        return passkeysService.checkPrfPasskeyExists(id).map(::toPasskeyPresence)
-    }
+    override suspend fun checkPasskeyExists(id: PasskeyId): Result<Boolean> = passkeysService.checkPrfPasskeyExists(id)
 
-    override fun canFindPasskeySilently(): Boolean = passkeysService.canCheckPrfPasskeyExists()
+    override fun passkeyExistenceCheck(): PasskeyExistenceCheck = passkeysService.prfPasskeyExistenceCheck()
 }
 
 private fun toPasskeyWallet(passkey: PrfPasskey): PasskeyWallet {
     return PasskeyWallet(passkey.id, passkey.prfOutput.copyOf(WALLET_ENTROPY_SIZE))
-}
-
-private fun toPasskeyPresence(exists: Boolean): PasskeyPresence {
-    return if (exists) PasskeyPresence.FOUND else PasskeyPresence.MISSING
 }

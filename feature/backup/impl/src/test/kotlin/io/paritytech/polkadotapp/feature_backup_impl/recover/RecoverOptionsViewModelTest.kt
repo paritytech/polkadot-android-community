@@ -7,9 +7,9 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.paritytech.polkadotapp.feature_backup_api.presentation.RecoverOptionsPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
+import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.RecoverOptionsInteractor
-import io.paritytech.polkadotapp.feature_backup_impl.recover.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RecoverOptionsUiState
 import io.paritytech.polkadotapp.feature_backup_impl.recover.model.RestoreFailedAction
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
@@ -87,7 +87,7 @@ class RecoverOptionsViewModelTest {
     fun `no screen lock offers its settings and Try again`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(ScreenLockNotSetError)
 
-        viewModel.onOpenScreenLockSettings()
+        viewModel.onRetry(PasskeyRetryAction.SET_SCREEN_LOCK)
 
         assertActions(viewModel, setScreenLock, tryAgain)
         verify { router.openScreenLockSettings() }
@@ -119,7 +119,7 @@ class RecoverOptionsViewModelTest {
         val viewModel = failedViewModel(PasskeyError.NotFound)
         withRestoreResult(Result.success(Unit))
 
-        viewModel.onTryAgain()
+        viewModel.onRetry(PasskeyRetryAction.TRY_AGAIN)
         advanceUntilIdle()
 
         coVerify(exactly = 2) { interactor.restoreFromPasskey() }

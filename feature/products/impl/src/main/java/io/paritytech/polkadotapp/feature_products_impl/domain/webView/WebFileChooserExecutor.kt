@@ -7,10 +7,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.MediaStore
 import android.webkit.WebChromeClient.FileChooserParams
-import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.core.content.ContextCompat
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
+import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.ActivityResultExecutor
 import java.io.File
 
@@ -29,10 +29,10 @@ import java.io.File
  * neither, so its result is read back from [cameraFile].
  */
 class WebFileChooserExecutor(
-    private val activity: ComponentActivity,
+    private val contextManager: ContextManager,
     private val params: FileChooserParams,
     private val fileProvider: FileProvider,
-) : ActivityResultExecutor<Array<Uri>?>(activity) {
+) : ActivityResultExecutor<Array<Uri>?>(contextManager) {
     private var cameraFile: File? = null
 
     override fun createIntent(): Intent {
@@ -55,7 +55,7 @@ class WebFileChooserExecutor(
     private fun buildCameraIntentOrNull(): Intent? {
         if (!params.acceptsImages()) return null
         val cameraGranted = ContextCompat.checkSelfPermission(
-            activity,
+            contextManager.applicationContext,
             Manifest.permission.CAMERA,
         ) == PackageManager.PERMISSION_GRANTED
         if (!cameraGranted) return null

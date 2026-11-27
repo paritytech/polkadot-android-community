@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.tools_passkeys_impl
 
+import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAttestationResponse
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAuthenticationResponse
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyExtensionOutputs
@@ -14,7 +15,7 @@ import kotlinx.serialization.encodeToByteArray
 import java.util.Base64
 
 internal const val CREDENTIAL_ID = "Y3JlZGVudGlhbC1pZA"
-internal val GPM_AAGUID = hexBytes("ea9b8d664d011d213ce4b6b48cb575d4")
+internal val GPM_AAGUID = "ea9b8d664d011d213ce4b6b48cb575d4".fromHex()
 
 internal fun registrationResponse(
     response: PasskeyAttestationResponse,
@@ -39,8 +40,6 @@ internal fun attestationObjectResponse(aaguid: ByteArray): PasskeyAttestationRes
 }
 
 internal fun base64Url(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-
-internal fun hexBytes(hex: String): ByteArray = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
 internal fun extensionOutputs(prfOutput: ByteArray?): PasskeyExtensionOutputs {
     val results = prfOutput?.let(::PasskeyPrfValues)

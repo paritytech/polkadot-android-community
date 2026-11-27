@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.tools_backup_api.domain
 
+import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 
@@ -22,11 +23,10 @@ interface WalletPasskeysService {
     /** Shows the Credential Manager sheet for the passkey [id] only. */
     suspend fun deriveWalletFromPasskey(id: PasskeyId): Result<PasskeyWallet>
 
-    /** Checks for the passkey [id] without UI. Fails unless [canFindPasskeySilently]. */
-    suspend fun findPasskeySilently(id: PasskeyId): Result<PasskeyPresence>
+    /** Checks that the passkey [id] still exists, the way [passkeyExistenceCheck] says. */
+    suspend fun checkPasskeyExists(id: PasskeyId): Result<Boolean>
 
-    /** True on Android 14 and newer. */
-    fun canFindPasskeySilently(): Boolean
+    fun passkeyExistenceCheck(): PasskeyExistenceCheck
 }
 
 class PasskeyWallet(
@@ -34,5 +34,3 @@ class PasskeyWallet(
     /** BIP39 entropy of a 12-word phrase. */
     val entropy: ByteArray,
 )
-
-enum class PasskeyPresence { FOUND, MISSING }

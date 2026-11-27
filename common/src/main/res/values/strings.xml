@@ -111,7 +111,7 @@
     <string name="create_wallet_use_phrase_action">Continue with a recovery phrase</string>
     <string name="write_down_phrase_title">Write down your recovery phrase</string>
     <string name="write_down_phrase_description">It\'s the only way to restore your wallet. Write the 12 words on paper, in order.</string>
-    <string name="write_down_phrase_confirmation">I\'ve written down my recovery phrase.</string>
+    <string name="phrase_written_down_action">I\'ve written it down</string>
     <string name="backup_error_wrong_mnemonic">Those words don\'t match your recovery phrase. Try again.</string>
     <string name="backup_error_authentication_failed">Couldn\'t confirm it\'s you. Try again.</string>
 
@@ -295,7 +295,6 @@
     <string name="settings_mnemonic_reveal_title">Recovery phrase</string>
     <string name="settings_mnemonic_reveal_description">Never share the recovery phrase. Anyone with the recovery phrase has full access to your account, cash and collectables.</string>
     <string name="settings_mnemonic_reveal_copy_action">Copy To Clipboard</string>
-    <string name="settings_mnemonic_reveal_written_down">I\'ve written it down. Don\'t remind me again.</string>
 
     <plurals name="common_weeks_format">
         <item quantity="one">%d week</item>

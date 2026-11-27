@@ -2,9 +2,11 @@ package io.paritytech.polkadotapp.feature_backup_impl.domain.createWallet
 
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.feature_backup_impl.domain.InitWalletUseCase
 import io.paritytech.polkadotapp.feature_backup_impl.domain.NewWallet
+import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
@@ -20,7 +22,10 @@ class CreateWalletInteractorTest {
 
     private val walletPasskeysService = mockk<WalletPasskeysService>()
     private val initWallet = mockk<InitWalletUseCase>()
-    private val interactor = CreateWalletInteractor(walletPasskeysService, initWallet, mockk<DeviceLockStatus>())
+    private val deviceLockStatus = mockk<DeviceLockStatus> {
+        every { isDeviceSecure() } returns true
+    }
+    private val interactor = CreateWalletInteractor(walletPasskeysService, initWallet, deviceLockStatus)
 
     @Test
     fun `a new passkey initialises the wallet from it`() = runTest {
@@ -41,5 +46,15 @@ class CreateWalletInteractorTest {
 
         assertEquals(PasskeyError.Cancelled, result.exceptionOrNull())
         coVerify(exactly = 0) { initWallet(any()) }
+    }
+
+    @Test
+    fun `without a screen lock no passkey is created`() = runTest {
+        every { deviceLockStatus.isDeviceSecure() } returns false
+
+        val result = interactor.createPasskeyWallet()
+
+        assertEquals(ScreenLockNotSetError, result.exceptionOrNull())
+        coVerify(exactly = 0) { walletPasskeysService.createWalletPasskey() }
     }
 }

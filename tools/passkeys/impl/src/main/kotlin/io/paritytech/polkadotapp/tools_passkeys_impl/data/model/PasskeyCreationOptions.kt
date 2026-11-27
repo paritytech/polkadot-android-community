@@ -42,14 +42,15 @@ enum class PasskeyAttestation {
     NONE,
 }
 
-/** A discoverable, user-verified passkey named [userName] that evaluates PRF for [prfSalt] on creation. */
+/** A discoverable, user-verified passkey for [userName], named [displayName], that evaluates PRF for [prfSalt] on creation. */
 fun PasskeyCreationOptions.Companion.prfPasskey(
     rp: PasskeyRelyingParty,
     userName: String,
+    displayName: String,
     prfSalt: ByteArray,
 ): PasskeyCreationOptions = PasskeyCreationOptions(
     rp = rp,
-    user = PasskeyUser(id = randomPasskeyBytes(USER_ID_SIZE), name = userName, displayName = userName),
+    user = PasskeyUser(id = randomPasskeyBytes(USER_ID_SIZE), name = userName, displayName = displayName),
     challenge = randomChallenge(),
     pubKeyCredParams = listOf(publicKeyAlgorithm(ES256), publicKeyAlgorithm(RS256)),
     timeout = PASSKEY_REQUEST_TIMEOUT.inWholeMilliseconds,

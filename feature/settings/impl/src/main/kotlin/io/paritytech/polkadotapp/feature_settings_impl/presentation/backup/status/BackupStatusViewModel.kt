@@ -8,6 +8,7 @@ import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.utils.flowOf
 import io.paritytech.polkadotapp.common.utils.launchUnit
 import io.paritytech.polkadotapp.common.utils.withLoading
+import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
 import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.BackupStatusInteractor
@@ -28,12 +29,14 @@ class BackupStatusViewModel @Inject constructor(
     private val router: SettingsRouter,
     private val interactor: BackupStatusInteractor,
     private val timeFormatter: TimeFormatter,
-) : BaseViewModel(), BackupStatusContract {
+) : BaseViewModel() {
     private val isCheckingPasskey = MutableStateFlow(false)
 
-    private val canCheckPasskeyOnRequest = flowOf { interactor.canCheckPasskeyOnRequest() }
+    private val canCheckPasskeyOnRequest = flowOf {
+        interactor.passkeyVerificationMethod() == ExistingPasskeyVerificationMethod.ConfirmationRequired
+    }
 
-    override val state: StateFlow<LoadingState<BackupStatusUiState>> = combine(
+    val state: StateFlow<LoadingState<BackupStatusUiState>> = combine(
         interactor.observeStatus(),
         canCheckPasskeyOnRequest,
         isCheckingPasskey,
@@ -42,17 +45,17 @@ class BackupStatusViewModel @Inject constructor(
         .withLoading("BackupStatus")
         .stateIn(this, SharingStarted.Eagerly, LoadingState.Loading)
 
-    override fun back() {
+    fun back() {
         router.back()
     }
 
-    override fun onShowMnemonic() = launchUnit {
+    fun onShowMnemonic() = launchUnit {
         interactor.performOneTimeAuthentication()
             .onSuccess { router.openMnemonic() }
             .onFailure { showPresentationError(AuthenticationFailedPresentationError(it)) }
     }
 
-    override fun onCheckPasskey() {
+    fun onCheckPasskey() {
         val passkeyCheck = state.value.dataOrNull?.passkeyCheck
         if (passkeyCheck !is PasskeyCheckUiState.Available) return
         if (!isCheckingPasskey.compareAndSet(expect = false, update = true)) return

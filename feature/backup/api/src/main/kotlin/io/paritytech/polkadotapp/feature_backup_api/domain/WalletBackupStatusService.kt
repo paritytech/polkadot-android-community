@@ -5,20 +5,29 @@ import kotlinx.coroutines.flow.Flow
 interface WalletBackupStatusService {
     fun observeStatus(): Flow<WalletBackupStatus>
 
-    /** True for a passkey wallet whose phrase the user hasn't confirmed writing down. */
-    fun observeNeedsPhraseConfirmation(): Flow<Boolean>
+    /** True for a passkey wallet whose phrase the user hasn't confirmed writing down, whether or not its passkey is found. */
+    fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Boolean>
 
     /** Records that the user wrote the phrase down; does nothing unless the wallet came from a passkey. */
     suspend fun confirmPhraseWrittenDown(): Result<Unit>
 
-    /** True on Android 13 and older for a passkey wallet, where no launch check runs. */
-    suspend fun canCheckPasskeyOnRequest(): Boolean
+    suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod
 
     /**
-     * Shows the passkey sheet for the wallet's passkey and records whether it was found.
+     * Shows the passkey sheet for the wallet's passkey and records whether it still exists.
      *
-     * Fails with the passkey error when the sheet is cancelled or fails, and when the passkey derives another wallet;
-     * those record nothing.
+     * Fails with the passkey error when the sheet is cancelled or fails; that records nothing.
      */
     suspend fun checkPasskeyOnRequest(): Result<Unit>
+}
+
+sealed interface ExistingPasskeyVerificationMethod {
+    /** The wallet doesn't come from a passkey. */
+    data object NotApplicable : ExistingPasskeyVerificationMethod
+
+    /** Android 14 and newer: the passkey is checked without UI at every launch. */
+    data object Silent : ExistingPasskeyVerificationMethod
+
+    /** Android 13 and older: the user checks the passkey on request with [WalletBackupStatusService.checkPasskeyOnRequest]. */
+    data object ConfirmationRequired : ExistingPasskeyVerificationMethod
 }

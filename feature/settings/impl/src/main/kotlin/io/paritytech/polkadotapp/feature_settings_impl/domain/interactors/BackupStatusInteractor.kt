@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
 import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricsService
@@ -9,7 +10,7 @@ import javax.inject.Inject
 interface BackupStatusInteractor {
     fun observeStatus(): Flow<WalletBackupStatus>
 
-    suspend fun canCheckPasskeyOnRequest(): Boolean
+    suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod
 
     suspend fun checkPasskeyOnRequest(): Result<Unit>
 
@@ -22,8 +23,8 @@ class RealBackupStatusInteractor @Inject constructor(
 ) : BackupStatusInteractor {
     override fun observeStatus(): Flow<WalletBackupStatus> = walletBackupStatusService.observeStatus()
 
-    override suspend fun canCheckPasskeyOnRequest(): Boolean =
-        walletBackupStatusService.canCheckPasskeyOnRequest()
+    override suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod =
+        walletBackupStatusService.passkeyVerificationMethod()
 
     override suspend fun checkPasskeyOnRequest(): Result<Unit> = walletBackupStatusService.checkPasskeyOnRequest()
 

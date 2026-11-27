@@ -12,18 +12,12 @@ import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeysService
 import io.paritytech.polkadotapp.tools_passkeys_impl.BuildConfig
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.createAttestationCbor
-import io.paritytech.polkadotapp.tools_passkeys_impl.data.createPasskeyJson
 import io.paritytech.polkadotapp.tools_passkeys_impl.domain.PasskeysConfig
 import io.paritytech.polkadotapp.tools_passkeys_impl.domain.RealPasskeysService
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.cbor.Cbor
-import kotlinx.serialization.json.Json
 import javax.inject.Qualifier
 import javax.inject.Singleton
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-internal annotation class PasskeyJson
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -35,11 +29,6 @@ internal interface PasskeysModule {
     companion object {
         @Provides
         fun providePasskeysConfig(): PasskeysConfig = PasskeysConfig(rpId = BuildConfig.PASSKEY_RP_ID)
-
-        @Provides
-        @Singleton
-        @PasskeyJson
-        fun providePasskeyJson(): Json = createPasskeyJson()
 
         @OptIn(ExperimentalSerializationApi::class)
         @Provides
