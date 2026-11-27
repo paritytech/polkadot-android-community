@@ -36,6 +36,7 @@ fun DeviceTransferReceiverContent(
     onTransferClick: () -> Unit,
     onCancelClick: () -> Unit,
     onNoAccessClick: () -> Unit,
+    onMakeThisPhoneActiveClick: () -> Unit,
     onContinueClick: () -> Unit,
 ) {
     val screen = state.screen
@@ -52,6 +53,7 @@ fun DeviceTransferReceiverContent(
                 onTransferClick = onTransferClick,
                 onCancelClick = onCancelClick,
                 onNoAccessClick = onNoAccessClick,
+                onMakeThisPhoneActiveClick = onMakeThisPhoneActiveClick,
                 onContinueClick = onContinueClick,
             )
         },
@@ -61,6 +63,7 @@ fun DeviceTransferReceiverContent(
 @Composable
 private fun ReceiverHeader(screen: DeviceTransferReceiverScreen) {
     when (screen) {
+        DeviceTransferReceiverScreen.ActivePhoneUnknown,
         DeviceTransferReceiverScreen.Declined,
         DeviceTransferReceiverScreen.CancelledOnOldPhone ->
             DeviceTransferStatusIcon(imageVector = NovaIcons.AlertOutlined, tint = PolkadotTheme.colors.fg.warning)
@@ -152,11 +155,15 @@ private fun ReceiverButtons(
     onTransferClick: () -> Unit,
     onCancelClick: () -> Unit,
     onNoAccessClick: () -> Unit,
+    onMakeThisPhoneActiveClick: () -> Unit,
     onContinueClick: () -> Unit,
 ) {
     when (screen) {
         DeviceTransferReceiverScreen.Start ->
             ReceiverButton(RCommon.string.device_transfer_receiver_action_transfer, PolkadotButtonStyle.primary(), onTransferClick)
+
+        DeviceTransferReceiverScreen.ActivePhoneUnknown ->
+            ReceiverButton(RCommon.string.device_transfer_make_active_action, PolkadotButtonStyle.primary(), onMakeThisPhoneActiveClick)
 
         DeviceTransferReceiverScreen.Waiting -> {
             if (offersActivation) {
@@ -203,6 +210,7 @@ private fun ReceiverButton(@StringRes textRes: Int, style: PolkadotButtonStyle, 
 @StringRes
 private fun DeviceTransferReceiverScreen.titleRes(): Int = when (this) {
     DeviceTransferReceiverScreen.Start -> RCommon.string.device_transfer_receiver_title_start
+    DeviceTransferReceiverScreen.ActivePhoneUnknown -> RCommon.string.device_transfer_receiver_title_active_phone_unknown
     DeviceTransferReceiverScreen.Waiting -> RCommon.string.device_transfer_receiver_title_waiting
     DeviceTransferReceiverScreen.Connecting -> RCommon.string.device_transfer_receiver_title_connecting
     is DeviceTransferReceiverScreen.Transferring -> RCommon.string.device_transfer_receiver_title_transferring
@@ -217,6 +225,7 @@ private fun DeviceTransferReceiverScreen.titleRes(): Int = when (this) {
 @StringRes
 private fun DeviceTransferReceiverScreen.messageRes(): Int? = when (this) {
     DeviceTransferReceiverScreen.Start -> RCommon.string.device_transfer_receiver_body_start
+    DeviceTransferReceiverScreen.ActivePhoneUnknown -> RCommon.string.device_transfer_receiver_body_active_phone_unknown
     DeviceTransferReceiverScreen.Waiting -> RCommon.string.device_transfer_receiver_body_waiting
     DeviceTransferReceiverScreen.Connecting -> null
     is DeviceTransferReceiverScreen.Transferring,
@@ -254,6 +263,7 @@ private fun DeviceTransferReceiverContentPreview() {
             onTransferClick = {},
             onCancelClick = {},
             onNoAccessClick = {},
+            onMakeThisPhoneActiveClick = {},
             onContinueClick = {},
         )
     }

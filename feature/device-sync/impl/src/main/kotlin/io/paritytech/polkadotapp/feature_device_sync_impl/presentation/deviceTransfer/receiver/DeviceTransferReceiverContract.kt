@@ -14,6 +14,8 @@ interface DeviceTransferReceiverContract {
 
     fun onNoAccessClick()
 
+    fun onMakeThisPhoneActiveClick()
+
     fun onActivationConfirmed()
 
     fun onSheetDismissed()

@@ -457,6 +457,11 @@
     <string name="device_transfer_activate_point_later">You can’t transfer data later</string>
     <string name="device_transfer_activate_action">Activate this phone</string>
     <string name="device_transfer_activation_failed">Couldn’t activate current device. Please, try again later.</string>
+    <string name="device_transfer_receiver_title_active_phone_unknown">Can’t verify which phone is active</string>
+    <string name="device_transfer_receiver_body_active_phone_unknown">We couldn’t read which phone your account is active on. You can make this phone active, but any other phone will stop working with this account.</string>
+    <string name="device_transfer_make_active_action">Make this phone active</string>
+    <string name="device_transfer_make_active_title">Make this phone active?</string>
+    <string name="device_transfer_make_active_body">We couldn’t verify which phone is active. If another phone is active:</string>
 
     <string name="sign_transaction_failed_title">Failed to load transaction</string>
     <string name="sign_transaction_title">%s requests signature</string>
