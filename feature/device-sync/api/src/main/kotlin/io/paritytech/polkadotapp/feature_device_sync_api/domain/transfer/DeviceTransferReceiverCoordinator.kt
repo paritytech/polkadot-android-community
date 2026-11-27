@@ -8,4 +8,6 @@ interface DeviceTransferReceiverCoordinator {
     fun start()
 
     fun cancel()
+
+    suspend fun activateWithoutTransfer(): Result<Unit>
 }
