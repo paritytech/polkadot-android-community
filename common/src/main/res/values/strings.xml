@@ -437,6 +437,8 @@
     <string name="device_details_remove_confirm_positive">Remove device</string>
     <string name="device_details_remove_confirm_negative">Cancel</string>
 
+    <string name="device_transfer_progress_percent">%1$d%%</string>
+
     <string name="sign_transaction_failed_title">Couldn\'t load this request</string>
     <string name="sign_transaction_title">%s is asking for your signature</string>
     <string name="sign_transaction_view_details">View details</string>
