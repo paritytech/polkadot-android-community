@@ -27,5 +27,7 @@ dependencies {
     implementation(project(":common"))
     implementation(project(":design"))
 
+    implementation(libs.androidx.fragment.ktx)
+
     testImplementation(project(":test-shared"))
 }
