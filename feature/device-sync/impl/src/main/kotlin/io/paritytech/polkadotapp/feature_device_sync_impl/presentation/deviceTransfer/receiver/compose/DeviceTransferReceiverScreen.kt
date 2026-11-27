@@ -34,6 +34,7 @@ fun DeviceTransferReceiverScreen(contract: DeviceTransferReceiverContract) {
         onTransferClick = contract::onTransferClick,
         onCancelClick = contract::onCancelClick,
         onNoAccessClick = contract::onNoAccessClick,
+        onMakeThisPhoneActiveClick = contract::onMakeThisPhoneActiveClick,
         onContinueClick = contract::onContinueClick,
     )
 
@@ -66,6 +67,26 @@ fun DeviceTransferReceiverScreen(contract: DeviceTransferReceiverContract) {
                 stringResource(RCommon.string.device_transfer_activate_point_later),
             ),
             confirmText = stringResource(RCommon.string.device_transfer_activate_action),
+            dismissText = stringResource(RCommon.string.common_cancel),
+            isConfirming = state.activation == DeviceTransferActivationState.IN_PROGRESS,
+            onConfirm = contract::onActivationConfirmed,
+            onDismiss = contract::onSheetDismissed,
+        )
+    }
+
+    NovaModalBottomSheet(
+        isVisible = state.sheet == DeviceTransferReceiverSheet.ACTIVATE_WITH_UNKNOWN_ACTIVE_PHONE,
+        onDismissRequest = contract::onSheetDismissed,
+    ) {
+        DeviceTransferConfirmationSheetContent(
+            title = stringResource(RCommon.string.device_transfer_make_active_title),
+            message = stringResource(RCommon.string.device_transfer_make_active_body),
+            points = persistentListOf(
+                stringResource(RCommon.string.device_transfer_activate_point_data),
+                stringResource(RCommon.string.device_transfer_activate_point_old_phone),
+                stringResource(RCommon.string.device_transfer_activate_point_later),
+            ),
+            confirmText = stringResource(RCommon.string.device_transfer_make_active_action),
             dismissText = stringResource(RCommon.string.common_cancel),
             isConfirming = state.activation == DeviceTransferActivationState.IN_PROGRESS,
             onConfirm = contract::onActivationConfirmed,

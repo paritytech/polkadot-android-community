@@ -16,6 +16,8 @@ data class DeviceTransferPhoneModel(
 sealed interface DeviceTransferReceiverScreen {
     data object Start : DeviceTransferReceiverScreen
 
+    data object ActivePhoneUnknown : DeviceTransferReceiverScreen
+
     data object Waiting : DeviceTransferReceiverScreen
 
     data object Connecting : DeviceTransferReceiverScreen
@@ -50,6 +52,7 @@ sealed interface DeviceTransferProgressModel {
 enum class DeviceTransferReceiverSheet {
     CANCEL_TRANSFER,
     ACTIVATE_WITHOUT_TRANSFER,
+    ACTIVATE_WITH_UNKNOWN_ACTIVE_PHONE,
 }
 
 enum class DeviceTransferActivationState {

@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferFailure
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferState
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.deviceTransfer.receiver.DeviceTransferReceiverInteractor
@@ -60,11 +61,14 @@ class DeviceTransferReceiverViewModel @Inject constructor(
 
     override val state: StateFlow<DeviceTransferReceiverUiState> = combine(
         screen,
-        interactor.observeOldPhone(),
+        interactor.observeInstallationStatus(),
         isOldPhoneSilent,
         sheet,
         activation,
-    ) { screen, oldPhone, isOldPhoneSilent, sheet, activation ->
+    ) { transferScreen, installationStatus, isOldPhoneSilent, sheet, activation ->
+        val screen = transferScreen.withActivePhoneUnknown(installationStatus)
+        val oldPhone = (installationStatus as? InstallationStatus.Inactive)?.activeInstallation
+
         DeviceTransferReceiverUiState(
             screen = screen,
             oldPhone = oldPhone?.let { DeviceTransferPhoneModel(model = it.deviceModel, operatingSystem = it.operatingSystem) },
@@ -103,6 +107,10 @@ class DeviceTransferReceiverViewModel @Inject constructor(
 
     override fun onNoAccessClick() {
         sheet.value = DeviceTransferReceiverSheet.ACTIVATE_WITHOUT_TRANSFER
+    }
+
+    override fun onMakeThisPhoneActiveClick() {
+        sheet.value = DeviceTransferReceiverSheet.ACTIVATE_WITH_UNKNOWN_ACTIVE_PHONE
     }
 
     override fun onActivationConfirmed() {
@@ -177,6 +185,11 @@ class DeviceTransferReceiverViewModel @Inject constructor(
         DeviceTransferFailure.FAILED -> DeviceTransferReceiverScreen.Failed
     }
 
+    private fun DeviceTransferReceiverScreen.withActivePhoneUnknown(status: InstallationStatus): DeviceTransferReceiverScreen {
+        val isActivePhoneUnknown = this == DeviceTransferReceiverScreen.Start && status == InstallationStatus.Unreadable
+        return if (isActivePhoneUnknown) DeviceTransferReceiverScreen.ActivePhoneUnknown else this
+    }
+
     private fun DeviceTransferReceiverScreen.lastProgress(): DeviceTransferProgressModel? = when (this) {
         is DeviceTransferReceiverScreen.Transferring -> progress
         is DeviceTransferReceiverScreen.Reconnecting -> lastProgress
@@ -188,7 +201,8 @@ class DeviceTransferReceiverViewModel @Inject constructor(
     }
 
     private fun DeviceTransferReceiverScreen.offersActivation(): Boolean {
-        return this == DeviceTransferReceiverScreen.Declined ||
+        return this == DeviceTransferReceiverScreen.ActivePhoneUnknown ||
+            this == DeviceTransferReceiverScreen.Declined ||
             this == DeviceTransferReceiverScreen.CancelledOnOldPhone ||
             this == DeviceTransferReceiverScreen.Failed
     }
