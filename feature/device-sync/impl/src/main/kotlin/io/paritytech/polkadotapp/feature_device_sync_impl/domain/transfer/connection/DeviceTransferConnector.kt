@@ -30,12 +30,13 @@ class DeviceTransferConnector @Inject constructor(
 ) {
     suspend fun connect(
         session: DeviceTransferSession,
+        onConnectionLost: () -> Unit,
         useChannel: suspend (DataTransport) -> Unit,
     ): DeviceTransferConnectionResult {
         return when (session.role) {
-            DeviceTransferRole.SENDER -> connectUntilFinished(session, useChannel)
+            DeviceTransferRole.SENDER -> connectUntilFinished(session, onConnectionLost, useChannel)
             DeviceTransferRole.RECEIVER -> raceFirst(
-                { connectUntilFinished(session, useChannel) },
+                { connectUntilFinished(session, onConnectionLost, useChannel) },
                 { awaitRejection(session) },
             )
         }
@@ -43,6 +44,7 @@ class DeviceTransferConnector @Inject constructor(
 
     private suspend fun connectUntilFinished(
         session: DeviceTransferSession,
+        onConnectionLost: () -> Unit,
         useChannel: suspend (DataTransport) -> Unit,
     ): DeviceTransferConnectionResult {
         var disconnectedSince = timeProvider.now()
@@ -54,7 +56,11 @@ class DeviceTransferConnector @Inject constructor(
 
             when (attempt) {
                 ConnectionAttempt.FINISHED -> return DeviceTransferConnectionResult.FINISHED
-                ConnectionAttempt.DROPPED -> disconnectedSince = timeProvider.now()
+                ConnectionAttempt.DROPPED -> {
+                    disconnectedSince = timeProvider.now()
+                    onConnectionLost()
+                }
+
                 ConnectionAttempt.NOT_OPENED -> Unit
             }
 

@@ -252,6 +252,7 @@ class DeviceTransferDebugActivity : ComponentActivity() {
         DeviceTransferState.Idle -> "not started"
         DeviceTransferState.WaitingForSender -> "waiting for the active phone to tap \"Send data to the inactive phone\""
         DeviceTransferState.Connecting -> "connecting to the active phone"
+        DeviceTransferState.Reconnecting -> "connection lost, reconnecting"
         DeviceTransferState.Transferring -> "receiving data"
         is DeviceTransferState.Syncing -> "receiving data: ${state.appliedChanges} of ${state.totalChanges} changes"
         is DeviceTransferState.Files -> "receiving files: ${state.receivedBytes.inWholeKilobytes} of ${state.totalBytes.inWholeKilobytes} KB"
@@ -263,6 +264,7 @@ class DeviceTransferDebugActivity : ComponentActivity() {
     private fun activePhoneStatusText(state: DeviceTransferState): String = when (state) {
         DeviceTransferState.Idle -> "not started"
         DeviceTransferState.Connecting -> "connecting to the inactive phone"
+        DeviceTransferState.Reconnecting -> "connection lost, reconnecting"
         DeviceTransferState.Transferring,
         is DeviceTransferState.Syncing,
         is DeviceTransferState.Files -> "sending data to the inactive phone"
@@ -278,6 +280,7 @@ class DeviceTransferDebugActivity : ComponentActivity() {
         DeviceTransferFailure.EXPIRED -> "the request is too old, request the transfer again on the inactive phone"
         DeviceTransferFailure.REJECTED -> "the active phone declined the request"
         DeviceTransferFailure.CANCELLED -> "cancelled"
+        DeviceTransferFailure.CANCELLED_BY_PEER -> "cancelled on the other phone"
         DeviceTransferFailure.ABORTED -> "the other phone stopped the transfer"
         DeviceTransferFailure.TIMED_OUT -> "the other phone did not answer in time"
         DeviceTransferFailure.FAILED -> "error, see logcat"
