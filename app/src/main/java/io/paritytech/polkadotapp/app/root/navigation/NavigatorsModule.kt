@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.paritytech.polkadotapp.app.root.navigation.backup.BackupNavigator
 import io.paritytech.polkadotapp.app.root.navigation.chats.ChatsNavigator
+import io.paritytech.polkadotapp.app.root.navigation.deviceTransfer.DeviceTransferNavigator
 import io.paritytech.polkadotapp.app.root.navigation.fund.FundNavigator
 import io.paritytech.polkadotapp.app.root.navigation.products.ProductsNavigator
 import io.paritytech.polkadotapp.app.root.navigation.root.RootNavigator
@@ -22,6 +23,7 @@ import io.paritytech.polkadotapp.app.root.presentation.root.RootRouter
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_chats_impl.ChatsRouter
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.DeviceTransferRouter
 import io.paritytech.polkadotapp.feature_fund_impl.FundRouter
 import io.paritytech.polkadotapp.feature_products_api.model.signing.SigningRouter
 import io.paritytech.polkadotapp.feature_products_impl.presentation.productBotManagement.ProductsRouter
@@ -88,6 +90,10 @@ interface NavigatorsModule {
     @Binds
     @Singleton
     fun bindSplashRouter(impl: SplashNavigator): SplashRouter
+
+    @Binds
+    @Singleton
+    fun bindDeviceTransferRouter(impl: DeviceTransferNavigator): DeviceTransferRouter
 
     @Binds
     @Singleton
