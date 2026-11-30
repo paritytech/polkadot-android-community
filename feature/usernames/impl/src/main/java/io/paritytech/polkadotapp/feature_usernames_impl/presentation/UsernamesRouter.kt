@@ -7,7 +7,7 @@ interface UsernamesRouter : ReturnableRouter {
 
     fun openWriteDownPhrase()
 
-    fun openMain()
+    fun openInstallationCheck()
 
     fun openRecoverOptions()
 
