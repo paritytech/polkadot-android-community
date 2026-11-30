@@ -16,6 +16,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.connec
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProtocolFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSender
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSenderOutcome
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.toFailure
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferRole
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferSession
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferSessionFactory
@@ -28,6 +29,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -114,12 +116,18 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
         val sender = protocolFactory.createSender().also { activeSender = it }
         var outcome: DeviceTransferSenderOutcome? = null
 
-        val result = connector.connect(session) { transport ->
+        val result = connector.connect(session, onConnectionLost = ::markConnectionLost) { transport ->
             activeTransport = transport
             coroutineScope {
                 val openWatching = launch {
                     transport.awaitOpen()
-                    mutableState.compareAndSet(DeviceTransferState.Connecting, DeviceTransferState.Transferring)
+                    mutableState.update { state ->
+                        if (state == DeviceTransferState.Connecting || state == DeviceTransferState.Reconnecting) {
+                            DeviceTransferState.Transferring
+                        } else {
+                            state
+                        }
+                    }
                 }
                 outcome = sender.run(transport)
                 openWatching.cancel()
@@ -145,9 +153,13 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
 
     private fun DeviceTransferSenderOutcome?.toState(): DeviceTransferState = when (this) {
         DeviceTransferSenderOutcome.Completed -> DeviceTransferState.Completed
-        is DeviceTransferSenderOutcome.AbortedByReceiver -> DeviceTransferState.Failed(DeviceTransferFailure.ABORTED)
+        is DeviceTransferSenderOutcome.AbortedByReceiver -> DeviceTransferState.Failed(reason.toFailure())
         DeviceTransferSenderOutcome.Cancelled -> DeviceTransferState.Failed(DeviceTransferFailure.CANCELLED)
         null -> DeviceTransferState.Failed(DeviceTransferFailure.FAILED)
+    }
+
+    private fun markConnectionLost() {
+        mutableState.compareAndSet(DeviceTransferState.Transferring, DeviceTransferState.Reconnecting)
     }
 
     private fun DeviceTransferRequest.isFresh(): Boolean {
