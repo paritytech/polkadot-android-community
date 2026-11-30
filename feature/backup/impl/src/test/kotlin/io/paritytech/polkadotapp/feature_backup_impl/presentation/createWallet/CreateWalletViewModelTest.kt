@@ -6,7 +6,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.paritytech.polkadotapp.common.utils.ActivityResultLostException
-import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.domain.ScreenLockNotSetError
 import io.paritytech.polkadotapp.feature_backup_impl.domain.createWallet.CreateWalletInteractor
@@ -175,7 +174,7 @@ class CreateWalletViewModelTest {
         viewModel.onBackClick()
 
         verify { router.back() }
-        verify(exactly = 0) { router.backWithResult<Any>(any(), any()) }
+        verify(exactly = 0) { router.returnCreatedWallet() }
     }
 
     @Test
@@ -218,6 +217,6 @@ class CreateWalletViewModelTest {
     }
 
     private fun verifyFinishedWithCreated() {
-        verify { router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletPayload.Result.CREATED) }
+        verify { router.returnCreatedWallet() }
     }
 }

@@ -3,10 +3,15 @@ package io.paritytech.polkadotapp.feature_backup_api.domain
 import kotlinx.coroutines.flow.Flow
 
 interface WalletBackupStatusService {
-    fun observeStatus(): Flow<WalletBackupStatus>
+    /** Emits a failure while the stored backup record can't be read. */
+    fun observeStatus(): Flow<Result<WalletBackupStatus>>
 
-    /** True for a passkey wallet whose phrase the user hasn't confirmed writing down, whether or not its passkey is found. */
-    fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Boolean>
+    /**
+     * True for a passkey wallet whose phrase the user hasn't confirmed writing down, whether or not its passkey is found.
+     *
+     * Emits a failure while the stored backup record can't be read.
+     */
+    fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Result<Boolean>>
 
     /** Records that the user wrote the phrase down; does nothing unless the wallet came from a passkey. */
     suspend fun confirmPhraseWrittenDown(): Result<Unit>

@@ -2,15 +2,14 @@ package io.paritytech.polkadotapp.feature_backup_impl.domain
 
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.mapResult
 import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
-import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class RealWalletBackupStatusService @Inject constructor(
@@ -18,10 +17,12 @@ class RealWalletBackupStatusService @Inject constructor(
     private val walletPasskeysService: WalletPasskeysService,
     private val recordPasskeyPresence: RecordPasskeyPresenceUseCase,
 ) : WalletBackupStatusService {
-    override fun observeStatus(): Flow<WalletBackupStatus> = walletBackupStore.observe().map { it.toStatus() }
+    override fun observeStatus(): Flow<Result<WalletBackupStatus>> {
+        return walletBackupStore.observe().mapResult { it.toStatus() }
+    }
 
-    override fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Boolean> {
-        return walletBackupStore.observe().map { it is WalletBackup.Passkey && !it.isPhraseConfirmed }
+    override fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Result<Boolean>> {
+        return walletBackupStore.observe().mapResult { it is WalletBackup.Passkey && !it.isPhraseConfirmed }
     }
 
     override suspend fun confirmPhraseWrittenDown(): Result<Unit> = walletBackupStore.confirmPhraseWrittenDown()

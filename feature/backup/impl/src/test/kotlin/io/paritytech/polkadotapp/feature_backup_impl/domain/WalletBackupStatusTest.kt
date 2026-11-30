@@ -1,8 +1,6 @@
 package io.paritytech.polkadotapp.feature_backup_impl.domain
 
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
-import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
-import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import org.junit.Assert.assertEquals
 import org.junit.Test

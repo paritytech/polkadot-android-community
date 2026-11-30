@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 interface BackupStatusInteractor {
-    fun observeStatus(): Flow<WalletBackupStatus>
+    fun observeStatus(): Flow<Result<WalletBackupStatus>>
 
     suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod
 
@@ -21,7 +21,7 @@ class RealBackupStatusInteractor @Inject constructor(
     private val walletBackupStatusService: WalletBackupStatusService,
     private val biometricsService: BiometricsService,
 ) : BackupStatusInteractor {
-    override fun observeStatus(): Flow<WalletBackupStatus> = walletBackupStatusService.observeStatus()
+    override fun observeStatus(): Flow<Result<WalletBackupStatus>> = walletBackupStatusService.observeStatus()
 
     override suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod =
         walletBackupStatusService.passkeyVerificationMethod()

@@ -29,8 +29,8 @@ class SettingsViewModel @Inject constructor(
 ) : BaseViewModel() {
     private val isLanguageSettingsAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    private val observedBackupRow: Flow<BackupRowUiState> = interactor.observeBackupStatus()
-        .map { it.toBackupRowUiState() }
+    private val observedBackupRow: Flow<BackupRowUiState?> = interactor.observeBackupStatus()
+        .map { status -> status.getOrNull()?.toBackupRowUiState() }
 
     val state: StateFlow<SettingsUiState> = combine(
         observedBackupRow,

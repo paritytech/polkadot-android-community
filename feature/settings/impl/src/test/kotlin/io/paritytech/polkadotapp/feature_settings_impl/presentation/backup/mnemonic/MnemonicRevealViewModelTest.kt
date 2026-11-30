@@ -29,7 +29,7 @@ import org.junit.Test
 
 class MnemonicRevealViewModelTest {
     private val mnemonic: Mnemonic = MnemonicCreator.randomMnemonic(Mnemonic.Length.TWELVE)
-    private val isConfirmationRelevant = MutableStateFlow(false)
+    private val isConfirmationRelevant = MutableStateFlow(Result.success(false))
     private val router = mockk<SettingsRouter>(relaxed = true)
     private val interactor = mockk<MnemonicRevealInteractor> {
         coEvery { getMnemonic() } returns mnemonic
@@ -59,7 +59,16 @@ class MnemonicRevealViewModelTest {
 
     @Test
     fun `hides Written down when the phrase needs no first confirmation`() = runTest(mainDispatcher) {
-        isConfirmationRelevant.value = false
+        isConfirmationRelevant.value = Result.success(false)
+
+        val viewModel = loadedViewModel()
+
+        assertFalse(viewModel.isWrittenDownActionVisible.value)
+    }
+
+    @Test
+    fun `hides Written down when the backup record is unreadable`() = runTest(mainDispatcher) {
+        isConfirmationRelevant.value = Result.failure(IllegalStateException("Unreadable"))
 
         val viewModel = loadedViewModel()
 
@@ -68,11 +77,11 @@ class MnemonicRevealViewModelTest {
 
     @Test
     fun `shows Written down until the phrase is confirmed`() = runTest(mainDispatcher) {
-        isConfirmationRelevant.value = true
+        isConfirmationRelevant.value = Result.success(true)
         val viewModel = loadedViewModel()
         val visibleBefore = viewModel.isWrittenDownActionVisible.value
 
-        isConfirmationRelevant.value = false
+        isConfirmationRelevant.value = Result.success(false)
         advanceUntilIdle()
 
         assertTrue(visibleBefore)

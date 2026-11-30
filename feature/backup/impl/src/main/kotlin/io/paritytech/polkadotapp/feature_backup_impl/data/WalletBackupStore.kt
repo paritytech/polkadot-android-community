@@ -4,13 +4,14 @@ import io.paritytech.polkadotapp.common.data.storage.SingleValueStorage
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
 import io.paritytech.polkadotapp.common.data.storage.preferences.store.PreferencesSingleValueSerializer
 import io.paritytech.polkadotapp.common.utils.flatten
-import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import io.paritytech.polkadotapp.feature_backup_impl.domain.PasskeyCheck
+import io.paritytech.polkadotapp.feature_backup_impl.domain.WalletBackup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.json.Json
-import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,9 +24,10 @@ class WalletBackupStore @Inject constructor(
     storageFactory: SingleValueStorageFactory,
     json: Json,
 ) {
+    // A wallet made before backups were recorded has no record, so it reads as an imported phrase.
     private val backupTypeStorage: SingleValueStorage<StoredWalletBackup> = storageFactory.preferences(
         key = WALLET_BACKUP_KEY,
-        default = null,
+        default = StoredWalletBackup.ImportedPhrase,
         serializer = PreferencesSingleValueSerializer.json(json, StoredWalletBackup.serializer()),
     )
     private val checkStorage: SingleValueStorage<StoredPasskeyCheck> = storageFactory.preferences(
@@ -39,17 +41,14 @@ class WalletBackupStore @Inject constructor(
         serializer = PreferencesSingleValueSerializer.boolean(),
     )
 
-    fun observe(): Flow<WalletBackup> {
+    // Both storages have a default, so they never emit null.
+    fun observe(): Flow<Result<WalletBackup>> {
         return combine(
-            backupTypeStorage.valueFlow(),
+            backupTypeStorage.valueFlow().filterNotNull(),
             checkStorage.valueFlow(),
-            phraseConfirmedStorage.valueFlow(),
-        ) { backupType, check, isPhraseConfirmed ->
-            mergeWalletBackup(backupType, check, isPhraseConfirmed == true).orImportedPhrase()
-        }.catch { error ->
-            Timber.e(error, "Undecodable wallet backup record, treating it as an imported phrase")
-            emit(WalletBackup.ImportedPhrase)
-        }
+            phraseConfirmedStorage.valueFlow().filterNotNull(),
+            ::mergeWalletBackup,
+        ).catch { error -> emit(Result.failure(error)) }
     }
 
     suspend fun read(): Result<WalletBackup> {
@@ -71,9 +70,9 @@ class WalletBackupStore @Inject constructor(
     }
 
     private suspend fun readStored(): Result<WalletBackup> {
-        val backupType = backupTypeStorage.getValue()
+        val backupType = backupTypeStorage.requireValue()
         val check = checkStorage.getValue()
-        val isPhraseConfirmed = phraseConfirmedStorage.getValue() == true
+        val isPhraseConfirmed = phraseConfirmedStorage.requireValue()
 
         return mergeWalletBackup(backupType, check, isPhraseConfirmed)
     }
@@ -88,9 +87,4 @@ class WalletBackupStore @Inject constructor(
         checkStorage.saveValue(backup.lastCheck.toStored())
         phraseConfirmedStorage.saveValue(backup.isPhraseConfirmed)
     }
-}
-
-private fun Result<WalletBackup>.orImportedPhrase(): WalletBackup {
-    return logFailure("Unreadable wallet backup record, treating it as an imported phrase")
-        .getOrDefault(WalletBackup.ImportedPhrase)
 }
