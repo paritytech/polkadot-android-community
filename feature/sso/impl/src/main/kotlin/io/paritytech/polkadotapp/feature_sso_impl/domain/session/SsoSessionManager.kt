@@ -45,7 +45,7 @@ class SsoSessionManager @Inject constructor(
     dispatchers: CoroutineDispatchers
 ) : CoroutineScope {
     companion object {
-        private val MAX_STATEMENT_SIZE = 256.kilobytes
+        private val MAX_STATEMENT_SIZE = 50.kilobytes
     }
 
     override val coroutineContext = dispatchers.io + SupervisorJob()

@@ -128,7 +128,7 @@ internal class RealContactChatSessionManager @Inject constructor(
     dispatchers: CoroutineDispatchers
 ) : ContactChatSessionManager, ContactChatSessionRestarter, CoroutineScope, ChatSessionCallbacks {
     companion object {
-        private val MAX_STATEMENT_SIZE = 100.kilobytes
+        private val MAX_STATEMENT_SIZE = 50.kilobytes
     }
 
     override val coroutineContext = dispatchers.io + SupervisorJob()
