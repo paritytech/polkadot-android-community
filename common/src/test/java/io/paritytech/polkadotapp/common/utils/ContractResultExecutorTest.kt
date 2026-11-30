@@ -14,6 +14,7 @@ import io.mockk.verify
 import io.paritytech.polkadotapp.common.domain.errors.UserCancellation
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -37,6 +38,9 @@ class ContractResultExecutorTest {
     }
     private val contextManager = mockk<ContextManager> {
         every { getActivity() } returns activity
+    }
+    private val coroutineDispatchers = mockk<CoroutineDispatchers> {
+        every { main } returns Dispatchers.Unconfined
     }
     private val handledOutputs = mutableListOf<String>()
     private val executor = RecordingExecutor()
@@ -121,7 +125,11 @@ class ContractResultExecutorTest {
         verify(exactly = 1) { activityLifecycle.removeObserver(lifecycleObserver.captured) }
     }
 
-    private inner class RecordingExecutor : ContractResultExecutor<String, String, String>(contextManager, mockk()) {
+    private inner class RecordingExecutor : ContractResultExecutor<String, String, String>(
+        contextManager,
+        coroutineDispatchers,
+        mockk(),
+    ) {
         override fun createInput(): String = "input"
 
         override fun handleResult(result: String): Result<String> {

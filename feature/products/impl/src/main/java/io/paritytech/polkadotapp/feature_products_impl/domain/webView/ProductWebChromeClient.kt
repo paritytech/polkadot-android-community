@@ -11,6 +11,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
+import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_products_api.model.ProductId
@@ -27,6 +28,7 @@ class ProductWebChromeClient @AssistedInject constructor(
     private val permissionGuard: ProductPermissionGuard,
     private val contextManager: ContextManager,
     private val fileProvider: FileProvider,
+    private val coroutineDispatchers: CoroutineDispatchers,
     @Assisted private val logPrefix: String,
     @Assisted private val callingProductIdProvider: CallingProductIdProvider,
     @Assisted private val scope: CoroutineScope,
@@ -98,7 +100,7 @@ class ProductWebChromeClient @AssistedInject constructor(
             // and never reopens. The user picking a file is the consent, so no permission gate here —
             // matching the iOS/desktop clients.
             val uris = runCatching {
-                WebFileChooserExecutor(contextManager, fileChooserParams, fileProvider).execute()
+                WebFileChooserExecutor(contextManager, fileChooserParams, fileProvider, coroutineDispatchers).execute()
             }.flatMap { it }
                 .logFailure("$logPrefix: file chooser failed")
                 .getOrNull()

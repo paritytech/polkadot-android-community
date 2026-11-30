@@ -93,7 +93,7 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
                 Result.failure(AuthenticationCancelledException("Hardware to perform authentication is currently unavailable. Try again later."))
 
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                BiometricExecutor(contextManager, deviceLockStatus).execute()
+                BiometricExecutor(contextManager, deviceLockStatus, coroutineDispatchers).execute()
             }
 
             else -> Result.failure(AuthenticationCancelledException("Unknown authentication hardware state"))

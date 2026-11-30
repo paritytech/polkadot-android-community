@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.ActivityResultExecutor
+import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import java.io.File
 
 /**
@@ -32,7 +33,8 @@ class WebFileChooserExecutor(
     private val contextManager: ContextManager,
     private val params: FileChooserParams,
     private val fileProvider: FileProvider,
-) : ActivityResultExecutor<Array<Uri>?>(contextManager) {
+    coroutineDispatchers: CoroutineDispatchers,
+) : ActivityResultExecutor<Array<Uri>?>(contextManager, coroutineDispatchers) {
     private var cameraFile: File? = null
 
     override fun createIntent(): Intent {

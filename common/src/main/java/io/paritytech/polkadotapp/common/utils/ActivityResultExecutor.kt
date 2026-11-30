@@ -7,7 +7,12 @@ import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 
 abstract class ActivityResultExecutor<T>(
     contextManager: ContextManager,
-) : ContractResultExecutor<Intent, ActivityResult, T>(contextManager, ActivityResultContracts.StartActivityForResult()) {
+    coroutineDispatchers: CoroutineDispatchers,
+) : ContractResultExecutor<Intent, ActivityResult, T>(
+    contextManager,
+    coroutineDispatchers,
+    ActivityResultContracts.StartActivityForResult(),
+) {
     protected abstract fun createIntent(): Intent
 
     final override fun createInput(): Intent = createIntent()

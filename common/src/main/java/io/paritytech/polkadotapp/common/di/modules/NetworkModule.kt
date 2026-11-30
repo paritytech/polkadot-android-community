@@ -86,7 +86,6 @@ class NetworkModule {
     @Singleton
     fun provideGson(): Gson = GsonBuilder().disableHtmlEscaping().create()
 
-    // Absent optional fields stay absent instead of being written as null; WebAuthn options reject nulls.
     @Provides
     @Singleton
     fun provideJson(): Json = Json {
