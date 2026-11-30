@@ -7,13 +7,6 @@ plugins {
 
 android {
     namespace = "io.paritytech.polkadotapp.feature_backup_impl"
-
-    flavorDimensions += "distribution"
-
-    productFlavors {
-        create("gp") { dimension = "distribution" }
-        create("vanilla") { dimension = "distribution" }
-    }
 }
 
 dependencies {
@@ -25,15 +18,12 @@ dependencies {
     implementation(project(":chains"))
     implementation(project(":feature:account:api"))
     implementation(project(":tools:backup:api"))
-    implementation(project(":tools:auth:api"))
     implementation(project(":tools:biometrics:api"))
     implementation(project(":feature:chain-resources:api"))
 
-    implementation(libs.google.play.services.auth)
-    implementation(libs.kotlinx.serialization.json)
-
     implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(project(":test-shared"))
     testImplementation(libs.mockk)

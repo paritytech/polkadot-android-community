@@ -1003,6 +1003,4 @@
     <string name="common_relative_time_just_now">Now</string>
 
     <!-- Keys removed on master but retained intentionally -->
-    <string name="debug_menu_clear_backup">Clear backup</string>
-    <string name="debug_menu_randomize_account">Randomize account (Test Dev Reset)</string>
 </resources>

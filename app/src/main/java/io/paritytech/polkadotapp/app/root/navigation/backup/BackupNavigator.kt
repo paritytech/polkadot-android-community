@@ -2,7 +2,6 @@ package io.paritytech.polkadotapp.app.root.navigation.backup
 
 import android.content.Context
 import android.content.Intent
-import android.provider.Settings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.paritytech.polkadotapp.app.R
 import io.paritytech.polkadotapp.app.root.navigation.BaseNavigator
@@ -19,10 +18,6 @@ class BackupNavigator @Inject constructor(
     @param:ApplicationContext
     private val context: Context
 ) : BaseNavigator(navigationHolder), BackupRouter {
-    override fun openSyncSettings() {
-        startSystemScreen(Intent(Settings.ACTION_SYNC_SETTINGS))
-    }
-
     override fun openRecoverMnemonic() {
         performNavigation(R.id.action_recover_options_to_recoverMnemonicFragment)
     }
