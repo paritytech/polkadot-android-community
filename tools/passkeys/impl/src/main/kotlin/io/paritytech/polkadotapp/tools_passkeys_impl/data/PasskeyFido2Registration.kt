@@ -11,7 +11,6 @@ import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_common.executeSuspend
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyCreationOptions
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyRegistrationResponse
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
@@ -38,10 +37,8 @@ internal class PasskeyFido2Registration @Inject constructor(
         return runCancellableCatching { PublicKeyCredentialCreationOptions(optionsJson) }
     }
 
-    private suspend fun launchRegistration(
-        registration: PendingIntent,
-    ): Result<PublicKeyCredential> = withContext(coroutineDispatchers.main) {
-        PasskeyRegistrationExecutor(contextManager, registration).execute()
+    private suspend fun launchRegistration(registration: PendingIntent): Result<PublicKeyCredential> {
+        return PasskeyRegistrationExecutor(contextManager, registration, coroutineDispatchers).execute()
     }
 
     private fun decodeRegistration(credential: PublicKeyCredential): Result<PasskeyRegistrationResponse> {

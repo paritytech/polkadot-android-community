@@ -6,11 +6,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.paritytech.polkadotapp.app.R
 import io.paritytech.polkadotapp.app.root.navigation.BaseNavigator
 import io.paritytech.polkadotapp.app.root.navigation.NavigationHolder
+import io.paritytech.polkadotapp.common.utils.screenLockSettingsIntent
 import io.paritytech.polkadotapp.feature_backup_api.mnemonic.model.ConfirmMnemonicPayload
 import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.ConfirmMnemonicFragment
-import io.paritytech.polkadotapp.tools_authentication_api.domain.screenLockSettingsIntent
 import javax.inject.Inject
 
 class BackupNavigator @Inject constructor(

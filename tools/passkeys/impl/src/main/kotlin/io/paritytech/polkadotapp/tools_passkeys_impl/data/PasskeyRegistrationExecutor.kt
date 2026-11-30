@@ -11,6 +11,7 @@ import com.google.android.gms.fido.fido2.api.common.ErrorCode
 import com.google.android.gms.fido.fido2.api.common.PublicKeyCredential
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.ContractResultExecutor
+import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatten
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 
@@ -22,8 +23,10 @@ class Fido2RegistrationCancelledException : IllegalStateException("FIDO2 registr
 internal class PasskeyRegistrationExecutor(
     contextManager: ContextManager,
     private val registration: PendingIntent,
+    coroutineDispatchers: CoroutineDispatchers,
 ) : ContractResultExecutor<IntentSenderRequest, ActivityResult, PublicKeyCredential>(
     contextManager,
+    coroutineDispatchers,
     ActivityResultContracts.StartIntentSenderForResult(),
 ) {
     override fun createInput(): IntentSenderRequest = IntentSenderRequest.Builder(registration).build()
