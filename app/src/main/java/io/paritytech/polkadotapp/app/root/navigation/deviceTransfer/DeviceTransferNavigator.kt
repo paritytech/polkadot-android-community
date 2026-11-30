@@ -12,4 +12,8 @@ class DeviceTransferNavigator @Inject constructor(
     override fun openMain() {
         performNavigation(R.id.action_global_to_main_graph)
     }
+
+    override fun openDeviceTransferReceiver() {
+        performNavigation(R.id.action_global_to_deviceTransferReceiverFragment)
+    }
 }

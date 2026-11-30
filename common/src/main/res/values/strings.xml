@@ -417,6 +417,7 @@
     <string name="device_details_remove_confirm_negative">Cancel</string>
 
     <string name="device_transfer_progress_percent">%1$d%%</string>
+    <string name="device_transfer_check_title">Checking your account…</string>
     <string name="device_transfer_progress_paused">Paused at %1$d%%</string>
     <string name="device_transfer_progress_bytes">%1$s of %2$s</string>
     <string name="device_transfer_progress_data">Chats &amp; contacts</string>

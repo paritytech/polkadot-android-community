@@ -1,7 +1,7 @@
 package io.paritytech.polkadotapp.feature_splash_impl.presentation
 
 interface SplashRouter {
-    fun openMain()
+    fun openInstallationCheck()
 
     fun openClaimUsername()
 

@@ -4,4 +4,6 @@ import io.paritytech.polkadotapp.common.presentation.navigation.ReturnableRouter
 
 interface DeviceTransferRouter : ReturnableRouter {
     fun openMain()
+
+    fun openDeviceTransferReceiver()
 }

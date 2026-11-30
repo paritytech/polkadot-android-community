@@ -6,7 +6,7 @@ import io.paritytech.polkadotapp.feature_backup_api.presentation.BackupFoundPayl
 interface UsernamesRouter : ReturnableRouter {
     fun openBackupFound(payload: BackupFoundPayload)
 
-    fun openMain()
+    fun openInstallationCheck()
 
     fun openRecoverOptions()
 
