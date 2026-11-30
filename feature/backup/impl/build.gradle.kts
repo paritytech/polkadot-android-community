@@ -2,6 +2,7 @@ plugins {
     id("polkadotapp.android.library")
     id("polkadotapp.android.compose")
     id("polkadotapp.android.hilt")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -25,12 +26,15 @@ dependencies {
     implementation(project(":feature:account:api"))
     implementation(project(":tools:backup:api"))
     implementation(project(":tools:auth:api"))
+    implementation(project(":tools:biometrics:api"))
     implementation(project(":feature:chain-resources:api"))
 
     implementation(libs.google.play.services.auth)
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.fragment.ktx)
 
     testImplementation(project(":test-shared"))
+    testImplementation(libs.mockk)
 }
