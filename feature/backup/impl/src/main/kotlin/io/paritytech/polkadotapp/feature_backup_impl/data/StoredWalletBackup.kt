@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_backup_impl.data
 
+import io.paritytech.polkadotapp.feature_backup_impl.domain.PasskeyCheck
+import io.paritytech.polkadotapp.feature_backup_impl.domain.WalletBackup
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -33,15 +35,14 @@ internal fun PasskeyCheck.toStored(): StoredPasskeyCheck {
     return StoredPasskeyCheck(exists, checkedAt.toEpochMilliseconds())
 }
 
-// A missing backup type is a wallet made before backups were recorded, so it reads as an imported phrase.
 internal fun mergeWalletBackup(
-    backupType: StoredWalletBackup?,
+    backupType: StoredWalletBackup,
     check: StoredPasskeyCheck?,
     isPhraseConfirmed: Boolean,
 ): Result<WalletBackup> = when (backupType) {
     is StoredWalletBackup.Passkey -> passkeyBackup(backupType, check, isPhraseConfirmed)
     StoredWalletBackup.GeneratedPhrase -> Result.success(WalletBackup.GeneratedPhrase)
-    StoredWalletBackup.ImportedPhrase, null -> Result.success(WalletBackup.ImportedPhrase)
+    StoredWalletBackup.ImportedPhrase -> Result.success(WalletBackup.ImportedPhrase)
 }
 
 private fun passkeyBackup(

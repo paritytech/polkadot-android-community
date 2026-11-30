@@ -7,8 +7,6 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
-import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
-import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.test_shared.FakeTimeProvider
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet

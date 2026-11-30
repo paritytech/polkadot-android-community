@@ -3,7 +3,6 @@ package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.utils.logFailure
-import io.paritytech.polkadotapp.feature_backup_api.presentation.CreateWalletPayload
 import io.paritytech.polkadotapp.feature_backup_impl.BackupRouter
 import io.paritytech.polkadotapp.feature_backup_impl.domain.createWallet.CreateWalletInteractor
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
@@ -70,6 +69,6 @@ class CreateWalletViewModel @Inject constructor(
 
     private fun finish() {
         walletState.value = Finishing
-        router.backWithResult(CreateWalletPayload.REQUEST_KEY, CreateWalletPayload.Result.CREATED)
+        router.returnCreatedWallet()
     }
 }
