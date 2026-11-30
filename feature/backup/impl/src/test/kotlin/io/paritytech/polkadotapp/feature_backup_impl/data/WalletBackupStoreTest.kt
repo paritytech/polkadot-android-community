@@ -5,6 +5,8 @@ import io.mockk.mockk
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
 import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
 import io.paritytech.polkadotapp.common.di.modules.NetworkModule
+import io.paritytech.polkadotapp.feature_backup_impl.domain.PasskeyCheck
+import io.paritytech.polkadotapp.feature_backup_impl.domain.WalletBackup
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -35,15 +37,14 @@ class WalletBackupStoreTest {
     @Test
     fun `a missing record reads as an imported phrase`() = runTest {
         assertEquals(WalletBackup.ImportedPhrase, store.read().getOrThrow())
-        assertEquals(WalletBackup.ImportedPhrase, store.observe().first())
+        assertEquals(WalletBackup.ImportedPhrase, store.observe().first().getOrThrow())
     }
 
     @Test
-    fun `an unparseable record is observed as an imported phrase and fails to read`() = runTest {
+    fun `an unparseable record fails to observe and to read`() = runTest {
         putStored(WALLET_BACKUP_KEY, "not a wallet backup")
 
-        assertEquals(WalletBackup.ImportedPhrase, store.observe().first())
-        assertTrue("Expected a read failure, got ${store.read()}", store.read().isFailure)
+        assertReadAndObserveFail()
     }
 
     @Test
@@ -116,11 +117,10 @@ class WalletBackupStoreTest {
     }
 
     @Test
-    fun `a passkey record without a check fails to read`() = runTest {
+    fun `a passkey record without a check fails to observe and to read`() = runTest {
         putStored(WALLET_BACKUP_KEY, """{"type":"passkey","id":"passkey-id"}""")
 
-        assertTrue("Expected a read failure, got ${store.read()}", store.read().isFailure)
-        assertEquals(WalletBackup.ImportedPhrase, store.observe().first())
+        assertReadAndObserveFail()
     }
 
     @Test
@@ -129,7 +129,15 @@ class WalletBackupStoreTest {
 
         store.recordPasskeyCheck(laterCheck).getOrThrow()
 
-        assertEquals(unconfirmedPasskey().copy(lastCheck = laterCheck), store.observe().first())
+        assertEquals(unconfirmedPasskey().copy(lastCheck = laterCheck), store.observe().first().getOrThrow())
+    }
+
+    private suspend fun assertReadAndObserveFail() {
+        val read = store.read()
+        val observed = store.observe().first()
+
+        assertTrue("Expected a read failure, got $read", read.isFailure)
+        assertTrue("Expected an observed failure, got $observed", observed.isFailure)
     }
 
     private suspend fun saveAndRead(record: WalletBackup): WalletBackup {

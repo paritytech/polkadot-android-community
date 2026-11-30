@@ -4,8 +4,6 @@ import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
-import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
-import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.tools_backup_api.domain.PasskeyWallet
 import javax.inject.Inject

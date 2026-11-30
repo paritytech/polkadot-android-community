@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_backup_impl.data
+package io.paritytech.polkadotapp.feature_backup_impl.domain
 
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlin.time.Instant
