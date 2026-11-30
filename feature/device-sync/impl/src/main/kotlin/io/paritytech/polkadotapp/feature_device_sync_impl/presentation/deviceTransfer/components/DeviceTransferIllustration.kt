@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTr
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,15 +69,16 @@ fun DeviceTransferPhoneGlyph(
         color = Color.Transparent,
         contentColor = color,
         border = BorderStroke(lineWidth, color),
-        contentAlignment = Alignment.TopCenter,
     ) {
-        PolkadotSurface(
-            modifier = Modifier
-                .padding(top = height * 0.09f)
-                .size(width = width * 0.32f, height = height * 0.05f),
-            shape = PolkadotTheme.shapes.full,
-            color = color,
-        ) {}
+        Box(contentAlignment = Alignment.TopCenter) {
+            PolkadotSurface(
+                modifier = Modifier
+                    .padding(top = height * 0.09f)
+                    .size(width = width * 0.32f, height = height * 0.05f),
+                shape = PolkadotTheme.shapes.full,
+                color = color,
+            ) {}
+        }
     }
 }
 

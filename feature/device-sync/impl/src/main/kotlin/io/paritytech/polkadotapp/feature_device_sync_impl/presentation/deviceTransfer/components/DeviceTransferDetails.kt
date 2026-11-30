@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,14 +46,15 @@ fun DeviceTransferDeviceCard(
                 modifier = Modifier.size(44.dp),
                 shape = PolkadotTheme.shapes.full,
                 color = PolkadotTheme.colors.bg.surface.nested,
-                contentAlignment = Alignment.Center,
             ) {
-                DeviceTransferPhoneGlyph(
-                    width = 22.dp,
-                    height = 40.dp,
-                    lineWidth = 1.2.dp,
-                    color = PolkadotTheme.colors.fg.primary,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    DeviceTransferPhoneGlyph(
+                        width = 22.dp,
+                        height = 40.dp,
+                        lineWidth = 1.2.dp,
+                        color = PolkadotTheme.colors.fg.primary,
+                    )
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.extraTiny)) {
