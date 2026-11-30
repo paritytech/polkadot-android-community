@@ -1003,34 +1003,6 @@
     <string name="common_relative_time_just_now">Now</string>
 
     <!-- Keys removed on master but retained intentionally -->
-    <string name="backup_not_found_error">No backup was found in Google Drive. Recover with your recovery phrase instead.</string>
-    <string name="backup_corrupted_error">This backup is damaged and can\'t be read. Recover with your recovery phrase instead.</string>
-    <string name="create_or_recover_options_recover_google_drive_action_title">Backup from Google Drive</string>
-    <string name="create_or_recover_options_recover_google_drive_action_description">Import your recovery phrase from a Google Drive backup</string>
-    <string name="settings_backup_no_backup_header">Backup your account</string>
-    <string name="settings_backup_no_backup_description">Securely back up your account to Google Drive so you can restore them if lose your device or get a new one.</string>
-    <string name="settings_backup_no_backup_action">Backup Your account</string>
-    <string name="settings_backup_in_progress_header">Backup your account</string>
-    <string name="settings_backup_in_progress_action">Creating backup</string>
-    <string name="settings_backup_exists_header">Account is backed up</string>
-    <string name="settings_backup_exists_description">Your account is backed up to Google Drive. If you lose your device or get a new one, you\'ll be able to restore the account.</string>
-    <string name="settings_backup_no_google_drive_permission_header">Enable Google Drive</string>
-    <string name="settings_backup_no_google_drive_permission_description">We need to access Google Drive to save your backup. Switch it on in your phone settings.</string>
-    <string name="settings_backup_no_google_drive_permission_allow_action">Enable Google Drive</string>
-    <string name="settings_backup_no_google_drive_permission_decline_action">Don\'t enable</string>
-    <string name="settings_backup_checking_for_backup_header">Checking for an existing backup</string>
-    <string name="settings_backup_exists_conflict_header">Backup conflict</string>
-    <string name="settings_backup_exists_conflict_description">You have another account backed up on Google Drive. You may want to override the existing backup.</string>
-    <string name="settings_backup_exists_conflict_action">Override existing backup</string>
-    <string name="settings_backup_conflict_title">Backup found</string>
-    <string name="settings_backup_conflict_description">You already have another account backed up. Remove it and create a new one or cancel.</string>
-    <string name="settings_backup_conflict_timestamp">Created</string>
-    <string name="settings_backup_conflict_action">Remove and create new backup</string>
-    <string name="settings_backup_override_title">Remove the existing backup and create a new one?</string>
-    <string name="settings_backup_override_description">If you haven\'t written down the recovery phrase for the account being replaced, you will no longer be able to access it.</string>
-    <string name="settings_backup_override_confirmation">I fully understand the risk</string>
-    <string name="settings_backup_override_continue_action">Create a new backup</string>
-    <string name="settings_backup_not_backed_up">Not backed up.\nSet up a backup to stay protected</string>
     <string name="debug_menu_clear_backup">Clear backup</string>
     <string name="debug_menu_randomize_account">Randomize account (Test Dev Reset)</string>
 </resources>

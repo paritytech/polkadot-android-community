@@ -13,9 +13,11 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.RecyclingS
 import io.paritytech.polkadotapp.feature_settings_impl.BuildConfig
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
 import io.paritytech.polkadotapp.feature_settings_impl.domain.settings.SettingsInteractor
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -27,13 +29,16 @@ class SettingsViewModel @Inject constructor(
 ) : BaseViewModel() {
     private val isLanguageSettingsAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
+    private val observedBackupRow: Flow<BackupRowUiState> = interactor.observeBackupStatus()
+        .map { it.toBackupRowUiState() }
+
     val state: StateFlow<SettingsUiState> = combine(
-        interactor.observeBackupExists(),
+        observedBackupRow,
         interactor.subscribeHasBlockedContacts(),
         interactor.observePrivacyMode(),
         interactor.observePaymentsBackupStatus(),
         appThemeSelector.selectedTheme
-    ) { backupExists, hasBlockedUsers, privacyMode, paymentsBackupStatus, selectedTheme ->
+    ) { backupRow, hasBlockedUsers, privacyMode, paymentsBackupStatus, selectedTheme ->
         SettingsUiState(
             isDebug = BuildConfig.DEBUG,
             debugMenuEnabled = FeatureOption.DEBUG_MENU.isEnabled,
@@ -43,7 +48,7 @@ class SettingsViewModel @Inject constructor(
             selectedTheme = selectedTheme,
             privacyMode = privacyMode,
             paymentsBackupStatus = paymentsBackupStatus,
-            isBackupMissing = !backupExists,
+            backupRow = backupRow,
             hasBlockedUsers = hasBlockedUsers
         )
     }
@@ -59,7 +64,7 @@ class SettingsViewModel @Inject constructor(
                 selectedTheme = PolkadotAppTheme.DEFAULT,
                 privacyMode = null,
                 paymentsBackupStatus = null,
-                isBackupMissing = false,
+                backupRow = null,
                 hasBlockedUsers = false
             )
         )
