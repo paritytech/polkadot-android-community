@@ -14,6 +14,7 @@ import io.paritytech.polkadotapp.common.utils.flatten
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_authentication_api.domain.AuthenticationCancelledException
 import io.paritytech.polkadotapp.tools_authentication_api.domain.AuthenticationFailedException
+import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
 import io.paritytech.polkadotapp.tools_authentication_impl.data.AuthenticationMethod
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -23,6 +24,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 
 class BiometricPromptAuthenticationMethod @Inject constructor(
     private val contextManager: ContextManager,
+    private val deviceLockStatus: DeviceLockStatus,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val overlayCoordinator: OverlayCoordinator,
 ) : AuthenticationMethod {
@@ -44,7 +46,7 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
 
         val context = contextManager.applicationContext
 
-        return biometricManager.prepareForAuthentication(activity).flatMap {
+        return biometricManager.prepareForAuthentication().flatMap {
             val promptInfo = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(context.getString(RCommon.string.authentication_title))
                 .setDescription(context.getString(RCommon.string.authentication_description))
@@ -88,7 +90,7 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
         }
     }
 
-    private suspend fun BiometricManager.prepareForAuthentication(activity: FragmentActivity): Result<Unit> {
+    private suspend fun BiometricManager.prepareForAuthentication(): Result<Unit> {
         return when (canAuthenticate(ALLOWED_BIOMETRICS)) {
             BiometricManager.BIOMETRIC_SUCCESS -> Result.success(Unit)
 
@@ -99,7 +101,7 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
                 Result.failure(AuthenticationFailedException("Hardware to perform authentication is currently unavailable. Try again later."))
 
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                BiometricExecutor(activity).execute()
+                BiometricExecutor(contextManager, deviceLockStatus, coroutineDispatchers).execute()
             }
 
             else -> Result.failure(AuthenticationFailedException("Unknown authentication hardware state"))

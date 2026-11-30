@@ -2,7 +2,9 @@ pluginManagement {
     includeBuild("build-logic")
     repositories {
         google()
-        mavenCentral()
+        // Google's mirror of Maven Central. Central rate limits by IP, which CI
+        // runners share.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenLocal()
         gradlePluginPortal()
     }
@@ -11,7 +13,9 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        mavenCentral()
+        // Google's mirror of Maven Central. Central rate limits by IP, which CI
+        // runners share.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenLocal()
         maven("https://jitpack.io")
     }
@@ -101,8 +105,6 @@ include(":feature:w3s-pay:impl")
 
 include(":tools:assethub-sdk:api")
 include(":tools:assethub-sdk:impl")
-include(":tools:auth:api")
-include(":tools:auth:impl")
 include(":tools:backup:api")
 include(":tools:backup:impl")
 include(":tools:biometrics:api")
@@ -117,6 +119,8 @@ include(":tools:integrity:api")
 include(":tools:integrity:impl")
 include(":tools:jwt-auth:api")
 include(":tools:jwt-auth:impl")
+include(":tools:passkeys:api")
+include(":tools:passkeys:impl")
 include(":tools:push-notifications:api")
 include(":tools:push-notifications:impl")
 include(":tools:remoteconfig:api")

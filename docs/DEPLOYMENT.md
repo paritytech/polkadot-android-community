@@ -40,8 +40,9 @@ The app ships two parallel distribution tracks:
 
 The `vanilla` edition is a first-class release track aimed at privacy-focused users
 running [GrapheneOS](https://grapheneos.org/). It carries the same core app
-functionality and is fully operational without Google Play Services. Google Sign-In
-and Firebase Auth are excluded from the `vanilla` APK.
+functionality and is fully operational without Google Play Services. Passkey wallets
+are excluded from the `vanilla` APK; its wallets are backed up with a written-down
+recovery phrase.
 
 Both editions do initialize the default `FirebaseApp`, because **Firebase Remote
 Config is required for the app to function** (`tools/remoteconfig:impl` drives feature
@@ -189,7 +190,6 @@ Firebase services the app uses, so you can enable them in that project:
 | Service | Editions | Used for |
 |---------|----------|----------|
 | Remote Config | both | All runtime configuration (§4.1). Mandatory. |
-| Authentication (Google provider) + Firestore | `gp` | Cloud backups: the encryption-key record is stored in the `users-<suffix>` collection (`-debug`, `-nightly`, `-safetynet`, `-production`) of the database named by `FIRESTORE_DATABASE_ID`. Security rules must let a signed-in user read/write their own document. |
 | Cloud Messaging | `gp` | Push notifications. |
 
 ### 4.1 Remote Config keys
@@ -210,6 +210,7 @@ without it. JSON values are stored as Remote Config strings.
 | `cross_chain_transfers` | JSON object | cross-chain transfers | `feature/cross-chain-transfers` | `{ "chains": [...], "customTeleports": [...] }` — XCM transfer directions. Schema: `feature/cross-chain-transfers/impl/.../data/model/DynamicCrossChainConfigRemote.kt`. |
 | `coinage_instance_id` | string (unsigned integer) | Coinage | `feature/coinage` | Instance id of the Coinage deployment. |
 | `account_data_store_config` | JSON object | Coinage | `feature/coinage` | `{ "contractAddress": "0x…" }` — the account data store contract. |
+| `coinage_privacy_config` | JSON object | Coinage voucher readiness (optional) | `feature/coinage` — `RemoteConfigCoinagePrivacyConfigProvider` | `{"balanced":{"ringFillPercent":20,"anonymityMinutes":10,"anonymityMembers":8},"maxPrivacy":{"ringFillPercent":90,"anonymityMinutes":10,"anonymityMembers":16}}` (the bundled defaults) — when a Balanced or Max privacy voucher becomes spendable. `ringFillPercent` (0–100) releases it once the ring reaches `ceil(capacity × ringFillPercent / 100)` members; `0` releases it as soon as it lands in a ring. `anonymityMinutes` × `anonymityMembers` (both > 0) is the member-minutes budget of the slower route: ready once minutes since inclusion × (members − unloaded) reaches it, so under the Balanced defaults 8 members wait 10 min and 16 wait 5 min, while a 400-member ring under the Max defaults waits about 24 s. That route stays shut until the inclusion time and the ring's unloaded count have been read, which is where a restored install starts, and it closes again whenever that count cannot be re-read. Every field is optional: a missing or out-of-range field takes its own default, while a value that cannot be parsed (`7.5`, `"abc"`) drops the whole key to the defaults. A published value is activated by the first sync that succeeds after start, so it normally takes effect at the next start; until then the last activated value applies, or the bundled defaults on a new install. Minimum privacy is not configurable. |
 | `payment_asset_config` | JSON object | payment asset branding (optional) | `feature/tokens` — `RealPaymentAssetBrandProvider` | `{ "symbol": "CASH", "iconSquareUrl": "https://…/square.svg", "iconWideUrl": "https://…/wide.svg" }` — the payment asset's symbol and logos: a square mark for amounts and chat payments, a wide mark-plus-wordmark for the balance card, as absolute `http(s)` URLs (SVG or PNG). Every field is optional; anything missing or failing to load falls back to `CURRENCY_SYMBOL` and the built-in mark. The last activated value applies at start-up and the object is re-read right after the first sync; logos load on display through the app image loader and are cached by URL, so publish a changed logo under a new URL. |
 | `app_sharing_url` | string (URL) | Share ID on the Pocket tab | `feature/wallet` — `RealAppSharingConfigRepository` | Download link placed in the invite text the ID card shares ("Download it at {link} and add me – my username is {username}."). A plain URL, not JSON-quoted. The share waits briefly for Remote Config to sync; when it does not sync in time or the key is empty, the share reports an error instead of sending a message without a link. |
 
@@ -217,6 +218,48 @@ A chain descriptor in `chains` / `chains_v2` is a JSON object deserialised into
 `chains/src/main/java/io/paritytech/polkadotapp/chains/multiNetwork/chain/remote/model/ChainRemote.kt`
 (`chainId`, `genesisHash`, `name`, `addressPrefix`, `nodes[{url,name}]`, `assets[]`,
 `explorers[]`, `options[]`, `types`, `parentId`, `additional`); the nested models sit next to it.
+
+### 4.2 Passkey domain (`gp`)
+
+New `gp` wallets are derived from a passkey in Google Password Manager, so the passkey
+is the wallet's backup and you never hold the users' keys. The passkeys belong to the
+domain set in `PASSKEY_RP_ID`. Android lets the app use them only if that domain serves
+`https://<PASSKEY_RP_ID>/.well-known/assetlinks.json` listing every application ID and
+signing certificate you ship, with the `get_login_creds` relation:
+
+```json
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "<APPLICATION_ID, plus one entry per build-type suffix>",
+      "sha256_cert_fingerprints": ["<SHA-256 of the signing certificate>"]
+    }
+  }
+]
+```
+
+Every build variant you install needs its own entry. Each build type adds a suffix to
+the application ID (`.debug`, `.nightly`, `.safetynet`), and each suffixed ID is a
+separate app for Android. A variant missing from the file fails passkey creation with
+FIDO2 `DATA_ERR` `[50152] RP ID cannot be validated`, which the app shows as passkeys
+being unavailable.
+
+If the file is missing or wrong, Android refuses the passkey requests: new wallets fall
+back to a written-down recovery phrase, and existing passkey wallets cannot be restored.
+If you lose the domain, every passkey wallet whose recovery phrase was not written down
+is lost for good. Keep the domain and its `assetlinks.json` for as long as any wallet
+made with it should stay restorable, and never change `PASSKEY_RP_ID` for a shipped app.
+
+> **Never use a domain with dynamic or third-party subdomains.** A web page on any
+> subdomain of `PASSKEY_RP_ID` may request the passkeys of its parent domain, so whoever
+> controls a subdomain can ask users for their wallet passkeys. Use a domain where you
+> control every subdomain, never one that hands out subdomains to users, tenants or
+> preview deployments.
 
 ---
 
@@ -240,8 +283,8 @@ An empty value counts as missing. Three helpers exist:
 The mandatory set, in the order Gradle reports them when absent:
 `APPLICATION_ID`, `APPLICATION_NAME`, `CONTACT_EMAIL`, `LOG_COLLECTION_EMAIL`,
 `PRIVACY_POLICY_URL`, `TERMS_OF_USE_URL`, `SENTRY_ORG`, `SENTRY_PROJECT`, `CURRENCY_SYMBOL`,
-`FIAT_SYMBOL`, `NIGHTLY_FUNDING_MNEMONIC`, `GOOGLE_OAUTH_ID`, `FIRESTORE_DATABASE_ID`,
-`GOOGLE_PROJECT_ID`, `IOS_BUNDLE_ID`.
+`FIAT_SYMBOL`, `NIGHTLY_FUNDING_MNEMONIC`, `PASSKEY_RP_ID`, `GOOGLE_PROJECT_ID`,
+`IOS_BUNDLE_ID`.
 
 In GitHub Actions, non-sensitive values from this section can be mapped from GitHub
 variables while credentials and mnemonics must be mapped from GitHub secrets.
@@ -268,13 +311,11 @@ variables while credentials and mnemonics must be mapped from GitHub secrets.
 
 | Variable           | Used by (module)                           | Required | Description                          |
 |--------------------|--------------------------------------------|----------|--------------------------------------|
-| `GOOGLE_OAUTH_ID`  | `tools/auth/impl` `gp` product flavor      | yes      | OAuth 2.0 **web** client id of your Google Cloud project; passed to Google Sign-In as the ID-token audience (`requestIdToken`). |
 | `GOOGLE_PROJECT_ID`| `tools/integrity/impl` `gp` product flavor | yes      | Google Cloud **project number** (integer) handed to Play Integrity as the cloud project number. |
 
-Both are compiled into the `gp` flavor only — `vanilla` uses a no-op sign-in and `0` —
-but the `gp` flavor block is still evaluated when configuring a `vanilla` build, so
-both variables must be present for any build. For a `vanilla`-only fork any
-non-empty value works (`GOOGLE_PROJECT_ID` must still parse as an integer).
+It is compiled into the `gp` flavor only — `vanilla` uses `0` — but the `gp` flavor
+block is still evaluated when configuring a `vanilla` build, so the variable must be
+present for any build. For a `vanilla`-only fork any integer works.
 
 #### 5.2.1 App identity, endpoints and values
 
@@ -295,7 +336,7 @@ or a `BuildConfig` field. Mandatory ones have no fallback; optional ones list th
 | `CONTACT_EMAIL`             | `app`                         | yes      | —                              | Recipient address for the "Contact us" action on the Legal & Support screen |
 | `CURRENCY_SYMBOL`           | `common`                      | yes      | —                              | Symbol of the in-app digital currency rendered in the UI                     |
 | `FIAT_SYMBOL`               | `common`                      | yes      | —                              | Fiat symbol prefixed to amounts; `$` also puts the dollar icon on the chat pay button, any other value the neutral cash icon |
-| `FIRESTORE_DATABASE_ID`     | `tools/backup/impl`           | yes      | —                              | Firestore database holding the backup encryption-key records (§4); `(default)` for the project's default database |
+| `PASSKEY_RP_ID`             | `tools/passkeys/impl` (`gp`)  | yes      | —                              | Domain of the passkeys that wallets are derived from; it must serve the `assetlinks.json` in §4.2. Changing or losing it loses every passkey wallet whose recovery phrase was not written down. `vanilla` compiles no value (passkeys unavailable) but still needs it set to configure |
 | `NIGHTLY_FUNDING_MNEMONIC`  | `feature/transactions/impl`   | yes      | —                              | Mnemonic of the funding account used to top up accounts on nightly/production test contours |
 
 > `NIGHTLY_FUNDING_MNEMONIC` controls a funding account — keep it in a secret store
@@ -399,7 +440,7 @@ Outputs land in `app/build/outputs/apk/gp/<buildType>/`.
 ### 6.2 `vanilla` edition (GrapheneOS / GMS-free)
 
 The `vanilla` edition produces an APK with **no Google Play Services dependency**: no
-Play Integrity, no GMS-backed Sign-In. It is designed to
+Play Integrity, no passkeys. It is designed to
 run correctly on [GrapheneOS](https://grapheneos.org/) and any other Android
 distribution that does not ship Google Play Services. Firebase Remote Config is the
 one Firebase service it keeps, because the app cannot function without it; it needs no
@@ -408,9 +449,9 @@ Play Services on the device.
 Prerequisites that differ from the `gp` edition:
 
 - **`google-services.json` still required** — see §4; Remote Config needs it.
-- **`GOOGLE_OAUTH_ID` / `GOOGLE_PROJECT_ID` unused at runtime** — `tools/auth/impl`
-  uses a no-op sign-in and `tools/integrity/impl` compiles `0` for `vanilla`. They are
-  still read at configuration time (§5.2), so set them to any non-empty value.
+- **`GOOGLE_PROJECT_ID` / `PASSKEY_RP_ID` unused at runtime** — `tools/integrity/impl`
+  compiles `0` and `tools/passkeys/impl` no RP ID for `vanilla`. They are still
+  read at configuration time (§5.2, §5.2.1), so set them to any non-empty value.
 - All other variables (signing, Sentry, app values) apply identically.
 
 ```bash
@@ -526,8 +567,7 @@ jobs:
       SENTRY_ORG: ${{ vars.SENTRY_ORG }}
       SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
       SENTRY_DSN: ${{ vars.SENTRY_DSN }}
-      FIRESTORE_DATABASE_ID: ${{ secrets.FIRESTORE_DATABASE_ID }}
-      GOOGLE_OAUTH_ID: ${{ secrets.GOOGLE_OAUTH_ID }}
+      PASSKEY_RP_ID: ${{ vars.PASSKEY_RP_ID }}
       GOOGLE_PROJECT_ID: ${{ secrets.GOOGLE_PROJECT_ID }}
       CI_KEYSTORE_PASS: ${{ secrets.CI_KEYSTORE_PASS }}
       CI_KEYSTORE_KEY_ALIAS: ${{ secrets.CI_KEYSTORE_KEY_ALIAS }}

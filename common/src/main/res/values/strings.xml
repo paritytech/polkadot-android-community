@@ -94,13 +94,24 @@
     <string name="username_error_verification_busy">Device verification is temporarily unavailable. Try again in a moment.</string>
     <string name="username_error_unknown">Couldn\'t check this username. Try again.</string>
 
-    <string name="backup_found_title">We found an existing backup</string>
-    <string name="backup_found_description">Restore from the existing backup or remove it and create a new one</string>
-    <string name="backup_found_date_created">Created</string>
-    <string name="backup_found_recover_action">Recover this backup</string>
-    <string name="backup_found_remove_action">Replace with a new backup</string>
-    <string name="backup_not_found_error">No backup was found in Google Drive. Recover with your recovery phrase instead.</string>
-    <string name="backup_corrupted_error">This backup is damaged and can\'t be read. Recover with your recovery phrase instead.</string>
+    <string name="create_wallet_intro_title">Create a passkey</string>
+    <string name="create_wallet_intro_description">Your phone will ask you to create one. Your wallet lives in it.</string>
+    <string name="create_wallet_fact_nothing_to_write">Nothing to write down</string>
+    <string name="create_wallet_fact_password_manager">Kept by Google Password Manager</string>
+    <string name="create_wallet_fact_restores_anywhere">Restores your wallet anywhere</string>
+    <string name="create_wallet_fact_fingerprint">Confirm with your fingerprint</string>
+    <string name="create_wallet_create_passkey_action">Create passkey</string>
+    <string name="create_wallet_failed_title">Couldn\'t create a passkey</string>
+    <string name="create_wallet_failed_cancelled">You closed the passkey window.</string>
+    <string name="create_wallet_failed_transient">Check your connection and try again.</string>
+    <string name="create_wallet_failed_no_screen_lock">This phone has no screen lock.</string>
+    <string name="create_wallet_failed_unavailable">Passkeys aren\'t available on this phone. You\'ll get a recovery phrase instead.</string>
+    <string name="passkey_try_again_action">Try again</string>
+    <string name="passkey_set_screen_lock_action">Set a screen lock</string>
+    <string name="create_wallet_use_phrase_action">Continue with a recovery phrase</string>
+    <string name="write_down_phrase_title">Write down your recovery phrase</string>
+    <string name="write_down_phrase_description">It\'s the only way to restore your wallet. Write the 12 words on paper, in order.</string>
+    <string name="phrase_written_down_action">I\'ve written it down</string>
     <string name="backup_error_wrong_mnemonic">Those words don\'t match your recovery phrase. Try again.</string>
 
     <string name="claim_username_creating_account">Creating new account</string>
@@ -130,11 +141,6 @@
     <string name="integrity_failed_title">App safety check failed</string>
     <string name="integrity_failed_description">We couldn\'t confirm that this app is safe to use on this device</string>
 
-    <string name="backup_override_title">Replacing this backup is permanent.</string>
-    <string name="backup_override_description">The account, money, collectables and all information tied to this backup will be lost unless you\'ve already written down the recovery phrase.</string>
-    <string name="backup_override_confirmation">I\'ve written down the recovery phrase for the old account.</string>
-    <string name="backup_override_continue_action">Replace backup</string>
-
     <string name="authentication_title">Verify it\'s you</string>
     <string name="authentication_description">Use your device screen lock to verify it\'s you</string>
     <string name="authentication_failed">Couldn\'t confirm it\'s you. Try again.</string>
@@ -150,10 +156,16 @@
 
     <string name="create_or_recover_options_recover_title">Recover Account</string>
     <string name="create_or_recover_options_create_title">Create New Account</string>
-    <string name="create_or_recover_options_recover_google_drive_action_title">Backup from Google Drive</string>
-    <string name="create_or_recover_options_recover_google_drive_action_description">Import your recovery phrase from a Google Drive backup</string>
+    <string name="create_or_recover_options_recover_passkey_action_title">Use passkey</string>
+    <string name="create_or_recover_options_recover_passkey_action_description">From Google Password Manager</string>
     <string name="create_or_recover_options_recover_phrase_action_title">Import recovery phrase</string>
     <string name="create_or_recover_options_recover_phrase_action_description">Type in your recovery phrase</string>
+    <string name="recover_options_failed_not_found_title">No passkey found</string>
+    <string name="recover_options_failed_not_found_message">Sign in to the Google account you used on your old phone.</string>
+    <string name="recover_options_failed_title">Couldn\'t use your passkey</string>
+    <string name="recover_options_failed_no_screen_lock_message">This phone has no screen lock. Set one, then try again.</string>
+    <string name="recover_options_failed_transient_message">Check your connection and try again.</string>
+    <string name="recover_options_failed_unavailable_message">Passkeys aren\'t available on this phone. Import your recovery phrase instead.</string>
     <string name="create_or_recover_options_create_manually_action_title">Create Manually</string>
     <string name="create_or_recover_options_create_manually_action_description">Write down your recovery phrase</string>
 
@@ -214,33 +226,24 @@
     <string name="workers_notification_channel_name">Background service workers</string>
 
     <string name="settings_backup_title">Backup</string>
-    <string name="settings_backup_no_backup_header">Backup your account</string>
-    <string name="settings_backup_no_backup_description">Securely back up your account to Google Drive so you can restore them if lose your device or get a new one.</string>
-    <string name="settings_backup_no_backup_action">Backup Your account</string>
-    <string name="settings_backup_in_progress_header">Backup your account</string>
-    <string name="settings_backup_in_progress_action">Creating backup</string>
-    <string name="settings_backup_exists_header">Account is backed up</string>
-    <string name="settings_backup_exists_description">Your account is backed up to Google Drive. If you lose your device or get a new one, you\'ll be able to restore the account.</string>
-    <string name="settings_backup_no_google_drive_permission_header">Enable Google Drive</string>
-    <string name="settings_backup_no_google_drive_permission_description">We need to access Google Drive to save your backup. Switch it on in your phone settings.</string>
-    <string name="settings_backup_no_google_drive_permission_allow_action">Enable Google Drive</string>
-    <string name="settings_backup_no_google_drive_permission_decline_action">Don\'t enable</string>
-    <string name="settings_backup_checking_for_backup_header">Checking for an existing backup</string>
     <string name="settings_backup_secret_phrase_action">View recovery phrase</string>
-    <string name="settings_backup_exists_conflict_header">Backup conflict</string>
-    <string name="settings_backup_exists_conflict_description">You have another account backed up on Google Drive. You may want to override the existing backup.</string>
-    <string name="settings_backup_exists_conflict_action">Override existing backup</string>
-
-    <string name="settings_backup_conflict_title">Backup found</string>
-    <string name="settings_backup_conflict_description">You already have another account backed up. Remove it and create a new one or cancel.</string>
-    <string name="settings_backup_conflict_timestamp">Created</string>
-    <string name="settings_backup_conflict_action">Remove and create new backup</string>
-    <string name="settings_backup_override_title">Remove the existing backup and create a new one?</string>
-    <string name="settings_backup_override_description">If you haven\'t written down the recovery phrase for the account being replaced, you will no longer be able to access it.</string>
-    <string name="settings_backup_override_confirmation">I fully understand the risk</string>
-    <string name="settings_backup_override_continue_action">Create a new backup</string>
-
-    <string name="settings_backup_not_backed_up">Not backed up.\nSet up a backup to stay protected</string>
+    <string name="settings_backup_check_passkey_action">Check my passkey</string>
+    <string name="settings_backup_passkey_check_failed">Couldn\'t check your passkey. Try again.</string>
+    <string name="settings_backup_passkey_check_found">Your passkey is in place</string>
+    <string name="settings_backup_passkey_last_checked">Last checked %1$s.</string>
+    <string name="settings_backup_passkey_header">Backed up with your passkey</string>
+    <string name="settings_backup_passkey_description">Saved in Google Password Manager. Use it on a new phone.</string>
+    <string name="settings_backup_passkey_missing_header">Passkey not found</string>
+    <string name="settings_backup_passkey_missing_description">It may have been deleted. Write down your recovery phrase to keep access.</string>
+    <string name="settings_backup_passkey_missing_note">Turned off Google Password Manager? Turn it back on and we\'ll find the passkey again.</string>
+    <string name="settings_backup_phrase_header">Backed up with your recovery phrase</string>
+    <string name="settings_backup_phrase_description">You wrote it down. Keep it safe.</string>
+    <string name="settings_backup_imported_phrase_header">Restored from a recovery phrase</string>
+    <string name="settings_backup_imported_phrase_description">Keep that phrase safe: it restores your wallet.</string>
+    <string name="settings_backup_row_passkey">Backed up with passkey</string>
+    <string name="settings_backup_row_passkey_not_found">Passkey not found</string>
+    <string name="settings_backup_row_phrase">Backed up with recovery phrase</string>
+    <string name="settings_backup_row_imported_phrase">Recovery phrase</string>
 
     <string name="settings_payments_backup">Payments backup</string>
     <string name="settings_payments_backup_in_progress">In progress</string>
@@ -256,7 +259,6 @@
     <string name="settings_backup_recovery_phrase_warning_proceed_action">Show recovery phrase</string>
 
     <string name="debug_menu_title">Debug menu</string>
-    <string name="debug_menu_clear_backup">Clear backup</string>
     <string name="debug_menu_share_logs">Share logs</string>
     <string name="debug_menu_copy_deposit_account">Copy wallet account address</string>
     <string name="debug_menu_copy_deposit_mnemonic">Copy wallet mnemonic</string>
@@ -278,7 +280,6 @@
     <string name="product_resolution_error_unknown">Couldn\'t load this product.</string>
     <string name="debug_menu_enable_retro_mode">Enable retro mode</string>
     <string name="debug_menu_disable_retro_mode">Disable retro mode</string>
-    <string name="debug_menu_randomize_account">Randomize account (Test Dev Reset)</string>
     <string name="debug_menu_dotns_browser">DotNS Browser</string>
     <string name="debug_dotns_browser_title">DotNS Browser</string>
     <string name="debug_dotns_browser_domain_hint">Enter .dot domain</string>
@@ -732,7 +733,7 @@
     <string name="chat_notification_reaction_added">reacted with %1$s</string>
 
     <string name="chat_notification_contact_added">added you</string>
-    <string name="chat_notification_payment">is sending you %1$s</string>
+    <string name="chat_notification_payment">is sending you %1$s. Open the app to receive it.</string>
     <string name="chat_notification_request_approved">approved the chat request</string>
 
     <string name="pocket_toolbar_title">Pocket</string>

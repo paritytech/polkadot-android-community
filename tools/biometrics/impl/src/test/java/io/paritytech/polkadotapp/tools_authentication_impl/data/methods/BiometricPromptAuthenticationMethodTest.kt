@@ -8,6 +8,7 @@ import io.paritytech.polkadotapp.test_shared.assertFailure
 import io.paritytech.polkadotapp.test_shared.assertFailureOf
 import io.paritytech.polkadotapp.test_shared.whenever
 import io.paritytech.polkadotapp.tools_authentication_api.domain.AuthenticationFailedException
+import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.mockito.Mockito.mock
@@ -19,6 +20,7 @@ class BiometricPromptAuthenticationMethodTest {
 
     private val method = BiometricPromptAuthenticationMethod(
         contextManager,
+        mock(DeviceLockStatus::class.java),
         mock(CoroutineDispatchers::class.java),
         overlayCoordinator,
     )
