@@ -9,12 +9,14 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.ActivityResultExecutor
+import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.tools_auth_impl.BuildConfig
 
 class GoogleSignInExecutor(
     private val contextManager: ContextManager,
     private val scope: String?,
-) : ActivityResultExecutor<GoogleSignInAccount>(contextManager.requireActivity()) {
+    coroutineDispatchers: CoroutineDispatchers,
+) : ActivityResultExecutor<GoogleSignInAccount>(contextManager, coroutineDispatchers) {
     override fun createIntent(): Intent {
         val signInOptionsBuilder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
         with(signInOptionsBuilder) {

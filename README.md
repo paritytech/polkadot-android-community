@@ -88,6 +88,7 @@ FIAT_SYMBOL=$
 
 # Your Google Cloud / Firebase project (docs/DEPLOYMENT.md §4, §5.2)
 GOOGLE_OAUTH_ID=<OAuth 2.0 web client id used for Google Sign-In>
+PASSKEY_RP_ID=<domain hosting /.well-known/assetlinks.json for wallet passkeys>
 GOOGLE_PROJECT_ID=<Google Cloud project number used for Play Integrity>
 FIRESTORE_DATABASE_ID=(default)
 
