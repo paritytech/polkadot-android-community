@@ -1,12 +1,12 @@
 package io.paritytech.polkadotapp.tools_passkeys_impl.data.model
 
-import io.paritytech.polkadotapp.common.utils.createAppJson
+import io.paritytech.polkadotapp.common.di.modules.NetworkModule
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PasskeyOptionsEncodingTest {
-    private val json = createAppJson()
+    private val json = NetworkModule().provideJson()
 
     @Test
     fun `creation options encode every field with base64url bytes`() {

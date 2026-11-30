@@ -12,9 +12,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.paritytech.polkadotapp.common.di.modules.NetworkModule
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.NoAttachedActivityException
-import io.paritytech.polkadotapp.common.utils.createAppJson
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyRequestOptions
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.presence
@@ -30,7 +30,7 @@ class PasskeyCredentialManagerTest {
         every { getActivity() } returns activity
     }
     private val credentialManager = mockk<CredentialManager>()
-    private val manager = PasskeyCredentialManager(credentialManager, contextManager, createAppJson())
+    private val manager = PasskeyCredentialManager(credentialManager, contextManager, NetworkModule().provideJson())
     private val options = PasskeyRequestOptions.presence("wallet.example.org", PasskeyId("Y3JlZA"))
 
     @Test

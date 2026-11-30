@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.tools_passkeys_impl.domain
 
+import android.annotation.SuppressLint
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.paritytech.polkadotapp.common.utils.flatMap
@@ -61,11 +62,7 @@ internal class RealPasskeysService @Inject constructor(
     override suspend fun checkPrfPasskeyExists(id: PasskeyId): Result<Boolean> {
         return configuredRpId().flatMap { rpId ->
             val options = PasskeyRequestOptions.presence(rpId, id)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                checkSilently(options, id)
-            } else {
-                checkWithConfirmation(options)
-            }
+            checkExistence(options, id)
         }
     }
 
@@ -89,6 +86,15 @@ internal class RealPasskeysService @Inject constructor(
         options: PasskeyRequestOptions,
     ): Result<PasskeyAuthenticationResponse> {
         return credentialManager.getPasskey(options).mapError(::credentialManagerError)
+    }
+
+    // Lint can't see through the enum, but SILENT is only returned on Android 14 and newer.
+    @SuppressLint("NewApi")
+    private suspend fun checkExistence(options: PasskeyRequestOptions, id: PasskeyId): Result<Boolean> {
+        return when (prfPasskeyExistenceCheck()) {
+            PasskeyExistenceCheck.SILENT -> checkSilently(options, id)
+            PasskeyExistenceCheck.CONFIRMATION_REQUIRED -> checkWithConfirmation(options)
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)

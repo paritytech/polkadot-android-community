@@ -12,6 +12,10 @@ interface PreferencesSingleValueSerializer<T> {
             return DelegatingPreferencesSingleValueSerializer(toString, fromString)
         }
 
+        fun boolean(): PreferencesSingleValueSerializer<Boolean> {
+            return from(toString = Boolean::toString, fromString = String::toBooleanStrict)
+        }
+
         fun <T> json(json: Json, serializer: KSerializer<T>): PreferencesSingleValueSerializer<T> {
             return from(
                 toString = { value -> json.encodeToString(serializer, value) },

@@ -33,30 +33,30 @@ internal fun PasskeyCheck.toStored(): StoredPasskeyCheck {
     return StoredPasskeyCheck(exists, checkedAt.toEpochMilliseconds())
 }
 
-// A missing record is a wallet made before backups were recorded, so it reads as an imported phrase.
+// A missing backup type is a wallet made before backups were recorded, so it reads as an imported phrase.
 internal fun mergeWalletBackup(
-    record: StoredWalletBackup?,
+    backupType: StoredWalletBackup?,
     check: StoredPasskeyCheck?,
     isPhraseConfirmed: Boolean,
-): Result<WalletBackup> = when (record) {
-    is StoredWalletBackup.Passkey -> passkeyBackup(record, check, isPhraseConfirmed)
+): Result<WalletBackup> = when (backupType) {
+    is StoredWalletBackup.Passkey -> passkeyBackup(backupType, check, isPhraseConfirmed)
     StoredWalletBackup.GeneratedPhrase -> Result.success(WalletBackup.GeneratedPhrase)
     StoredWalletBackup.ImportedPhrase, null -> Result.success(WalletBackup.ImportedPhrase)
 }
 
 private fun passkeyBackup(
-    record: StoredWalletBackup.Passkey,
+    backupType: StoredWalletBackup.Passkey,
     check: StoredPasskeyCheck?,
     isPhraseConfirmed: Boolean,
 ): Result<WalletBackup> {
-    if (check == null) return Result.failure(missingCheckError(record))
+    if (check == null) return Result.failure(missingCheckError(backupType))
 
     val lastCheck = PasskeyCheck(check.exists, Instant.fromEpochMilliseconds(check.checkedAtMillis))
-    val backup = WalletBackup.Passkey(PasskeyId(record.id), lastCheck, isPhraseConfirmed)
+    val backup = WalletBackup.Passkey(PasskeyId(backupType.id), lastCheck, isPhraseConfirmed)
 
     return Result.success(backup)
 }
 
-private fun missingCheckError(record: StoredWalletBackup.Passkey): IllegalStateException {
-    return IllegalStateException("Expected a stored check for passkey ${record.id}, found none")
+private fun missingCheckError(backupType: StoredWalletBackup.Passkey): IllegalStateException {
+    return IllegalStateException("Expected a stored check for passkey ${backupType.id}, found none")
 }

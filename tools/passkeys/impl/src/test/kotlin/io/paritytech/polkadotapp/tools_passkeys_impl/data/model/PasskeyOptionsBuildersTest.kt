@@ -1,6 +1,6 @@
 package io.paritytech.polkadotapp.tools_passkeys_impl.data.model
 
-import io.paritytech.polkadotapp.common.utils.createAppJson
+import io.paritytech.polkadotapp.common.di.modules.NetworkModule
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_impl.CREDENTIAL_ID
 import io.paritytech.polkadotapp.tools_passkeys_impl.base64Url
@@ -18,7 +18,7 @@ private const val DISPLAY_NAME = "26 Nov 2026"
 private val PRF_SALT = ByteArray(32) { 7 }
 
 class PasskeyOptionsBuildersTest {
-    private val json = createAppJson()
+    private val json = NetworkModule().provideJson()
     private val relyingParty = PasskeyRelyingParty(id = RP_ID, name = "Polkadot App")
 
     @Test

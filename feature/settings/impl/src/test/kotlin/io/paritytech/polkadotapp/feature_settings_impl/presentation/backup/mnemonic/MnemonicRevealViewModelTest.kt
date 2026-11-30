@@ -7,12 +7,12 @@ import io.mockk.slot
 import io.mockk.verify
 import io.novasama.substrate_sdk_android.encrypt.mnemonic.Mnemonic
 import io.novasama.substrate_sdk_android.encrypt.mnemonic.MnemonicCreator
+import io.paritytech.polkadotapp.common.presentation.loading.firstLoaded
 import io.paritytech.polkadotapp.feature_backup_api.mnemonic.model.ConfirmMnemonicPayload
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
 import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.MnemonicRevealInteractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -52,7 +52,7 @@ class MnemonicRevealViewModelTest {
     fun `shows the wallet's phrase in order`() = runTest(mainDispatcher) {
         val viewModel = loadedViewModel()
 
-        val words = viewModel.words.first { it.isNotEmpty() }
+        val words = viewModel.words.firstLoaded()
 
         assertEquals(mnemonic.wordList, words.map { it.value })
     }
@@ -83,7 +83,7 @@ class MnemonicRevealViewModelTest {
     fun `Written down opens the confirmation of the shown phrase for the backup`() = runTest(mainDispatcher) {
         val payload = slot<ConfirmMnemonicPayload>()
         val viewModel = loadedViewModel()
-        viewModel.words.first { it.isNotEmpty() }
+        viewModel.words.firstLoaded()
         viewModel.revealMnemonic()
 
         viewModel.onWrittenDown()
@@ -96,7 +96,7 @@ class MnemonicRevealViewModelTest {
     @Test
     fun `Written down does nothing while the phrase is hidden`() = runTest(mainDispatcher) {
         val viewModel = loadedViewModel()
-        viewModel.words.first { it.isNotEmpty() }
+        viewModel.words.firstLoaded()
 
         viewModel.onWrittenDown()
 

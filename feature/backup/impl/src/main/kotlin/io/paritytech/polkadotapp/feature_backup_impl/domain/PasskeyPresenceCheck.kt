@@ -2,39 +2,26 @@ package io.paritytech.polkadotapp.feature_backup_impl.domain
 
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.common.presentation.AppInitializer
-import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
-import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
-import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
-import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
-import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
+import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
+import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 class PasskeyPresenceCheck @Inject constructor(
-    private val walletBackupStore: WalletBackupStore,
-    private val walletPasskeysService: WalletPasskeysService,
-    private val recordPasskeyPresence: RecordPasskeyPresenceUseCase,
+    private val walletBackupStatusService: WalletBackupStatusService,
 ) : AppInitializer {
     context(scope: ComputationalScope)
     override fun initialize(): Result<Unit> {
-        if (walletPasskeysService.passkeyExistenceCheck() != PasskeyExistenceCheck.SILENT) return Result.success(Unit)
-
-        scope.launch { checkStoredPasskey().logFailure("Launch passkey check failed") }
+        scope.launch { checkPasskeySilently().logFailure("Launch passkey check failed") }
 
         return Result.success(Unit)
     }
 
-    private suspend fun checkStoredPasskey(): Result<Unit> {
-        return walletBackupStore.read().flatMap { backup ->
-            if (backup !is WalletBackup.Passkey) return@flatMap Result.success(Unit)
+    private suspend fun checkPasskeySilently(): Result<Unit> {
+        val method = walletBackupStatusService.passkeyVerificationMethod()
+        if (method != ExistingPasskeyVerificationMethod.Silent) return Result.success(Unit)
 
-            checkPasskey(backup)
-        }
-    }
-
-    private suspend fun checkPasskey(passkey: WalletBackup.Passkey): Result<Unit> {
-        return walletPasskeysService.checkPasskeyExists(passkey.id)
-            .flatMap { exists -> recordPasskeyPresence(exists) }
+        return walletBackupStatusService.checkPasskey()
     }
 }

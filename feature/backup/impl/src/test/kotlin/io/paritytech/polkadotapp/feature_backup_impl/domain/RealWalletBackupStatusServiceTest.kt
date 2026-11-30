@@ -43,7 +43,7 @@ class RealWalletBackupStatusServiceTest {
         withRecord(passkeyRecord)
         withExistenceCheckResult(Result.success(true))
 
-        val result = statusService.checkPasskeyOnRequest()
+        val result = statusService.checkPasskey()
 
         assertTrue("Expected success, got $result", result.isSuccess)
         coVerify(exactly = 1) { recordPasskeyPresence(exists = true) }
@@ -54,7 +54,7 @@ class RealWalletBackupStatusServiceTest {
         withRecord(passkeyRecord)
         withExistenceCheckResult(Result.success(false))
 
-        statusService.checkPasskeyOnRequest()
+        statusService.checkPasskey()
 
         coVerify(exactly = 1) { recordPasskeyPresence(exists = false) }
     }
@@ -64,7 +64,7 @@ class RealWalletBackupStatusServiceTest {
         withRecord(passkeyRecord)
         withExistenceCheckResult(Result.failure(PasskeyError.Cancelled))
 
-        val error = statusService.checkPasskeyOnRequest().exceptionOrNull()
+        val error = statusService.checkPasskey().exceptionOrNull()
 
         assertSame(PasskeyError.Cancelled, error)
         verifyNothingRecorded()
@@ -74,7 +74,7 @@ class RealWalletBackupStatusServiceTest {
     fun `a phrase wallet's passkey is never checked`() = runTest {
         withRecord(WalletBackup.GeneratedPhrase)
 
-        val result = statusService.checkPasskeyOnRequest()
+        val result = statusService.checkPasskey()
 
         assertTrue("Expected a failure, got $result", result.isFailure)
         coVerify(exactly = 0) { walletPasskeysService.checkPasskeyExists(any()) }

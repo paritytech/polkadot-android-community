@@ -9,7 +9,6 @@ import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import javax.inject.Inject
@@ -24,7 +23,7 @@ class WalletBackupStore @Inject constructor(
     storageFactory: SingleValueStorageFactory,
     json: Json,
 ) {
-    private val recordStorage: SingleValueStorage<StoredWalletBackup> = storageFactory.preferences(
+    private val backupTypeStorage: SingleValueStorage<StoredWalletBackup> = storageFactory.preferences(
         key = WALLET_BACKUP_KEY,
         default = null,
         serializer = PreferencesSingleValueSerializer.json(json, StoredWalletBackup.serializer()),
@@ -37,16 +36,16 @@ class WalletBackupStore @Inject constructor(
     private val phraseConfirmedStorage: SingleValueStorage<Boolean> = storageFactory.preferences(
         key = PHRASE_CONFIRMED_KEY,
         default = false,
-        serializer = PreferencesSingleValueSerializer.json(json, Boolean.serializer()),
+        serializer = PreferencesSingleValueSerializer.boolean(),
     )
 
     fun observe(): Flow<WalletBackup> {
         return combine(
-            recordStorage.valueFlow(),
+            backupTypeStorage.valueFlow(),
             checkStorage.valueFlow(),
             phraseConfirmedStorage.valueFlow(),
-        ) { record, check, isPhraseConfirmed ->
-            mergeWalletBackup(record, check, isPhraseConfirmed == true).orImportedPhrase()
+        ) { backupType, check, isPhraseConfirmed ->
+            mergeWalletBackup(backupType, check, isPhraseConfirmed == true).orImportedPhrase()
         }.catch { error ->
             Timber.e(error, "Undecodable wallet backup record, treating it as an imported phrase")
             emit(WalletBackup.ImportedPhrase)
@@ -57,10 +56,10 @@ class WalletBackupStore @Inject constructor(
         return runCancellableCatching { readStored() }.flatten()
     }
 
-    // The record goes last, so a new record is never read with the previous wallet's check or confirmation.
+    // The backup type goes last, so a new wallet is never read with the previous wallet's check or confirmation.
     suspend fun save(backup: WalletBackup): Result<Unit> = runCancellableCatching {
         saveWalletFields(backup)
-        recordStorage.saveValue(backup.toStored())
+        backupTypeStorage.saveValue(backup.toStored())
     }
 
     suspend fun recordPasskeyCheck(check: PasskeyCheck): Result<Unit> {
@@ -72,11 +71,11 @@ class WalletBackupStore @Inject constructor(
     }
 
     private suspend fun readStored(): Result<WalletBackup> {
-        val record = recordStorage.getValue()
+        val backupType = backupTypeStorage.getValue()
         val check = checkStorage.getValue()
         val isPhraseConfirmed = phraseConfirmedStorage.getValue() == true
 
-        return mergeWalletBackup(record, check, isPhraseConfirmed)
+        return mergeWalletBackup(backupType, check, isPhraseConfirmed)
     }
 
     private suspend fun saveWalletFields(backup: WalletBackup) {

@@ -1,13 +1,13 @@
 package io.paritytech.polkadotapp.tools_passkeys_impl.data.model
 
-import io.paritytech.polkadotapp.common.utils.createAppJson
+import io.paritytech.polkadotapp.common.di.modules.NetworkModule
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PasskeyResponsesDecodingTest {
-    private val json = createAppJson()
+    private val json = NetworkModule().provideJson()
 
     @Test
     fun `registration response decodes its id, authenticator data and PRF output`() {

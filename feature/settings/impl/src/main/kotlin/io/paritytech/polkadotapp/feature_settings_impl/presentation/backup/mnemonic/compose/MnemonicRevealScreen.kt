@@ -16,6 +16,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
+import io.paritytech.polkadotapp.common.presentation.loading.asLoaded
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.mnemonic.ProtectedMnemonic
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
@@ -50,7 +52,7 @@ fun MnemonicRevealScreen(viewModel: MnemonicRevealViewModel) {
 @Composable
 private fun MnemonicRevealScreenInternal(
     onBackAction: () -> Unit,
-    mnemonic: ImmutableList<Word>,
+    mnemonic: LoadingState<ImmutableList<Word>>,
     isMnemonicHidden: Boolean,
     onRevealMnemonic: () -> Unit,
     isWrittenDownActionVisible: Boolean,
@@ -92,13 +94,15 @@ private fun MnemonicRevealScreenInternal(
 
             VerticalSpacer { 48.dp }
 
-            ProtectedMnemonic(
-                mnemonic = mnemonic,
-                onRevealMnemonicAction = onRevealMnemonic,
-                isHidden = isMnemonicHidden,
-                coverTitle = stringResource(RCommon.string.manual_backup_confirm_reveal_action_title),
-                coverDescription = stringResource(RCommon.string.manual_backup_confirm_reveal_action_description)
-            )
+            if (mnemonic is LoadingState.Loaded) {
+                ProtectedMnemonic(
+                    mnemonic = mnemonic.data,
+                    onRevealMnemonicAction = onRevealMnemonic,
+                    isHidden = isMnemonicHidden,
+                    coverTitle = stringResource(RCommon.string.manual_backup_confirm_reveal_action_title),
+                    coverDescription = stringResource(RCommon.string.manual_backup_confirm_reveal_action_description)
+                )
+            }
 
             if (isWrittenDownActionVisible) {
                 WrittenDownFooter(enabled = !isMnemonicHidden, onWrittenDown = onWrittenDown)
@@ -131,7 +135,7 @@ private fun MnemonicRevealScreenPreview() {
     PolkadotTheme {
         MnemonicRevealScreenInternal(
             onBackAction = {},
-            mnemonic = List(12) { Word(it, "word$it") }.toImmutableList(),
+            mnemonic = List(12) { Word(it, "word$it") }.toImmutableList().asLoaded(),
             isMnemonicHidden = false,
             onRevealMnemonic = {},
             isWrittenDownActionVisible = true,

@@ -21,7 +21,6 @@ import io.paritytech.polkadotapp.common.data.network.RealNetworkApiCreator
 import io.paritytech.polkadotapp.common.data.network.TestnetEnvironment
 import io.paritytech.polkadotapp.common.data.network.WsConnectionLogger
 import io.paritytech.polkadotapp.common.data.network.addDebugLoggingInterceptor
-import io.paritytech.polkadotapp.common.utils.createAppJson
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -87,9 +86,13 @@ class NetworkModule {
     @Singleton
     fun provideGson(): Gson = GsonBuilder().disableHtmlEscaping().create()
 
+    // Absent optional fields stay absent instead of being written as null; WebAuthn options reject nulls.
     @Provides
     @Singleton
-    fun provideJson(): Json = createAppJson()
+    fun provideJson(): Json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
 
     @Provides
     fun provideSocketService(jsonMapper: Gson): SocketService {

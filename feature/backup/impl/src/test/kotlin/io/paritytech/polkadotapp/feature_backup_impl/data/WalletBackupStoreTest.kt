@@ -4,7 +4,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
 import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
-import io.paritytech.polkadotapp.common.utils.createAppJson
+import io.paritytech.polkadotapp.common.di.modules.NetworkModule
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -30,7 +30,7 @@ class WalletBackupStoreTest {
         every { removeField(any()) } answers { putStored(firstArg(), null) }
         every { keyFlow(any()) } answers { storedValues.map { firstArg() } }
     }
-    private val store = WalletBackupStore(SingleValueStorageFactory(preferences), createAppJson())
+    private val store = WalletBackupStore(SingleValueStorageFactory(preferences), NetworkModule().provideJson())
 
     @Test
     fun `a missing record reads as an imported phrase`() = runTest {

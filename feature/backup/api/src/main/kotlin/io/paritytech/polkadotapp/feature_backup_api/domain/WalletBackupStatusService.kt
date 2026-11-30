@@ -14,11 +14,11 @@ interface WalletBackupStatusService {
     suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod
 
     /**
-     * Shows the passkey sheet for the wallet's passkey and records whether it still exists.
+     * Checks the wallet's passkey the way [passkeyVerificationMethod] says and records whether it still exists.
      *
-     * Fails with the passkey error when the sheet is cancelled or fails; that records nothing.
+     * Fails with the passkey error when the check is cancelled or fails; that records nothing.
      */
-    suspend fun checkPasskeyOnRequest(): Result<Unit>
+    suspend fun checkPasskey(): Result<Unit>
 }
 
 sealed interface ExistingPasskeyVerificationMethod {
@@ -28,6 +28,6 @@ sealed interface ExistingPasskeyVerificationMethod {
     /** Android 14 and newer: the passkey is checked without UI at every launch. */
     data object Silent : ExistingPasskeyVerificationMethod
 
-    /** Android 13 and older: the user checks the passkey on request with [WalletBackupStatusService.checkPasskeyOnRequest]. */
+    /** Android 13 and older: the user checks the passkey on request with [WalletBackupStatusService.checkPasskey]. */
     data object ConfirmationRequired : ExistingPasskeyVerificationMethod
 }
