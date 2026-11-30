@@ -53,7 +53,7 @@ interface ClaimUsernameContract {
 
     fun onPrivacyPolicyClicked()
 
-    fun onBackupOverridden()
+    fun onWalletCreated()
 
-    fun onImportedFromBackup()
+    fun onWalletRestored()
 }

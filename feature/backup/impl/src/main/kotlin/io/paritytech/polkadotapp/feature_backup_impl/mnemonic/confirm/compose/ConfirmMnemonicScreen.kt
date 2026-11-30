@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.compose
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -17,21 +19,26 @@ import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextBu
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.common.compose.components.MnemonicBase
-import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.ConfirmMnemonicContract
+import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.ConfirmMnemonicViewModel
 import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.compose.components.MnemonicConfirmation
 import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.models.ConfirmationState
 import kotlinx.collections.immutable.toImmutableList
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun ConfirmMnemonicScreen(contract: ConfirmMnemonicContract) {
+fun ConfirmMnemonicScreen(viewModel: ConfirmMnemonicViewModel) {
+    val confirmationState by viewModel.confirmationState.collectAsStateWithLifecycle()
+    val inProgress by viewModel.inProgress.collectAsStateWithLifecycle()
+
+    BackHandler { viewModel.onBackClick() }
+
     ConfirmMnemonicScreenInternal(
-        onBackAction = contract::back,
-        confirmationState = contract.confirmationState.collectAsStateWithLifecycle().value,
-        onAdd = contract::add,
-        onRemove = contract::remove,
-        onContinueAction = contract::proceed,
-        inProgress = contract.inProgress.collectAsStateWithLifecycle().value
+        onBackAction = viewModel::onBackClick,
+        confirmationState = confirmationState,
+        onAdd = viewModel::onAdd,
+        onRemove = viewModel::onRemove,
+        onContinueAction = viewModel::onContinue,
+        inProgress = inProgress
     )
 }
 

@@ -4,7 +4,6 @@ import io.paritytech.polkadotapp.common.data.storage.SingleValueStorage
 import io.paritytech.polkadotapp.common.utils.RealCoroutineDispatchers
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_account_api.data.storage.newaccount.NewAccountStorage
-import io.paritytech.polkadotapp.feature_backup_api.domain.usecase.TryRecoverFromBackupAndCreateAccountUseCase
 import io.paritytech.polkadotapp.feature_usernames_api.data.LocalUsernameStorage
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ObserveAccountOnboardingStatusUseCase
@@ -20,6 +19,7 @@ import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.CreateCla
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.eq
 import io.paritytech.polkadotapp.test_shared.whenever
+import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
 import io.paritytech.polkadotapp.tools_integrity_api.domain.error.IntegrityError
 import io.paritytech.polkadotapp.tools_jwt_auth_api.domain.error.AuthError
 import io.paritytech.polkadotapp.tools_jwt_auth_api.domain.error.BackendRequestError
@@ -46,8 +46,7 @@ class UsernamesClaimInteractorTest {
     private val createClaimParamsUseCase: CreateClaimParamsUseCase = mock(CreateClaimParamsUseCase::class.java)
     private val observeAccountOnboardingStatusUseCase: ObserveAccountOnboardingStatusUseCase =
         mock(ObserveAccountOnboardingStatusUseCase::class.java)
-    private val tryRecoverFromBackupAndCreateAccountUseCase: TryRecoverFromBackupAndCreateAccountUseCase =
-        mock(TryRecoverFromBackupAndCreateAccountUseCase::class.java)
+    private val walletPasskeysService: WalletPasskeysService = mock(WalletPasskeysService::class.java)
     private val accountRepository: AccountRepository = mock(AccountRepository::class.java)
     private val recoverUsernameUseCase: RecoverUsernameUseCase = mock(RecoverUsernameUseCase::class.java)
 
@@ -59,7 +58,7 @@ class UsernamesClaimInteractorTest {
         queuedClaimStorage = queuedClaimStorage,
         createClaimParamsUseCase = createClaimParamsUseCase,
         observeAccountOnboardingStatusUseCase = observeAccountOnboardingStatusUseCase,
-        tryRecoverFromBackupAndCreateAccountUseCase = tryRecoverFromBackupAndCreateAccountUseCase,
+        walletPasskeysService = walletPasskeysService,
         accountRepository = accountRepository,
         recoverUsernameUseCase = recoverUsernameUseCase
     )
