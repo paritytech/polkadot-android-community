@@ -30,7 +30,7 @@ class ClaimUsernameFragment : BaseComposeFragment<ClaimUsernameViewModel>() {
 
         observeResult<RecoverOptionsPayload.Result>(RecoverOptionsPayload.REQUEST_KEY) { result ->
             when (result) {
-                RecoverOptionsPayload.Result.IMPORTED_FROM_BACKUP -> viewModel.onWalletRestored()
+                RecoverOptionsPayload.Result.RESTORED -> viewModel.onWalletRestored()
             }
         }
     }
