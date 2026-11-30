@@ -9,6 +9,7 @@ import io.paritytech.polkadotapp.common.domain.errors.UserCancellation
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -20,15 +21,17 @@ class NoAttachedActivityException(message: String) : IllegalStateException(messa
 
 abstract class ContractResultExecutor<I, O, T>(
     private val contextManager: ContextManager,
+    private val coroutineDispatchers: CoroutineDispatchers,
     private val contract: ActivityResultContract<I, O>,
 ) {
     protected abstract fun createInput(): I
     protected abstract fun handleResult(result: O): Result<T>
 
-    suspend fun execute(): Result<T> {
-        val activity = contextManager.getActivity() ?: return Result.failure(noActivityError())
+    // Registering a result launcher and a lifecycle observer is only allowed on the main thread.
+    suspend fun execute(): Result<T> = withContext(coroutineDispatchers.main) {
+        val activity = contextManager.getActivity() ?: return@withContext Result.failure(noActivityError())
 
-        return awaitResult(activity)
+        awaitResult(activity)
     }
 
     private suspend fun awaitResult(activity: ComponentActivity): Result<T> = suspendCancellableCoroutine { continuation ->
