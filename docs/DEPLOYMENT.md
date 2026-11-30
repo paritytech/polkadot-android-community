@@ -40,8 +40,9 @@ The app ships two parallel distribution tracks:
 
 The `vanilla` edition is a first-class release track aimed at privacy-focused users
 running [GrapheneOS](https://grapheneos.org/). It carries the same core app
-functionality and is fully operational without Google Play Services. Google Sign-In
-and Firebase Auth are excluded from the `vanilla` APK.
+functionality and is fully operational without Google Play Services. Passkey wallets
+are excluded from the `vanilla` APK; its wallets are backed up with a written-down
+recovery phrase.
 
 Both editions do initialize the default `FirebaseApp`, because **Firebase Remote
 Config is required for the app to function** (`tools/remoteconfig:impl` drives feature
@@ -189,7 +190,6 @@ Firebase services the app uses, so you can enable them in that project:
 | Service | Editions | Used for |
 |---------|----------|----------|
 | Remote Config | both | All runtime configuration (§4.1). Mandatory. |
-| Authentication (Google provider) + Firestore | `gp` | Cloud backups: the encryption-key record is stored in the `users-<suffix>` collection (`-debug`, `-nightly`, `-safetynet`, `-production`) of the database named by `FIRESTORE_DATABASE_ID`. Security rules must let a signed-in user read/write their own document. |
 | Cloud Messaging | `gp` | Push notifications. |
 
 ### 4.1 Remote Config keys
@@ -283,8 +283,8 @@ An empty value counts as missing. Three helpers exist:
 The mandatory set, in the order Gradle reports them when absent:
 `APPLICATION_ID`, `APPLICATION_NAME`, `CONTACT_EMAIL`, `LOG_COLLECTION_EMAIL`,
 `PRIVACY_POLICY_URL`, `TERMS_OF_USE_URL`, `SENTRY_ORG`, `SENTRY_PROJECT`, `CURRENCY_SYMBOL`,
-`FIAT_SYMBOL`, `NIGHTLY_FUNDING_MNEMONIC`, `GOOGLE_OAUTH_ID`, `FIRESTORE_DATABASE_ID`,
-`PASSKEY_RP_ID`, `GOOGLE_PROJECT_ID`, `IOS_BUNDLE_ID`.
+`FIAT_SYMBOL`, `NIGHTLY_FUNDING_MNEMONIC`, `PASSKEY_RP_ID`, `GOOGLE_PROJECT_ID`,
+`IOS_BUNDLE_ID`.
 
 In GitHub Actions, non-sensitive values from this section can be mapped from GitHub
 variables while credentials and mnemonics must be mapped from GitHub secrets.
@@ -311,13 +311,11 @@ variables while credentials and mnemonics must be mapped from GitHub secrets.
 
 | Variable           | Used by (module)                           | Required | Description                          |
 |--------------------|--------------------------------------------|----------|--------------------------------------|
-| `GOOGLE_OAUTH_ID`  | `tools/auth/impl` `gp` product flavor      | yes      | OAuth 2.0 **web** client id of your Google Cloud project; passed to Google Sign-In as the ID-token audience (`requestIdToken`). |
 | `GOOGLE_PROJECT_ID`| `tools/integrity/impl` `gp` product flavor | yes      | Google Cloud **project number** (integer) handed to Play Integrity as the cloud project number. |
 
-Both are compiled into the `gp` flavor only — `vanilla` uses a no-op sign-in and `0` —
-but the `gp` flavor block is still evaluated when configuring a `vanilla` build, so
-both variables must be present for any build. For a `vanilla`-only fork any
-non-empty value works (`GOOGLE_PROJECT_ID` must still parse as an integer).
+It is compiled into the `gp` flavor only — `vanilla` uses `0` — but the `gp` flavor
+block is still evaluated when configuring a `vanilla` build, so the variable must be
+present for any build. For a `vanilla`-only fork any integer works.
 
 #### 5.2.1 App identity, endpoints and values
 
@@ -338,7 +336,6 @@ or a `BuildConfig` field. Mandatory ones have no fallback; optional ones list th
 | `CONTACT_EMAIL`             | `app`                         | yes      | —                              | Recipient address for the "Contact us" action on the Legal & Support screen |
 | `CURRENCY_SYMBOL`           | `common`                      | yes      | —                              | Symbol of the in-app digital currency rendered in the UI                     |
 | `FIAT_SYMBOL`               | `common`                      | yes      | —                              | Fiat symbol prefixed to amounts; `$` also puts the dollar icon on the chat pay button, any other value the neutral cash icon |
-| `FIRESTORE_DATABASE_ID`     | `tools/backup/impl`           | yes      | —                              | Firestore database holding the backup encryption-key records (§4); `(default)` for the project's default database |
 | `PASSKEY_RP_ID`             | `tools/passkeys/impl` (`gp`)  | yes      | —                              | Domain of the passkeys that wallets are derived from; it must serve the `assetlinks.json` in §4.2. Changing or losing it loses every passkey wallet whose recovery phrase was not written down. `vanilla` compiles no value (passkeys unavailable) but still needs it set to configure |
 | `NIGHTLY_FUNDING_MNEMONIC`  | `feature/transactions/impl`   | yes      | —                              | Mnemonic of the funding account used to top up accounts on nightly/production test contours |
 
@@ -443,7 +440,7 @@ Outputs land in `app/build/outputs/apk/gp/<buildType>/`.
 ### 6.2 `vanilla` edition (GrapheneOS / GMS-free)
 
 The `vanilla` edition produces an APK with **no Google Play Services dependency**: no
-Play Integrity, no GMS-backed Sign-In. It is designed to
+Play Integrity, no passkeys. It is designed to
 run correctly on [GrapheneOS](https://grapheneos.org/) and any other Android
 distribution that does not ship Google Play Services. Firebase Remote Config is the
 one Firebase service it keeps, because the app cannot function without it; it needs no
@@ -452,10 +449,9 @@ Play Services on the device.
 Prerequisites that differ from the `gp` edition:
 
 - **`google-services.json` still required** — see §4; Remote Config needs it.
-- **`GOOGLE_OAUTH_ID` / `GOOGLE_PROJECT_ID` / `PASSKEY_RP_ID` unused at runtime** —
-  `tools/auth/impl` uses a no-op sign-in, `tools/integrity/impl` compiles `0` and
-  `tools/passkeys/impl` no RP ID for `vanilla`. They are still read at configuration
-  time (§5.2), so set them to any non-empty value.
+- **`GOOGLE_PROJECT_ID` / `PASSKEY_RP_ID` unused at runtime** — `tools/integrity/impl`
+  compiles `0` and `tools/passkeys/impl` no RP ID for `vanilla`. They are still
+  read at configuration time (§5.2, §5.2.1), so set them to any non-empty value.
 - All other variables (signing, Sentry, app values) apply identically.
 
 ```bash
@@ -571,8 +567,6 @@ jobs:
       SENTRY_ORG: ${{ vars.SENTRY_ORG }}
       SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
       SENTRY_DSN: ${{ vars.SENTRY_DSN }}
-      FIRESTORE_DATABASE_ID: ${{ secrets.FIRESTORE_DATABASE_ID }}
-      GOOGLE_OAUTH_ID: ${{ secrets.GOOGLE_OAUTH_ID }}
       PASSKEY_RP_ID: ${{ vars.PASSKEY_RP_ID }}
       GOOGLE_PROJECT_ID: ${{ secrets.GOOGLE_PROJECT_ID }}
       CI_KEYSTORE_PASS: ${{ secrets.CI_KEYSTORE_PASS }}

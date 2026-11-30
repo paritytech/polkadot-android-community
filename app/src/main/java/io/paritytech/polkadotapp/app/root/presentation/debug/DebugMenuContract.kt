@@ -7,8 +7,6 @@ interface DebugMenuContract {
 
     fun onBackClick()
 
-    fun onClearBackupClick()
-
     fun onShareLogsClick()
 
     fun onCopyWalletAccountClick()
@@ -16,8 +14,6 @@ interface DebugMenuContract {
     fun onCopyWalletMnemonicClick()
 
     fun onProductBotsClick()
-
-    fun onRandomizeAccountClick()
 
     fun onOpenSpaBrowserClick()
 
