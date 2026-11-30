@@ -23,7 +23,7 @@ data class AttachmentResult(
 class AttachmentExecutor @Inject constructor(
     private val contextManager: ContextManager,
     private val fileProvider: FileProvider
-) : ActivityResultExecutor<AttachmentResult?>(contextManager.requireActivity()) {
+) : ActivityResultExecutor<AttachmentResult?>(contextManager) {
     private var cameraFile: File? = null
     private var cameraAllowed: Boolean = true
 

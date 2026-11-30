@@ -10,7 +10,7 @@ import io.paritytech.polkadotapp.common.utils.ActivityResultExecutor
 class RemoteConsentExecutor(
     contextManager: ContextManager,
     private val consentException: UserRecoverableAuthException,
-) : ActivityResultExecutor<Unit>(contextManager.requireActivity()) {
+) : ActivityResultExecutor<Unit>(contextManager) {
     override fun createIntent(): Intent = consentException.intent!!
 
     override fun handleResult(result: ActivityResult): Result<Unit> {

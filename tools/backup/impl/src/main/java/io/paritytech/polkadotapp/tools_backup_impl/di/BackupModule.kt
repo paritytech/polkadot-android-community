@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.paritytech.polkadotapp.tools_backup_api.data.BackupExistsStorage
 import io.paritytech.polkadotapp.tools_backup_api.domain.BackupService
+import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
 import io.paritytech.polkadotapp.tools_backup_api.domain.usecase.CreateAndSaveBackupFromMnemonicUseCase
 import io.paritytech.polkadotapp.tools_backup_impl.data.processing.BackupEncryption
 import io.paritytech.polkadotapp.tools_backup_impl.data.processing.ScryptBackupEncryption
@@ -15,12 +16,13 @@ import io.paritytech.polkadotapp.tools_backup_impl.data.store.backup.GoogleDrive
 import io.paritytech.polkadotapp.tools_backup_impl.data.store.key.BackupEncryptionKeyStore
 import io.paritytech.polkadotapp.tools_backup_impl.data.store.key.PasskeysBackupEncryptionKeyStore
 import io.paritytech.polkadotapp.tools_backup_impl.domain.RealCloudBackupService
+import io.paritytech.polkadotapp.tools_backup_impl.domain.RealWalletPasskeysService
 import io.paritytech.polkadotapp.tools_backup_impl.domain.usecase.RealCreateAndSaveBackupFromMnemonicUseCase
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-interface BackupModule {
+internal interface BackupModule {
     @Binds
     @Singleton
     fun bindBackupEncryption(impl: ScryptBackupEncryption): BackupEncryption
@@ -43,4 +45,7 @@ interface BackupModule {
 
     @Binds
     fun bindCreateBackupFromMnemonicUseCase(impl: RealCreateAndSaveBackupFromMnemonicUseCase): CreateAndSaveBackupFromMnemonicUseCase
+
+    @Binds
+    fun bindWalletPasskeysService(impl: RealWalletPasskeysService): WalletPasskeysService
 }

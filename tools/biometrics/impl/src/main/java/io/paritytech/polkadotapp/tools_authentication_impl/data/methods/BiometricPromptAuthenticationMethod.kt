@@ -11,6 +11,7 @@ import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.tools_authentication_api.domain.AuthenticationCancelledException
+import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
 import io.paritytech.polkadotapp.tools_authentication_impl.data.AuthenticationMethod
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -20,6 +21,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 
 class BiometricPromptAuthenticationMethod @Inject constructor(
     private val contextManager: ContextManager,
+    private val deviceLockStatus: DeviceLockStatus,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val overlayCoordinator: OverlayCoordinator,
 ) : AuthenticationMethod {
@@ -91,7 +93,7 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
                 Result.failure(AuthenticationCancelledException("Hardware to perform authentication is currently unavailable. Try again later."))
 
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                BiometricExecutor(contextManager).execute()
+                BiometricExecutor(contextManager, deviceLockStatus).execute()
             }
 
             else -> Result.failure(AuthenticationCancelledException("Unknown authentication hardware state"))

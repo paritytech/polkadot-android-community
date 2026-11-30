@@ -8,4 +8,5 @@ android {
 
 dependencies {
     api(project(":common"))
+    implementation(libs.androidx.biometric)
 }

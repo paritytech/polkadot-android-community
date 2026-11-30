@@ -14,7 +14,7 @@ import io.paritytech.polkadotapp.tools_auth_impl.BuildConfig
 class GoogleSignInExecutor(
     private val contextManager: ContextManager,
     private val scope: String?,
-) : ActivityResultExecutor<GoogleSignInAccount>(contextManager.requireActivity()) {
+) : ActivityResultExecutor<GoogleSignInAccount>(contextManager) {
     override fun createIntent(): Intent {
         val signInOptionsBuilder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
         with(signInOptionsBuilder) {
