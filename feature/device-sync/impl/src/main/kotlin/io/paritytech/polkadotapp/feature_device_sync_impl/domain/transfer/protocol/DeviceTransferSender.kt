@@ -15,6 +15,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeoutException
@@ -34,6 +38,9 @@ class DeviceTransferSender(
 
     private val cancelRequest = CompletableDeferred<Unit>()
     private val fileChannels = SyncFileChannelRegistry()
+    private val mutableProgress = MutableStateFlow<DeviceTransferProgress.Syncing?>(null)
+
+    val progress: StateFlow<DeviceTransferProgress.Syncing?> = mutableProgress.asStateFlow()
 
     fun cancel() {
         cancelRequest.complete(Unit)
@@ -92,16 +99,22 @@ class DeviceTransferSender(
                 is DeviceTransferSenderStep.Started -> {
                     val deviceKey = ourDeviceKeypairProvider.get().privateKey.bytes.value
                     transport.sendControl(DeviceTransferControlScale.SenderStarted(deviceKey, step.totalChanges.toUInt()))
+                    mutableProgress.value = DeviceTransferProgress.Syncing(appliedChanges = 0, totalChanges = step.totalChanges)
                 }
 
                 is DeviceTransferSenderStep.Update -> {
                     transport.sendSyncMessage(SyncMessageScale.Update(step.update))
                     awaitAck(step.update.id, acks)
+                    addSentChanges(step.update.entities.itemCount())
                 }
             }
         }
 
         transport.sendControl(DeviceTransferControlScale.SenderCompleted)
+    }
+
+    private fun addSentChanges(count: Int) {
+        mutableProgress.update { progress -> progress?.copy(appliedChanges = progress.appliedChanges + count) }
     }
 
     private suspend fun awaitAck(updateId: UInt, acks: ReceiveChannel<UInt>) {
