@@ -20,6 +20,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -40,6 +41,7 @@ class MnemonicRevealViewModel @Inject constructor(
         field = MutableStateFlow(true)
 
     val isWrittenDownActionVisible: StateFlow<Boolean> = interactor.observeIsFirstTimePhraseConfirmationRelevant()
+        .map { isRelevant -> isRelevant.getOrNull() == true }
         .stateIn(this, SharingStarted.Eagerly, false)
 
     fun back() {

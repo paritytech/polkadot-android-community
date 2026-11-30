@@ -3,7 +3,6 @@ package io.paritytech.polkadotapp.feature_backup_impl.domain
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.test_shared.FakeTimeProvider
 import kotlinx.coroutines.test.runTest

@@ -1,7 +1,6 @@
 package io.paritytech.polkadotapp.feature_backup_impl.domain
 
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
-import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import javax.inject.Inject
 

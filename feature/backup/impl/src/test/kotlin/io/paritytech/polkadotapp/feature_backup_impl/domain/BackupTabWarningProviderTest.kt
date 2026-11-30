@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import kotlin.time.Instant
 
@@ -24,12 +25,19 @@ class BackupTabWarningProviderTest {
             WalletBackupStatus.ImportedPhrase,
         )
 
-        val warnings = statuses.map { status -> warningFor(status) }
+        val warnings = statuses.map { status -> warningFor(Result.success(status)) }
 
         assertEquals(listOf(false, false, true, false), warnings)
     }
 
-    private suspend fun warningFor(status: WalletBackupStatus): Boolean {
+    @Test
+    fun `an unreadable status does not warn`() = runTest {
+        val warning = warningFor(Result.failure(IllegalStateException("Unreadable")))
+
+        assertFalse(warning)
+    }
+
+    private suspend fun warningFor(status: Result<WalletBackupStatus>): Boolean {
         every { statusService.observeStatus() } returns flowOf(status)
 
         return warningProvider.observeWarning().first()

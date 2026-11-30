@@ -17,7 +17,7 @@ class SettingsInteractor @Inject constructor(
     private val recyclingStrategySettings: CoinageRecyclingStrategySettings,
     private val coinageAccountBackupObserver: CoinageAccountBackupObserver,
 ) {
-    fun observeBackupStatus(): Flow<WalletBackupStatus> = walletBackupStatusService.observeStatus()
+    fun observeBackupStatus(): Flow<Result<WalletBackupStatus>> = walletBackupStatusService.observeStatus()
 
     fun subscribeHasBlockedContacts(): Flow<Boolean> = blockedContactsRepository.subscribeHasBlockedContacts()
 

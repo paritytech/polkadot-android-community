@@ -41,8 +41,9 @@ class BackupStatusViewModel @Inject constructor(
         interactor.observeStatus(),
         canCheckPasskeyOnRequest,
         isCheckingPasskey,
-        ::toUiState
-    )
+    ) { status, canCheckPasskey, isChecking ->
+        status.map { loadedStatus -> toUiState(loadedStatus, canCheckPasskey, isChecking) }
+    }
         .withLoading("BackupStatus")
         .stateIn(this, SharingStarted.Eagerly, LoadingState.Loading)
 

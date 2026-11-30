@@ -11,7 +11,7 @@ import javax.inject.Inject
 interface MnemonicRevealInteractor {
     suspend fun getMnemonic(): Mnemonic
 
-    fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Boolean>
+    fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Result<Boolean>>
 }
 
 class RealMnemonicRevealInteractor @Inject constructor(
@@ -24,6 +24,6 @@ class RealMnemonicRevealInteractor @Inject constructor(
         return accountSecretsStorage.requireMetaAccountPassphrase(account.id)
     }
 
-    override fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Boolean> =
+    override fun observeIsFirstTimePhraseConfirmationRelevant(): Flow<Result<Boolean>> =
         walletBackupStatusService.observeIsFirstTimePhraseConfirmationRelevant()
 }

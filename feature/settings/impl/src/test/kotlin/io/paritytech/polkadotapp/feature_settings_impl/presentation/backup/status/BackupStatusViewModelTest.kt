@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status
 
 import io.paritytech.polkadotapp.common.presentation.formatters.time.TimeFormatter
+import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.common.presentation.loading.dataOrNull
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModelEvent
 import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
@@ -65,6 +66,15 @@ class BackupStatusViewModelTest {
 
             assertEquals(kind, uiState(viewModel).status)
         }
+    }
+
+    @Test
+    fun `an unreadable status fails to load`() = runTest(mainDispatcher) {
+        withPasskeyCheckOnRequest(isAvailable = false)
+        whenever(interactor.observeStatus()).thenReturn(flowOf(Result.failure(IllegalStateException("Unreadable"))))
+
+        val state = loadedViewModel().state.value
+        assertTrue("Expected an error state, got $state", state is LoadingState.Error)
     }
 
     @Test
@@ -246,7 +256,7 @@ class BackupStatusViewModelTest {
     }
 
     private fun withStatus(status: WalletBackupStatus) {
-        whenever(interactor.observeStatus()).thenReturn(flowOf(status))
+        whenever(interactor.observeStatus()).thenReturn(flowOf(Result.success(status)))
     }
 
     private suspend fun withPasskeyCheckOnRequest(isAvailable: Boolean) {

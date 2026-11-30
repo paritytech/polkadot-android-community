@@ -5,8 +5,6 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
-import io.paritytech.polkadotapp.feature_backup_impl.data.PasskeyCheck
-import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackup
 import io.paritytech.polkadotapp.feature_backup_impl.data.WalletBackupStore
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
@@ -124,6 +122,18 @@ class RealWalletBackupStatusServiceTest {
         assertEquals(listOf(true, true, false, false, false), isRelevant)
     }
 
+    @Test
+    fun `an unreadable record is observed as a failure`() = runTest {
+        val error = IllegalStateException("Unreadable")
+        every { walletBackupStore.observe() } returns flowOf(Result.failure(error))
+
+        val status = statusService.observeStatus().first()
+        val isRelevant = statusService.observeIsFirstTimePhraseConfirmationRelevant().first()
+
+        assertSame(error, status.exceptionOrNull())
+        assertSame(error, isRelevant.exceptionOrNull())
+    }
+
     private suspend fun verificationMethodWith(existenceCheck: PasskeyExistenceCheck): ExistingPasskeyVerificationMethod {
         every { walletPasskeysService.passkeyExistenceCheck() } returns existenceCheck
 
@@ -133,12 +143,12 @@ class RealWalletBackupStatusServiceTest {
     private suspend fun isFirstTimePhraseConfirmationRelevant(record: WalletBackup): Boolean {
         withRecord(record)
 
-        return statusService.observeIsFirstTimePhraseConfirmationRelevant().first()
+        return statusService.observeIsFirstTimePhraseConfirmationRelevant().first().getOrThrow()
     }
 
     private fun withRecord(record: WalletBackup) {
         coEvery { walletBackupStore.read() } returns Result.success(record)
-        every { walletBackupStore.observe() } returns flowOf(record)
+        every { walletBackupStore.observe() } returns flowOf(Result.success(record))
         coEvery { recordPasskeyPresence(any()) } returns Result.success(Unit)
     }
 
