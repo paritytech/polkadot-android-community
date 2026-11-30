@@ -5,6 +5,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.api.client.googleapis.extensions.android.gms.auth.UserRecoverableAuthIOException
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
+import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.tools_auth_api.GoogleAuthManager
 import io.paritytech.polkadotapp.tools_auth_impl.google.executors.GoogleSignInExecutor
@@ -16,6 +17,7 @@ import javax.inject.Inject
 
 class RealGoogleAuthManager @Inject constructor(
     private val contextManager: ContextManager,
+    private val coroutineDispatchers: CoroutineDispatchers,
 ) : GoogleAuthManager {
     override suspend fun isAuthorized(): Boolean = withContext(Dispatchers.IO) {
         GoogleSignIn.getLastSignedInAccount(contextManager.applicationContext) != null
@@ -33,7 +35,7 @@ class RealGoogleAuthManager @Inject constructor(
         scope: String?,
         action: suspend (String?) -> Result<T>
     ): Result<T> {
-        return GoogleSignInExecutor(contextManager, scope).execute()
+        return GoogleSignInExecutor(contextManager, scope, coroutineDispatchers).execute()
             .mapCatching { it.idToken }
             .flatMap { runCatchingRecoveringAuthErrors(it, action) }
     }
@@ -55,6 +57,6 @@ class RealGoogleAuthManager @Inject constructor(
     }
 
     private suspend fun UserRecoverableAuthException.askForConsent(): Result<Unit> {
-        return RemoteConsentExecutor(contextManager, this).execute()
+        return RemoteConsentExecutor(contextManager, this, coroutineDispatchers).execute()
     }
 }

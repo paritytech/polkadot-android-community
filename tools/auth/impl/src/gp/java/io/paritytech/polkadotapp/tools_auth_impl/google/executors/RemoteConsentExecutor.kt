@@ -6,11 +6,13 @@ import androidx.activity.result.ActivityResult
 import com.google.android.gms.auth.UserRecoverableAuthException
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.ActivityResultExecutor
+import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 
 class RemoteConsentExecutor(
     contextManager: ContextManager,
     private val consentException: UserRecoverableAuthException,
-) : ActivityResultExecutor<Unit>(contextManager) {
+    coroutineDispatchers: CoroutineDispatchers,
+) : ActivityResultExecutor<Unit>(contextManager, coroutineDispatchers) {
     override fun createIntent(): Intent = consentException.intent!!
 
     override fun handleResult(result: ActivityResult): Result<Unit> {
