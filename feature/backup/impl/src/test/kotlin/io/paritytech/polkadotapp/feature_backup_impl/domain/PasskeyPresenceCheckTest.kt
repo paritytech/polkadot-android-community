@@ -19,7 +19,7 @@ class PasskeyPresenceCheckTest {
     @Test
     fun `a passkey wallet that can be checked silently is checked at launch`() = runTest {
         withVerificationMethod(ExistingPasskeyVerificationMethod.Silent)
-        coEvery { walletBackupStatusService.checkPasskey() } returns Result.success(Unit)
+        coEvery { walletBackupStatusService.checkPasskey() } returns Result.success(true)
 
         runPresenceCheck()
 

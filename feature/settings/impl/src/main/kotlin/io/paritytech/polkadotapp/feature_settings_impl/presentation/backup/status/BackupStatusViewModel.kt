@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
+import io.paritytech.polkadotapp.common.R as RCommon
 
 @HiltViewModel
 class BackupStatusViewModel @Inject constructor(
@@ -65,6 +66,7 @@ class BackupStatusViewModel @Inject constructor(
 
     private suspend fun checkPasskeyOnRequest() {
         interactor.checkPasskeyOnRequest()
+            .onSuccess { exists -> if (exists) showMessage(RCommon.string.settings_backup_passkey_check_found) }
             .onFailure { showPresentationError(PasskeyCheckFailedPresentationError(it)) }
 
         isCheckingPasskey.value = false

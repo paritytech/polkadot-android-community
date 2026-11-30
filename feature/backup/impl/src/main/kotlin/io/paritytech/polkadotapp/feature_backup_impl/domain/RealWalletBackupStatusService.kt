@@ -38,11 +38,11 @@ class RealWalletBackupStatusService @Inject constructor(
         }
     }
 
-    override suspend fun checkPasskey(): Result<Unit> {
+    override suspend fun checkPasskey(): Result<Boolean> {
         return walletBackupStore.read()
             .flatMap(::requirePasskey)
             .flatMap { passkey -> walletPasskeysService.checkPasskeyExists(passkey.id) }
-            .flatMap { exists -> recordPasskeyPresence(exists) }
+            .flatMap { exists -> recordPasskeyPresence(exists).map { exists } }
     }
 }
 

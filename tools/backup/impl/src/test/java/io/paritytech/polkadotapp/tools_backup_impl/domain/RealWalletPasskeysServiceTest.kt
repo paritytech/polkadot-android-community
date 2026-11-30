@@ -67,7 +67,7 @@ class RealWalletPasskeysServiceTest {
     @Test
     fun `the same PRF output restores the wallet it created`() = runTest {
         withRegistration()
-        coEvery { passkeysService.getPrfPasskey(null, any()) } returns Result.success(prfPasskey())
+        coEvery { passkeysService.getPrfPasskey(any()) } returns Result.success(prfPasskey())
 
         val created = service.createWalletPasskey().getOrThrow()
         val restored = service.recoverWalletFromPasskey().getOrThrow()
@@ -77,21 +77,11 @@ class RealWalletPasskeysServiceTest {
 
     @Test
     fun `recovery lets the user pick any passkey for the wallet salt`() = runTest {
-        coEvery { passkeysService.getPrfPasskey(null, any()) } returns Result.success(prfPasskey())
+        coEvery { passkeysService.getPrfPasskey(any()) } returns Result.success(prfPasskey())
 
         service.recoverWalletFromPasskey()
 
-        coVerify(exactly = 1) { passkeysService.getPrfPasskey(null, match(::isWalletSalt)) }
-    }
-
-    @Test
-    fun `deriving a wallet asks only for the given passkey`() = runTest {
-        coEvery { passkeysService.getPrfPasskey(passkeyId, any()) } returns Result.success(prfPasskey())
-
-        val wallet = service.deriveWalletFromPasskey(passkeyId).getOrThrow()
-
-        assertArrayEquals(prfOutput.copyOf(16), wallet.entropy)
-        coVerify(exactly = 1) { passkeysService.getPrfPasskey(passkeyId, match(::isWalletSalt)) }
+        coVerify(exactly = 1) { passkeysService.getPrfPasskey(match(::isWalletSalt)) }
     }
 
     private fun withRegistration() {

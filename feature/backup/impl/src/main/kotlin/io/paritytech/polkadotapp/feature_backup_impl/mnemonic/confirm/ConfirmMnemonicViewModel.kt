@@ -92,6 +92,6 @@ class ConfirmMnemonicViewModel @Inject constructor(
 
     private fun finish() = when (payload.purpose) {
         ConfirmMnemonicPayload.Purpose.CREATE_WALLET -> router.returnCreatedWallet()
-        ConfirmMnemonicPayload.Purpose.CONFIRM_BACKUP -> router.back()
+        ConfirmMnemonicPayload.Purpose.CONFIRM_BACKUP -> router.returnToBackupStatus()
     }
 }

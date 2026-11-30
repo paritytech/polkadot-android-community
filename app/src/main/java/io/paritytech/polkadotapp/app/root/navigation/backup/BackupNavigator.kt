@@ -42,6 +42,10 @@ class BackupNavigator @Inject constructor(
         )
     }
 
+    override fun returnToBackupStatus() {
+        popBackstack(R.id.BackupStatusFragment)
+    }
+
     override fun returnCreatedWallet() {
         backToWithResult(R.id.claimUsernameFragment, CreateWalletPayload.REQUEST_KEY, CreateWalletPayload.Result.CREATED)
     }

@@ -22,6 +22,6 @@ class PasskeyPresenceCheck @Inject constructor(
         val method = walletBackupStatusService.passkeyVerificationMethod()
         if (method != ExistingPasskeyVerificationMethod.Silent) return Result.success(Unit)
 
-        return walletBackupStatusService.checkPasskey()
+        return walletBackupStatusService.checkPasskey().map { }
     }
 }

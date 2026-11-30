@@ -15,4 +15,6 @@ interface BackupRouter : ReturnableRouter {
     fun openConfirmMnemonic(payload: ConfirmMnemonicPayload)
 
     fun returnCreatedWallet()
+
+    fun returnToBackupStatus()
 }

@@ -43,9 +43,9 @@ class RealWalletBackupStatusServiceTest {
         withRecord(passkeyRecord)
         withExistenceCheckResult(Result.success(true))
 
-        val result = statusService.checkPasskey()
+        val exists = statusService.checkPasskey().getOrThrow()
 
-        assertTrue("Expected success, got $result", result.isSuccess)
+        assertTrue(exists)
         coVerify(exactly = 1) { recordPasskeyPresence(exists = true) }
     }
 

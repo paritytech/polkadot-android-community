@@ -18,17 +18,16 @@ class PasskeyRequestOptions(
 @Serializable
 class PasskeyCredentialDescriptor(val type: PasskeyCredentialType, val id: String)
 
-/** A user-verified assertion by [allowedId], or by any passkey of [rpId] when it is null, evaluating PRF for [prfSalt]. */
+/** A user-verified assertion by any passkey of [rpId], evaluating PRF for [prfSalt]. */
 fun PasskeyRequestOptions.Companion.prfAssertion(
     rpId: String,
-    allowedId: PasskeyId?,
     prfSalt: ByteArray,
 ): PasskeyRequestOptions = PasskeyRequestOptions(
     rpId = rpId,
     challenge = randomChallenge(),
     timeout = PASSKEY_REQUEST_TIMEOUT.inWholeMilliseconds,
     userVerification = PasskeyRequirement.REQUIRED,
-    allowCredentials = allowedId?.let(::allowOnly),
+    allowCredentials = null,
     extensions = PasskeyExtensionInputs.prf(prfSalt),
 )
 

@@ -52,22 +52,12 @@ class PasskeyOptionsBuildersTest {
     }
 
     @Test
-    fun `a PRF assertion without an allowed passkey accepts any passkey and evaluates the salt`() {
-        val request = encodeRequest(PasskeyRequestOptions.prfAssertion(RP_ID, allowedId = null, PRF_SALT))
+    fun `a PRF assertion accepts any passkey and evaluates the salt`() {
+        val request = encodeRequest(PasskeyRequestOptions.prfAssertion(RP_ID, PRF_SALT))
 
         assertEquals(RP_ID, request.stringAt("rpId"))
         assertFalse(request.containsKey("allowCredentials"))
         assertEquals("required", request.stringAt("userVerification"))
-        assertEquals(base64Url(PRF_SALT), prfSaltOf(request))
-    }
-
-    @Test
-    fun `a PRF assertion for one passkey allows only that passkey`() {
-        val options = PasskeyRequestOptions.prfAssertion(RP_ID, PasskeyId(CREDENTIAL_ID), PRF_SALT)
-
-        val request = encodeRequest(options)
-
-        assertEquals(listOf(CREDENTIAL_ID), allowedIdsOf(request))
         assertEquals(base64Url(PRF_SALT), prfSaltOf(request))
     }
 

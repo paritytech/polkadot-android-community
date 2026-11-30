@@ -13,7 +13,7 @@ class ConfirmMnemonicPayload(
         /** Onboarding: the confirmed phrase becomes the wallet, and Claim username gets the CREATED result. */
         CREATE_WALLET,
 
-        /** Settings: the passkey wallet's phrase is marked as written down. */
+        /** Settings: the passkey wallet's phrase is marked as written down, then Backup status shows again. */
         CONFIRM_BACKUP,
     }
 }

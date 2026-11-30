@@ -18,8 +18,8 @@ interface PasskeysService {
      */
     suspend fun registerPrfPasskey(userName: String, displayName: String, prfSalt: ByteArray): Result<PrfPasskey>
 
-    /** Shows the Credential Manager sheet for [allowedId], or for any passkey of this app when it is null. */
-    suspend fun getPrfPasskey(allowedId: PasskeyId?, prfSalt: ByteArray): Result<PrfPasskey>
+    /** Shows the Credential Manager sheet listing every passkey of this app and returns the picked one. */
+    suspend fun getPrfPasskey(prfSalt: ByteArray): Result<PrfPasskey>
 
     /** Checks that the passkey [id] still exists, the way [prfPasskeyExistenceCheck] says. */
     suspend fun checkPrfPasskeyExists(id: PasskeyId): Result<Boolean>

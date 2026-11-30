@@ -87,26 +87,26 @@ class RealPasskeysServiceTest {
         val noActivity = NoAttachedActivityException("No activity")
         coEvery { credentialManager.getPasskey(any()) } returns Result.failure(noActivity)
 
-        val error = service().getPrfPasskey(allowedId = null, PRF_SALT).exceptionOrNull()
+        val error = service().getPrfPasskey(PRF_SALT).exceptionOrNull()
 
         assertTrue("Expected PasskeyError.Transient, got $error", error is PasskeyError.Transient)
     }
 
     @Test
-    fun `an assertion for one passkey asks Credential Manager for only that passkey`() = runTest {
+    fun `an assertion returns the picked passkey and its PRF output`() = runTest {
         withAssertion()
 
-        val passkey = service().getPrfPasskey(passkeyId, PRF_SALT).getOrThrow()
+        val passkey = service().getPrfPasskey(PRF_SALT).getOrThrow()
 
         assertArrayEquals(prfOutput, passkey.prfOutput)
-        coVerify { credentialManager.getPasskey(match { allowedIdsOf(it) == listOf(CREDENTIAL_ID) }) }
+        coVerify { credentialManager.getPasskey(match { allowedIdsOf(it) == null }) }
     }
 
     @Test
     fun `an assertion evaluates the salt for the configured RP ID`() = runTest {
         withAssertion()
 
-        service().getPrfPasskey(allowedId = null, PRF_SALT)
+        service().getPrfPasskey(PRF_SALT)
 
         coVerify { credentialManager.getPasskey(match(::isWalletAssertion)) }
     }
@@ -123,7 +123,7 @@ class RealPasskeysServiceTest {
 
     @Test
     fun `without an RP ID no passkey sheet is shown`() = runTest {
-        val error = service(rpId = null).getPrfPasskey(allowedId = null, PRF_SALT).exceptionOrNull()
+        val error = service(rpId = null).getPrfPasskey(PRF_SALT).exceptionOrNull()
 
         assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
         coVerify(exactly = 0) { credentialManager.getPasskey(any()) }

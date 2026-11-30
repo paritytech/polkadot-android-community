@@ -34,6 +34,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import kotlin.time.Instant
+import io.paritytech.polkadotapp.common.R as RCommon
 
 class BackupStatusViewModelTest {
     private val router: SettingsRouter = mock(SettingsRouter::class.java)
@@ -120,14 +121,14 @@ class BackupStatusViewModelTest {
         advanceUntilIdle()
 
         assertEquals(PasskeyCheckUiState.Checking, uiState(viewModel).passkeyCheck)
-        checkResult.complete(Result.success(Unit))
+        checkResult.complete(Result.success(true))
     }
 
     @Test
     fun `offers the check again once it finishes`() = runTest(mainDispatcher) {
         withStatus(FOUND)
         withPasskeyCheckOnRequest(isAvailable = true)
-        withPasskeyCheckResult(Result.success(Unit))
+        withPasskeyCheckResult(Result.success(true))
         val viewModel = loadedViewModel()
 
         viewModel.onCheckPasskey()
@@ -146,7 +147,7 @@ class BackupStatusViewModelTest {
         viewModel.onCheckPasskey()
         viewModel.onCheckPasskey()
         advanceUntilIdle()
-        checkResult.complete(Result.success(Unit))
+        checkResult.complete(Result.success(true))
         advanceUntilIdle()
 
         verifyPasskeyChecked(times = 1)
@@ -177,6 +178,35 @@ class BackupStatusViewModelTest {
 
         assertEquals(emptyList<BaseViewModelEvent>(), events)
         assertEquals(PasskeyCheckUiState.Available(LAST_FOUND_TEXT), uiState(viewModel).passkeyCheck)
+    }
+
+    @Test
+    fun `a found passkey is confirmed with a message`() = runTest(mainDispatcher) {
+        withStatus(FOUND)
+        withPasskeyCheckOnRequest(isAvailable = true)
+        withPasskeyCheckResult(Result.success(true))
+        val viewModel = loadedViewModel()
+        val events = collectEvents(viewModel)
+
+        viewModel.onCheckPasskey()
+        advanceUntilIdle()
+
+        val message = events.singleOrNull() as? BaseViewModelEvent.ResourceMessage
+        assertEquals(RCommon.string.settings_backup_passkey_check_found, message?.messageRes)
+    }
+
+    @Test
+    fun `a missing passkey shows no message, only the missing status`() = runTest(mainDispatcher) {
+        withStatus(FOUND)
+        withPasskeyCheckOnRequest(isAvailable = true)
+        withPasskeyCheckResult(Result.success(false))
+        val viewModel = loadedViewModel()
+        val events = collectEvents(viewModel)
+
+        viewModel.onCheckPasskey()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<BaseViewModelEvent>(), events)
     }
 
     @Test
@@ -228,12 +258,12 @@ class BackupStatusViewModelTest {
         whenever(interactor.passkeyVerificationMethod()).thenReturn(method)
     }
 
-    private suspend fun withPasskeyCheckResult(result: Result<Unit>) {
+    private suspend fun withPasskeyCheckResult(result: Result<Boolean>) {
         whenever(interactor.checkPasskeyOnRequest()).thenReturn(result)
     }
 
-    private suspend fun withPendingPasskeyCheck(): CompletableDeferred<Result<Unit>> {
-        val checkResult = CompletableDeferred<Result<Unit>>()
+    private suspend fun withPendingPasskeyCheck(): CompletableDeferred<Result<Boolean>> {
+        val checkResult = CompletableDeferred<Result<Boolean>>()
         whenever(interactor.checkPasskeyOnRequest()).thenSuspend { checkResult.await() }
         return checkResult
     }

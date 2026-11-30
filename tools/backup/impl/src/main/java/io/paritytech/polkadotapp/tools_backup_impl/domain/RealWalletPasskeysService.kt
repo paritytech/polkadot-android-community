@@ -32,11 +32,7 @@ internal class RealWalletPasskeysService @Inject constructor(
     }
 
     override suspend fun recoverWalletFromPasskey(): Result<PasskeyWallet> {
-        return passkeysService.getPrfPasskey(allowedId = null, walletPrfSalt).map(::toPasskeyWallet)
-    }
-
-    override suspend fun deriveWalletFromPasskey(id: PasskeyId): Result<PasskeyWallet> {
-        return passkeysService.getPrfPasskey(allowedId = id, walletPrfSalt).map(::toPasskeyWallet)
+        return passkeysService.getPrfPasskey(walletPrfSalt).map(::toPasskeyWallet)
     }
 
     override suspend fun checkPasskeyExists(id: PasskeyId): Result<Boolean> = passkeysService.checkPrfPasskeyExists(id)

@@ -229,6 +229,7 @@
     <string name="settings_backup_secret_phrase_action">View recovery phrase</string>
     <string name="settings_backup_check_passkey_action">Check my passkey</string>
     <string name="settings_backup_passkey_check_failed">Couldn\'t check your passkey. Try again.</string>
+    <string name="settings_backup_passkey_check_found">Your passkey is in place</string>
     <string name="settings_backup_passkey_last_checked">Last checked %1$s.</string>
     <string name="settings_backup_passkey_header">Backed up with your passkey</string>
     <string name="settings_backup_passkey_description">Saved in Google Password Manager. Use it on a new phone.</string>

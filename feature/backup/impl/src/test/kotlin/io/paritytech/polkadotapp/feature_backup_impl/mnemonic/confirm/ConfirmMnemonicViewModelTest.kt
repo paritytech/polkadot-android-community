@@ -54,7 +54,7 @@ class ConfirmMnemonicViewModelTest {
     }
 
     @Test
-    fun `the phrase confirmed from Settings is marked written down and goes back`() = runTest(mainDispatcher) {
+    fun `the phrase confirmed from Settings is marked written down and returns to the backup status`() = runTest(mainDispatcher) {
         val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CONFIRM_BACKUP)
 
         viewModel.enterWords(mnemonic.wordList)
@@ -63,7 +63,7 @@ class ConfirmMnemonicViewModelTest {
 
         coVerify(exactly = 1) { interactor.confirmPhraseWrittenDown() }
         coVerify(exactly = 0) { interactor.createWallet(any()) }
-        verify { router.back() }
+        verify { router.returnToBackupStatus() }
     }
 
     @Test

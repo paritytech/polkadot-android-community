@@ -50,10 +50,10 @@ internal class RealPasskeysService @Inject constructor(
             .flatMap(::registeredPrfPasskey)
     }
 
-    override suspend fun getPrfPasskey(allowedId: PasskeyId?, prfSalt: ByteArray): Result<PrfPasskey> {
+    override suspend fun getPrfPasskey(prfSalt: ByteArray): Result<PrfPasskey> {
         return configuredRpId()
             .flatMap { rpId ->
-                val options = PasskeyRequestOptions.prfAssertion(rpId, allowedId, prfSalt)
+                val options = PasskeyRequestOptions.prfAssertion(rpId, prfSalt)
                 assertWithCredentialManager(options)
             }
             .flatMap(::assertedPrfPasskey)

@@ -14,11 +14,11 @@ interface WalletBackupStatusService {
     suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod
 
     /**
-     * Checks the wallet's passkey the way [passkeyVerificationMethod] says and records whether it still exists.
+     * Checks the wallet's passkey the way [passkeyVerificationMethod] says, records and returns whether it still exists.
      *
      * Fails with the passkey error when the check is cancelled or fails; that records nothing.
      */
-    suspend fun checkPasskey(): Result<Unit>
+    suspend fun checkPasskey(): Result<Boolean>
 }
 
 sealed interface ExistingPasskeyVerificationMethod {

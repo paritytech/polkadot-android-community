@@ -20,9 +20,6 @@ interface WalletPasskeysService {
     /** Shows the Credential Manager sheet listing every Polkadot App passkey. */
     suspend fun recoverWalletFromPasskey(): Result<PasskeyWallet>
 
-    /** Shows the Credential Manager sheet for the passkey [id] only. */
-    suspend fun deriveWalletFromPasskey(id: PasskeyId): Result<PasskeyWallet>
-
     /** Checks that the passkey [id] still exists, the way [passkeyExistenceCheck] says. */
     suspend fun checkPasskeyExists(id: PasskeyId): Result<Boolean>
 

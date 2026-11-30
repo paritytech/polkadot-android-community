@@ -21,7 +21,6 @@ import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupScaffold
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupSecondaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.common.R as RCommon
 
@@ -35,7 +34,12 @@ fun CreateWalletIntro(
         onBackClick = onBackClick,
         contentAlignment = Alignment.CenterHorizontally,
         footer = {
-            IntroButtons(isCreating = state.isCreating, onCreatePasskey = onCreatePasskey, onCancel = onBackClick)
+            WalletSetupPrimaryButton(
+                text = stringResource(RCommon.string.create_wallet_create_passkey_action),
+                enabled = true,
+                loading = state.isCreating,
+                onClick = onCreatePasskey
+            )
         }
     ) {
         PasskeyHeader(
@@ -74,20 +78,4 @@ private fun PasskeyFact(icon: ImageVector, @StringRes textRes: Int) {
     }
 
     VerticalSpacer { extraMedium }
-}
-
-@Composable
-private fun IntroButtons(isCreating: Boolean, onCreatePasskey: () -> Unit, onCancel: () -> Unit) {
-    WalletSetupPrimaryButton(
-        text = stringResource(RCommon.string.create_wallet_create_passkey_action),
-        enabled = true,
-        loading = isCreating,
-        onClick = onCreatePasskey
-    )
-
-    WalletSetupSecondaryButton(
-        text = stringResource(RCommon.string.common_cancel),
-        enabled = !isCreating,
-        onClick = onCancel
-    )
 }

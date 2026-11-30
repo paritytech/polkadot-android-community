@@ -12,7 +12,7 @@ interface BackupStatusInteractor {
 
     suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod
 
-    suspend fun checkPasskeyOnRequest(): Result<Unit>
+    suspend fun checkPasskeyOnRequest(): Result<Boolean>
 
     suspend fun performOneTimeAuthentication(): Result<Unit>
 }
@@ -26,7 +26,7 @@ class RealBackupStatusInteractor @Inject constructor(
     override suspend fun passkeyVerificationMethod(): ExistingPasskeyVerificationMethod =
         walletBackupStatusService.passkeyVerificationMethod()
 
-    override suspend fun checkPasskeyOnRequest(): Result<Unit> = walletBackupStatusService.checkPasskey()
+    override suspend fun checkPasskeyOnRequest(): Result<Boolean> = walletBackupStatusService.checkPasskey()
 
     override suspend fun performOneTimeAuthentication(): Result<Unit> =
         biometricsService.performOneTimeAuthentication()
