@@ -168,6 +168,32 @@ class CreateWalletViewModelTest {
     }
 
     @Test
+    fun `the intro offers the recovery phrase before any passkey attempt`() = runTest(mainDispatcher) {
+        val viewModel = CreateWalletViewModel(interactor, router)
+
+        viewModel.onUsePhrase()
+
+        verify { router.openWriteDownPhrase() }
+        coVerify(exactly = 0) { interactor.createPasskeyWallet() }
+    }
+
+    @Test
+    fun `the recovery phrase is ignored while the passkey is being created`() = runTest(mainDispatcher) {
+        withScreenLock(isSet = true)
+        val pendingCreation = CompletableDeferred<Result<Unit>>()
+        coEvery { interactor.createPasskeyWallet() } coAnswers { pendingCreation.await() }
+        val viewModel = CreateWalletViewModel(interactor, router)
+        viewModel.onCreatePasskey()
+        advanceUntilIdle()
+
+        viewModel.onUsePhrase()
+        pendingCreation.complete(Result.success(Unit))
+        advanceUntilIdle()
+
+        verify(exactly = 0) { router.openWriteDownPhrase() }
+    }
+
+    @Test
     fun `back closes the screen with no result`() = runTest(mainDispatcher) {
         val viewModel = failedViewModel(PasskeyError.Cancelled)
 

@@ -3,7 +3,9 @@ package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 
 sealed interface CreateWalletUiState {
-    data class Intro(val isCreating: Boolean) : CreateWalletUiState
+    data object Intro : CreateWalletUiState
+
+    data object WaitingForPasskey : CreateWalletUiState
 
     data class PasskeyFailed(
         val reason: PasskeyFailureReason,

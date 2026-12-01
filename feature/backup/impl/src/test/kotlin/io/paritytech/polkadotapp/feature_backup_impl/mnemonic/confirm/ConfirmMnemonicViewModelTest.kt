@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
@@ -42,11 +43,10 @@ class ConfirmMnemonicViewModelTest {
     }
 
     @Test
-    fun `the phrase confirmed in order creates the wallet and returns it to Claim username`() = runTest(mainDispatcher) {
+    fun `placing the last word in order creates the wallet and returns it to Claim username`() = runTest(mainDispatcher) {
         val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CREATE_WALLET)
 
         viewModel.enterWords(mnemonic.wordList)
-        viewModel.onContinue()
         advanceUntilIdle()
 
         coVerify(exactly = 1) { interactor.createWallet(match { it.contentEquals(mnemonic.entropy) }) }
@@ -58,7 +58,6 @@ class ConfirmMnemonicViewModelTest {
         val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CONFIRM_BACKUP)
 
         viewModel.enterWords(mnemonic.wordList)
-        viewModel.onContinue()
         advanceUntilIdle()
 
         coVerify(exactly = 1) { interactor.confirmPhraseWrittenDown() }
@@ -71,7 +70,6 @@ class ConfirmMnemonicViewModelTest {
         val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CREATE_WALLET)
 
         viewModel.enterWords(mnemonic.wordList.reversed())
-        viewModel.onContinue()
         advanceUntilIdle()
 
         coVerify(exactly = 0) { interactor.createWallet(any()) }
@@ -79,13 +77,12 @@ class ConfirmMnemonicViewModelTest {
     }
 
     @Test
-    fun `a double tap on Continue creates the wallet once`() = runTest(mainDispatcher) {
+    fun `tapping Continue while the placed phrase is submitting creates the wallet once`() = runTest(mainDispatcher) {
         val pendingCreation = CompletableDeferred<Result<Unit>>()
         coEvery { interactor.createWallet(any()) } coAnswers { pendingCreation.await() }
         val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CREATE_WALLET)
         viewModel.enterWords(mnemonic.wordList)
 
-        viewModel.onContinue()
         viewModel.onContinue()
         pendingCreation.complete(Result.success(Unit))
         advanceUntilIdle()
@@ -99,11 +96,36 @@ class ConfirmMnemonicViewModelTest {
         val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CREATE_WALLET)
 
         viewModel.enterWords(mnemonic.wordList)
-        viewModel.onContinue()
         advanceUntilIdle()
 
         verify(exactly = 0) { router.returnCreatedWallet() }
         verify(exactly = 0) { router.back() }
+    }
+
+    @Test
+    fun `Continue after a failed wallet creation tries again`() = runTest(mainDispatcher) {
+        coEvery { interactor.createWallet(any()) } returns Result.failure(IllegalStateException("Accounts not written"))
+        val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CREATE_WALLET)
+        viewModel.enterWords(mnemonic.wordList)
+        advanceUntilIdle()
+
+        coEvery { interactor.createWallet(any()) } returns Result.success(Unit)
+        viewModel.onContinue()
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { interactor.createWallet(any()) }
+        verify { router.returnCreatedWallet() }
+    }
+
+    @Test
+    fun `a double tap on a bank word places it once`() = runTest(mainDispatcher) {
+        val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CREATE_WALLET)
+        val tappedWord = viewModel.confirmationState.value.allWords.first()
+
+        viewModel.onAdd(tappedWord)
+        viewModel.onAdd(tappedWord)
+
+        assertEquals(listOf(tappedWord), viewModel.confirmationState.value.addedWords)
     }
 
     private fun viewModel(purpose: ConfirmMnemonicPayload.Purpose): ConfirmMnemonicViewModel {

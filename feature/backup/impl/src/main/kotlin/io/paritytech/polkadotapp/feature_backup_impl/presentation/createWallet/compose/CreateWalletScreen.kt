@@ -13,6 +13,7 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.C
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletViewModel
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.CreateWalletIntro
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.PasskeyFailedContent
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.WaitingForPasskeyContent
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.toUiState
 
@@ -40,11 +41,12 @@ private fun CreateWalletScreenInternal(
     onBackClick: () -> Unit,
 ) {
     when (state) {
-        is CreateWalletUiState.Intro -> CreateWalletIntro(
-            state = state,
+        CreateWalletUiState.Intro -> CreateWalletIntro(
             onCreatePasskey = onCreatePasskey,
+            onUsePhrase = onUsePhrase,
             onBackClick = onBackClick,
         )
+        CreateWalletUiState.WaitingForPasskey -> WaitingForPasskeyContent(onBackClick = onBackClick)
         is CreateWalletUiState.PasskeyFailed -> PasskeyFailedContent(
             state = state,
             onRetry = onRetry,
