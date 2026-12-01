@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.tools_passkeys_impl.domain
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import io.paritytech.polkadotapp.tools_passkeys_impl.CREDENTIAL_ID
+import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAuthenticatorAttachment
 import io.paritytech.polkadotapp.tools_passkeys_impl.extensionOutputs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -25,6 +26,21 @@ class PrfPasskeyValidationTest {
     @Test
     fun `a missing AAGUID is unavailable`() {
         assertUnavailable(requireGooglePasswordManager(null))
+    }
+
+    @Test
+    fun `a passkey on this phone is accepted`() {
+        assertTrue(requirePlatformAuthenticator(PasskeyAuthenticatorAttachment.PLATFORM).isSuccess)
+    }
+
+    @Test
+    fun `a passkey without a reported attachment is accepted`() {
+        assertTrue(requirePlatformAuthenticator(null).isSuccess)
+    }
+
+    @Test
+    fun `a passkey on another device is unavailable`() {
+        assertUnavailable(requirePlatformAuthenticator(PasskeyAuthenticatorAttachment.CROSS_PLATFORM))
     }
 
     @Test

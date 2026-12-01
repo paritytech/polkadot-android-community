@@ -22,12 +22,13 @@ class PasskeyOptionsBuildersTest {
     private val relyingParty = PasskeyRelyingParty(id = RP_ID, name = "Polkadot App")
 
     @Test
-    fun `a PRF passkey is discoverable, user-verified and unattested`() {
+    fun `a PRF passkey is discoverable, on this phone, user-verified and unattested`() {
         val request = encodeCreation(PasskeyCreationOptions.prfPasskey(relyingParty, USER_NAME, DISPLAY_NAME, PRF_SALT))
         val authenticatorSelection = request.objectAt("authenticatorSelection")
 
         assertEquals(RP_ID, request.objectAt("rp").stringAt("id"))
         assertEquals("required", authenticatorSelection.stringAt("residentKey"))
+        assertEquals("platform", authenticatorSelection.stringAt("authenticatorAttachment"))
         assertEquals("required", authenticatorSelection.stringAt("userVerification"))
         assertEquals("none", request.stringAt("attestation"))
     }

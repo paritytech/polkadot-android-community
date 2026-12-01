@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.tools_passkeys_impl.domain
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PrfPasskey
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
+import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAuthenticatorAttachment
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyExtensionOutputs
 
 private const val PRF_OUTPUT_SIZE = 32
@@ -12,6 +13,14 @@ internal fun requireGooglePasswordManager(aaguidHex: String?): Result<Unit> {
     if (aaguidHex == GOOGLE_PASSWORD_MANAGER_AAGUID) return Result.success(Unit)
 
     return Result.failure(unavailableError("Expected the AAGUID $GOOGLE_PASSWORD_MANAGER_AAGUID, got $aaguidHex"))
+}
+
+// A passkey saved on another device would sync to that device's Google account, not to this phone's.
+// Play services may leave the attachment out, so only an explicit cross-platform one is refused.
+internal fun requirePlatformAuthenticator(attachment: PasskeyAuthenticatorAttachment?): Result<Unit> {
+    if (attachment != PasskeyAuthenticatorAttachment.CROSS_PLATFORM) return Result.success(Unit)
+
+    return Result.failure(unavailableError("Expected a passkey on this phone, got one on a cross-platform authenticator"))
 }
 
 internal fun prfPasskey(id: String, outputs: PasskeyExtensionOutputs): Result<PrfPasskey> {

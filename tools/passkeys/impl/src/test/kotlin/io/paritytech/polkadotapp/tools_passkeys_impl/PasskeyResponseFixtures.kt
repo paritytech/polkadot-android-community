@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.tools_passkeys_impl
 import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAttestationResponse
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAuthenticationResponse
+import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAuthenticatorAttachment
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyExtensionOutputs
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyPrfOutputs
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyPrfValues
@@ -20,8 +21,9 @@ internal val GPM_AAGUID = "ea9b8d664d011d213ce4b6b48cb575d4".fromHex()
 internal fun registrationResponse(
     response: PasskeyAttestationResponse,
     prfOutput: ByteArray?,
+    attachment: PasskeyAuthenticatorAttachment?,
 ): PasskeyRegistrationResponse {
-    return PasskeyRegistrationResponse(CREDENTIAL_ID, response, extensionOutputs(prfOutput))
+    return PasskeyRegistrationResponse(CREDENTIAL_ID, response, attachment, extensionOutputs(prfOutput))
 }
 
 internal fun authenticationResponse(id: String, prfOutput: ByteArray?): PasskeyAuthenticationResponse {

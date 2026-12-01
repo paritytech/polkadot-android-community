@@ -12,7 +12,7 @@ class PasskeyResponsesDecodingTest {
     @Test
     fun `registration response decodes its id, authenticator data and PRF output`() {
         val responseJson = """
-            {"id":"Y3JlZA","rawId":"Y3JlZA","type":"public-key",
+            {"id":"Y3JlZA","rawId":"Y3JlZA","type":"public-key","authenticatorAttachment":"cross-platform",
             "response":{"clientDataJSON":"e30","authenticatorData":"AQID","transports":["internal"]},
             "clientExtensionResults":{"prf":{"enabled":true,"results":{"first":"-_8"}}}}
         """
@@ -22,6 +22,7 @@ class PasskeyResponsesDecodingTest {
         assertEquals("Y3JlZA", response.id)
         assertArrayEquals(byteArrayOf(1, 2, 3), response.response.authenticatorData)
         assertNull(response.response.attestationObject)
+        assertEquals(PasskeyAuthenticatorAttachment.CROSS_PLATFORM, response.authenticatorAttachment)
         assertArrayEquals(PRF_OUTPUT, response.clientExtensionResults.prf?.results?.first)
     }
 

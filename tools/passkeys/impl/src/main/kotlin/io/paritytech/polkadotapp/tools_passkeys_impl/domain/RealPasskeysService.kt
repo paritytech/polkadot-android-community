@@ -111,10 +111,14 @@ internal class RealPasskeysService @Inject constructor(
     }
 
     private fun registeredPrfPasskey(response: PasskeyRegistrationResponse): Result<PrfPasskey> {
-        return attestationReader.aaguidHex(response.response)
-            .mapError { PasskeyError.Unavailable(it) }
+        return requirePlatformAuthenticator(response.authenticatorAttachment)
+            .flatMap { registeredAaguidHex(response) }
             .flatMap(::requireGooglePasswordManager)
             .flatMap { prfPasskey(response.id, response.clientExtensionResults) }
+    }
+
+    private fun registeredAaguidHex(response: PasskeyRegistrationResponse): Result<String?> {
+        return attestationReader.aaguidHex(response.response).mapError { PasskeyError.Unavailable(it) }
     }
 
     private fun assertedPrfPasskey(response: PasskeyAuthenticationResponse): Result<PrfPasskey> {
