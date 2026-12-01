@@ -19,7 +19,7 @@ class PasskeyOptionsEncodingTest {
             "pubKeyCredParams":[{"type":"public-key","alg":-7}],
             "timeout":60000,
             "attestation":"none",
-            "authenticatorSelection":{"residentKey":"required","userVerification":"preferred"},
+            "authenticatorSelection":{"residentKey":"required","userVerification":"preferred","authenticatorAttachment":"platform"},
             "extensions":{"prf":{"eval":{"first":"BAUG"}}}}
         """
         assertJsonEquals(expected, encoded)
@@ -62,6 +62,7 @@ class PasskeyOptionsEncodingTest {
         authenticatorSelection = PasskeyAuthenticatorSelection(
             residentKey = PasskeyRequirement.REQUIRED,
             userVerification = PasskeyRequirement.PREFERRED,
+            authenticatorAttachment = PasskeyAuthenticatorAttachment.PLATFORM,
         ),
         extensions = prfExtension(),
     )

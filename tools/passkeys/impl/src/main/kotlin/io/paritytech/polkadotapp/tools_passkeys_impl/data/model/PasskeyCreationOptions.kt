@@ -34,6 +34,7 @@ class PasskeyCredentialParameters(val type: PasskeyCredentialType, val alg: Int)
 class PasskeyAuthenticatorSelection(
     val residentKey: PasskeyRequirement,
     val userVerification: PasskeyRequirement,
+    val authenticatorAttachment: PasskeyAuthenticatorAttachment,
 )
 
 @Serializable
@@ -42,7 +43,7 @@ enum class PasskeyAttestation {
     NONE,
 }
 
-/** A discoverable, user-verified passkey for [userName], named [displayName], that evaluates PRF for [prfSalt] on creation. */
+/** A discoverable, user-verified passkey on this phone for [userName], named [displayName], that evaluates PRF for [prfSalt] on creation. */
 fun PasskeyCreationOptions.Companion.prfPasskey(
     rp: PasskeyRelyingParty,
     userName: String,
@@ -58,6 +59,7 @@ fun PasskeyCreationOptions.Companion.prfPasskey(
     authenticatorSelection = PasskeyAuthenticatorSelection(
         residentKey = PasskeyRequirement.REQUIRED,
         userVerification = PasskeyRequirement.REQUIRED,
+        authenticatorAttachment = PasskeyAuthenticatorAttachment.PLATFORM,
     ),
     extensions = PasskeyExtensionInputs.prf(prfSalt),
 )

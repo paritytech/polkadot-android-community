@@ -12,6 +12,7 @@ import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import io.paritytech.polkadotapp.tools_passkeys_impl.CREDENTIAL_ID
+import io.paritytech.polkadotapp.tools_passkeys_impl.FLAG_USER_VERIFIED
 import io.paritytech.polkadotapp.tools_passkeys_impl.GPM_AAGUID
 import io.paritytech.polkadotapp.tools_passkeys_impl.authenticationResponse
 import io.paritytech.polkadotapp.tools_passkeys_impl.authenticatorDataResponse
@@ -21,6 +22,7 @@ import io.paritytech.polkadotapp.tools_passkeys_impl.data.PasskeyAttestationRead
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.PasskeyCredentialManager
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.PasskeyFido2Registration
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.createAttestationCbor
+import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyAuthenticatorAttachment
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyCreationOptions
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyRequestOptions
 import io.paritytech.polkadotapp.tools_passkeys_impl.registrationResponse
@@ -66,6 +68,25 @@ class RealPasskeysServiceTest {
     @Test
     fun `registration by another passkey provider is unavailable`() = runTest {
         withRegistration("d548826e79b4db40a3d811116f7e8349".fromHex())
+
+        val error = service().registerPrfPasskey(PASSKEY_USER_NAME, PASSKEY_DISPLAY_NAME, PRF_SALT).exceptionOrNull()
+
+        assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
+    }
+
+    @Test
+    fun `a passkey that cannot sync is unavailable`() = runTest {
+        val response = registrationResponse(authenticatorDataResponse(GPM_AAGUID, flags = FLAG_USER_VERIFIED), prfOutput, null)
+        coEvery { fido2Registration.register(any()) } returns Result.success(response)
+
+        val error = service().registerPrfPasskey(PASSKEY_USER_NAME, PASSKEY_DISPLAY_NAME, PRF_SALT).exceptionOrNull()
+
+        assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
+    }
+
+    @Test
+    fun `a passkey saved on another device is unavailable`() = runTest {
+        withRegistration(GPM_AAGUID, PasskeyAuthenticatorAttachment.CROSS_PLATFORM)
 
         val error = service().registerPrfPasskey(PASSKEY_USER_NAME, PASSKEY_DISPLAY_NAME, PRF_SALT).exceptionOrNull()
 
@@ -200,8 +221,11 @@ class RealPasskeysServiceTest {
         attestationReader = PasskeyAttestationReader(createAttestationCbor()),
     )
 
-    private fun withRegistration(aaguid: ByteArray) {
-        val response = registrationResponse(authenticatorDataResponse(aaguid), prfOutput)
+    private fun withRegistration(
+        aaguid: ByteArray,
+        attachment: PasskeyAuthenticatorAttachment? = PasskeyAuthenticatorAttachment.PLATFORM,
+    ) {
+        val response = registrationResponse(authenticatorDataResponse(aaguid), prfOutput, attachment)
         coEvery { fido2Registration.register(any()) } returns Result.success(response)
     }
 
