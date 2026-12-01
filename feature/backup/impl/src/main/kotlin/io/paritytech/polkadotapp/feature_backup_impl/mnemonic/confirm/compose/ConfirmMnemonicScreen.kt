@@ -1,11 +1,13 @@
 package io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.compose
 
+import android.icu.text.MessageFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,14 +95,23 @@ private fun ConfirmPhraseButton(confirmationState: ConfirmationState, inProgress
 }
 
 @Composable
-private fun ConfirmationState.promptTitle(): String {
-    val ordinals = stringArrayResource(RCommon.array.confirm_phrase_word_ordinals)
-    val nextOrdinal = ordinals.getOrElse(placedCount) { (placedCount + 1).toString() }
+private fun ConfirmationState.promptTitle(): String = when {
+    isComplete -> stringResource(RCommon.string.confirm_phrase_all_placed_title)
+    placedCount == 0 -> stringResource(RCommon.string.confirm_phrase_first_word_title)
+    else -> nextWordTitle(position = placedCount + 1)
+}
 
-    return when {
-        isComplete -> stringResource(RCommon.string.confirm_phrase_all_placed_title)
-        placedCount == 0 -> stringResource(RCommon.string.confirm_phrase_first_word_title)
-        else -> stringResource(RCommon.string.confirm_phrase_next_word_title, nextOrdinal)
+// The title is an ICU selectordinal pattern, so each locale writes its own ordinal ("6th").
+@Composable
+private fun nextWordTitle(position: Int): String {
+    val titlePattern = stringResource(RCommon.string.confirm_phrase_next_word_title)
+    val locale = LocalConfiguration.current.locales[0]
+
+    return remember(titlePattern, locale, position) {
+        val titleFormat = MessageFormat(titlePattern, locale)
+        val formatArguments = arrayOf<Any>(position)
+
+        titleFormat.format(formatArguments)
     }
 }
 
