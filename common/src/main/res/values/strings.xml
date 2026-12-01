@@ -118,6 +118,41 @@
     <string name="write_down_phrase_title">Your 12 words</string>
     <string name="write_down_phrase_description">On paper, in this order, they bring your wallet back. Anyone with these words has full access to it.</string>
     <string name="write_down_phrase_done_action">I\'ve written them down</string>
+    <string name="confirm_phrase_first_word_title">Which word comes first?</string>
+    <string name="confirm_phrase_next_word_title">Which word is %1$s?</string>
+    <string name="confirm_phrase_all_placed_title">Check the order</string>
+    <string name="confirm_phrase_placed_count">%1$d of %2$d placed</string>
+    <string name="confirm_phrase_put_back_hint">Tapping a placed word puts it back.</string>
+    <plurals name="confirm_phrase_words_to_go">
+        <item quantity="one">%d word to go</item>
+        <item quantity="other">%d words to go</item>
+    </plurals>
+    <string-array name="confirm_phrase_word_ordinals">
+        <item>1st</item>
+        <item>2nd</item>
+        <item>3rd</item>
+        <item>4th</item>
+        <item>5th</item>
+        <item>6th</item>
+        <item>7th</item>
+        <item>8th</item>
+        <item>9th</item>
+        <item>10th</item>
+        <item>11th</item>
+        <item>12th</item>
+        <item>13th</item>
+        <item>14th</item>
+        <item>15th</item>
+        <item>16th</item>
+        <item>17th</item>
+        <item>18th</item>
+        <item>19th</item>
+        <item>20th</item>
+        <item>21st</item>
+        <item>22nd</item>
+        <item>23rd</item>
+        <item>24th</item>
+    </string-array>
     <string name="phrase_written_down_action">I\'ve written it down</string>
     <string name="backup_error_wrong_mnemonic">Those words don\'t match your recovery phrase. Try again.</string>
     <string name="backup_error_authentication_failed">Couldn\'t confirm it\'s you. Try again.</string>
@@ -178,8 +213,6 @@
 
     <string name="manual_backup_write_down_title">Write Down Your\nrecovery phrase</string>
     <string name="manual_backup_write_down_description">Never share the recovery phrase.</string>
-    <string name="manual_backup_confirm_title">Confirm your\nrecovery phrase</string>
-    <string name="manual_backup_confirm_description">Tap on the words below</string>
     <string name="manual_backup_confirm_reveal_action_title">Tap to reveal</string>
     <string name="manual_backup_confirm_reveal_action_description">Make sure no one can see your screen and do not take a screenshot</string>
     <string name="manual_backup_confirm_warning">Keep your recovery phrase stored in a safe place and never share it with anyone</string>
