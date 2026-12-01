@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_products_impl.domain.paymentRequest
 import io.paritytech.polkadotapp.chains.network.binding.Balance
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.flatMap
+import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.mapErrorInstance
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentError
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentKey
@@ -12,6 +13,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.Paym
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.CoinageBalance
 import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.CoinageRecyclingStrategySettings
 import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.RecyclingStrategyType
+import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.PaymentAuthenticationUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.TotalBalanceUseCase
 import io.paritytech.polkadotapp.feature_products_api.model.ProductId
 import io.paritytech.polkadotapp.feature_products_impl.domain.permissions.ProductPermissionGuard
@@ -49,6 +51,7 @@ class RealRequestPaymentUseCase @Inject constructor(
     private val recyclingStrategySettings: CoinageRecyclingStrategySettings,
     private val paymentRequestContextHolder: PaymentRequestContextHolder,
     private val productsRouter: ProductsRouter,
+    private val paymentAuthenticationUseCase: PaymentAuthenticationUseCase,
 ) : RequestPaymentUseCase {
     override suspend fun requestPayment(
         productId: ProductId,
@@ -75,14 +78,22 @@ class RealRequestPaymentUseCase @Inject constructor(
         if (balance.spendableByProducts() < amount) return Result.failure(insufficientBalanceError(productId))
 
         return privacyWarningNeeded(amount).flatMap { warn ->
-            val steps = buildList {
-                if (productId !in whitelistedProductsProvider.whitelistedProducts()) add(PaymentRequestStep.Confirm)
-                if (warn) add(PaymentRequestStep.PrivacyWarning)
-            }
-
-            prompt(productId, amount, steps)
+            confirm(productId, amount)
+                .flatMap { authenticateDeviceOwner(amount) }
+                .flatMap { if (warn) prompt(productId, amount, PaymentRequestStep.PrivacyWarning) else Result.success(Unit) }
         }
     }
+
+    private suspend fun confirm(productId: ProductId, amount: Balance): Result<Unit> =
+        if (productId in whitelistedProductsProvider.whitelistedProducts()) {
+            Result.success(Unit)
+        } else {
+            prompt(productId, amount, PaymentRequestStep.Confirm)
+        }
+
+    private suspend fun authenticateDeviceOwner(amount: Balance): Result<Unit> =
+        paymentAuthenticationUseCase.authenticateIfRequired(amount)
+            .mapError { PaymentRequestError.Rejected() }
 
     private suspend fun privacyWarningNeeded(amount: Balance): Result<Boolean> {
         if (recyclingStrategySettings.getStrategy() == RecyclingStrategyType.MIN_PRIVACY) return Result.success(false)
@@ -90,12 +101,14 @@ class RealRequestPaymentUseCase @Inject constructor(
         return externalPaymentPlanner.canPayPrivately(amount).map { !it }
     }
 
-    private suspend fun prompt(productId: ProductId, amount: Balance, steps: List<PaymentRequestStep>): Result<Unit> {
-        if (steps.isEmpty()) return Result.success(Unit)
-
-        val context = PaymentRequestContext(productId = productId, amount = amount, steps = steps)
+    private suspend fun prompt(productId: ProductId, amount: Balance, step: PaymentRequestStep): Result<Unit> {
+        val context = PaymentRequestContext(productId = productId, amount = amount, step = step)
         paymentRequestContextHolder.set(context)
-        productsRouter.openPaymentRequestPrompt()
+
+        if (!productsRouter.openPaymentRequestPrompt()) {
+            paymentRequestContextHolder.clear(context)
+            return Result.failure(PaymentRequestError.Rejected())
+        }
 
         return when (context.awaitDecision()) {
             PaymentRequestContext.Decision.Approved -> Result.success(Unit)

@@ -14,7 +14,9 @@ interface ProductsRouter : ReturnableRouter, SigningRouter {
     fun openProductChat(productId: ProductId)
     fun openChat(chatId: ChatId)
     suspend fun openPermissionPrompt()
-    suspend fun openPaymentRequestPrompt()
+
+    /** False when the sheet could not be shown, for example after the activity saved its state. */
+    suspend fun openPaymentRequestPrompt(): Boolean
     suspend fun openTopUpRequestPrompt()
     suspend fun openResourceAllocationRequestPrompt()
     suspend fun openCrossProductProofPrompt()

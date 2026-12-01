@@ -12,7 +12,6 @@ import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerifi
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_settings_impl.SettingsRouter
 import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.BackupStatusInteractor
-import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.error.AuthenticationFailedPresentationError
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.error.PasskeyCheckFailedPresentationError
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusUiState
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.PasskeyCheckUiState
@@ -53,8 +52,7 @@ class BackupStatusViewModel @Inject constructor(
 
     fun onShowMnemonic() = launchUnit {
         interactor.performOneTimeAuthentication()
-            .onSuccess { router.openMnemonic() }
-            .onFailure { showPresentationError(AuthenticationFailedPresentationError(it)) }
+            .onAuthenticated { router.openMnemonic() }
     }
 
     fun onCheckPasskey() {
