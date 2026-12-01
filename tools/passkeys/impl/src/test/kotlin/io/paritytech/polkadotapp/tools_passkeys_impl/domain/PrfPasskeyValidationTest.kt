@@ -29,11 +29,6 @@ class PrfPasskeyValidationTest {
     }
 
     @Test
-    fun `a missing AAGUID is unavailable`() {
-        assertUnavailable(requireGooglePasswordManager(null))
-    }
-
-    @Test
     fun `a synced, user-verified Google Password Manager passkey is accepted`() {
         val authenticator = gpmAuthenticator(SYNCED_PASSKEY_FLAGS)
 

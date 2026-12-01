@@ -33,7 +33,7 @@ private fun requireBackupEligible(flags: AuthenticatorFlags): Result<Unit> {
     return Result.failure(unavailableError("Expected the backup-eligible flag, got authenticator flags ${flags.hex}"))
 }
 
-internal fun requireGooglePasswordManager(aaguidHex: String?): Result<Unit> {
+internal fun requireGooglePasswordManager(aaguidHex: String): Result<Unit> {
     if (aaguidHex == GOOGLE_PASSWORD_MANAGER_AAGUID) return Result.success(Unit)
 
     return Result.failure(unavailableError("Expected the AAGUID $GOOGLE_PASSWORD_MANAGER_AAGUID, got $aaguidHex"))
