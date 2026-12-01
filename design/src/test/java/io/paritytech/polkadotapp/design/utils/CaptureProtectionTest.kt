@@ -24,15 +24,52 @@ class CaptureProtectionTest {
     }
 
     @Test
+    fun `keeps the secure flag when another protected screen is still shown`() {
+        window.retainCaptureProtection()
+        window.retainCaptureProtection()
+        window.releaseCaptureProtection()
+
+        verifySecureFlagCleared(count = 0)
+    }
+
+    @Test
     fun `adds and clears the secure flag when overlays are hidden on the same window`() {
+        releaseCaptureProtectionInsideOverlayHiding()
+
+        verifySecureFlagAdded(count = 1)
+        verifySecureFlagCleared(count = 1)
+    }
+
+    @Test
+    fun `shows overlays again when a protected screen on the same window was removed first`() {
+        releaseCaptureProtectionInsideOverlayHiding()
+
+        verifyOverlaysShown(count = 1)
+    }
+
+    @Test
+    fun `adds and clears the secure flag when a sensitive screen hides from capture`() {
+        window.retainSensitiveProtections(hideFromCapture = true)
+        window.releaseSensitiveProtections(hideFromCapture = true)
+
+        verifySecureFlagAdded(count = 1)
+        verifySecureFlagCleared(count = 1)
+    }
+
+    @Test
+    fun `leaves the secure flag alone when a sensitive screen does not hide from capture`() {
+        window.retainSensitiveProtections(hideFromCapture = false)
+        window.releaseSensitiveProtections(hideFromCapture = false)
+
+        verifySecureFlagAdded(count = 0)
+        verifySecureFlagCleared(count = 0)
+    }
+
+    private fun releaseCaptureProtectionInsideOverlayHiding() {
         window.retainOverlayHiding()
         window.retainCaptureProtection()
         window.releaseCaptureProtection()
         window.releaseOverlayHiding()
-
-        verifySecureFlagAdded(count = 1)
-        verifySecureFlagCleared(count = 1)
-        verifyOverlaysShown(count = 1)
     }
 
     private fun verifySecureFlagAdded(count: Int) {

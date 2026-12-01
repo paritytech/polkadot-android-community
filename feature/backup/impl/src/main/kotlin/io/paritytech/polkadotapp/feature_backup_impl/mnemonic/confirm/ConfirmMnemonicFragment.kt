@@ -5,7 +5,6 @@ import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.common.presentation.screens.BaseComposeFragment
 import io.paritytech.polkadotapp.common.utils.toPayloadBundle
-import io.paritytech.polkadotapp.design.utils.ScreenCaptureProtectionEffect
 import io.paritytech.polkadotapp.design.utils.SensitiveScreenEffect
 import io.paritytech.polkadotapp.feature_backup_api.mnemonic.model.ConfirmMnemonicPayload
 import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.compose.ConfirmMnemonicScreen
@@ -16,8 +15,7 @@ class ConfirmMnemonicFragment : BaseComposeFragment<ConfirmMnemonicViewModel>() 
 
     @Composable
     override fun Screen() {
-        SensitiveScreenEffect()
-        ScreenCaptureProtectionEffect()
+        SensitiveScreenEffect(hideFromCapture = true)
         ConfirmMnemonicScreen(viewModel)
     }
 

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.common.presentation.screens.BaseComposeFragment
-import io.paritytech.polkadotapp.design.utils.ScreenCaptureProtectionEffect
 import io.paritytech.polkadotapp.design.utils.SensitiveScreenEffect
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.compose.WriteDownPhraseScreen
 
@@ -14,8 +13,7 @@ class WriteDownPhraseFragment : BaseComposeFragment<WriteDownPhraseViewModel>() 
 
     @Composable
     override fun Screen() {
-        SensitiveScreenEffect()
-        ScreenCaptureProtectionEffect()
+        SensitiveScreenEffect(hideFromCapture = true)
         WriteDownPhraseScreen(viewModel)
     }
 }

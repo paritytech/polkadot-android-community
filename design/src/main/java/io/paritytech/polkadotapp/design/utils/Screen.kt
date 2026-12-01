@@ -52,7 +52,7 @@ private const val UNPROTECTED_SCREEN_MESSAGE = "LocalView parent is not a ViewGr
 private const val UNPROTECTED_CAPTURE_MESSAGE = "No activity window, the screen is not protected from capture"
 
 @Composable
-fun SensitiveScreenEffect() {
+fun SensitiveScreenEffect(hideFromCapture: Boolean = false) {
     // AndroidComposeView never runs onFilterTouchEventForSecurity, so the flag goes on the view above it.
     val hostView = LocalView.current.parent as? ViewGroup
 
@@ -75,29 +75,14 @@ fun SensitiveScreenEffect() {
 
     val window = LocalActivity.current?.window
 
-    if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        DisposableEffect(window) {
-            window.retainOverlayHiding()
-
-            onDispose {
-                window.releaseOverlayHiding()
-            }
-        }
-    }
-}
-
-@Composable
-fun ScreenCaptureProtectionEffect() {
-    val window = LocalActivity.current?.window
-
     if (window == null) {
-        ReportUnprotectedScreenEffect(UNPROTECTED_CAPTURE_MESSAGE)
+        if (hideFromCapture) ReportUnprotectedScreenEffect(UNPROTECTED_CAPTURE_MESSAGE)
     } else {
-        DisposableEffect(window) {
-            window.retainCaptureProtection()
+        DisposableEffect(window, hideFromCapture) {
+            window.retainSensitiveProtections(hideFromCapture)
 
             onDispose {
-                window.releaseCaptureProtection()
+                window.releaseSensitiveProtections(hideFromCapture)
             }
         }
     }
@@ -108,6 +93,16 @@ private fun ReportUnprotectedScreenEffect(message: String) {
     LaunchedEffect(Unit) {
         if (BuildConfig.DEBUG) error(message) else Timber.e(message)
     }
+}
+
+internal fun Window.retainSensitiveProtections(hideFromCapture: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) retainOverlayHiding()
+    if (hideFromCapture) retainCaptureProtection()
+}
+
+internal fun Window.releaseSensitiveProtections(hideFromCapture: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) releaseOverlayHiding()
+    if (hideFromCapture) releaseCaptureProtection()
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
