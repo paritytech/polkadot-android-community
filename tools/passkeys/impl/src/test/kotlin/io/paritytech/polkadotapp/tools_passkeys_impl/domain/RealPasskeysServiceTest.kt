@@ -12,6 +12,7 @@ import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyExistenceCheck
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.PasskeyId
 import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 import io.paritytech.polkadotapp.tools_passkeys_impl.CREDENTIAL_ID
+import io.paritytech.polkadotapp.tools_passkeys_impl.FLAG_USER_VERIFIED
 import io.paritytech.polkadotapp.tools_passkeys_impl.GPM_AAGUID
 import io.paritytech.polkadotapp.tools_passkeys_impl.authenticationResponse
 import io.paritytech.polkadotapp.tools_passkeys_impl.authenticatorDataResponse
@@ -67,6 +68,16 @@ class RealPasskeysServiceTest {
     @Test
     fun `registration by another passkey provider is unavailable`() = runTest {
         withRegistration("d548826e79b4db40a3d811116f7e8349".fromHex())
+
+        val error = service().registerPrfPasskey(PASSKEY_USER_NAME, PASSKEY_DISPLAY_NAME, PRF_SALT).exceptionOrNull()
+
+        assertTrue("Expected PasskeyError.Unavailable, got $error", error is PasskeyError.Unavailable)
+    }
+
+    @Test
+    fun `a passkey that cannot sync is unavailable`() = runTest {
+        val response = registrationResponse(authenticatorDataResponse(GPM_AAGUID, flags = FLAG_USER_VERIFIED), prfOutput, null)
+        coEvery { fido2Registration.register(any()) } returns Result.success(response)
 
         val error = service().registerPrfPasskey(PASSKEY_USER_NAME, PASSKEY_DISPLAY_NAME, PRF_SALT).exceptionOrNull()
 
