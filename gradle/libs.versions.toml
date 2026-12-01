@@ -120,8 +120,8 @@ blurhash = { group = "com.vanniktech", name = "blurhash", version.ref = "blurhas
 coil-kt = { group = "io.coil-kt", name = "coil", version.ref = "coil" }
 coil-svg = { group = "io.coil-kt", name = "coil-svg", version.ref = "coil" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
-telephoto-zoomable-image-coil = { group = "me.saket.telephoto", name = "zoomable-image-coil", version.ref = "telephoto" }
 coil-video = { group = "io.coil-kt", name = "coil-video", version.ref = "coil" }
+telephoto-zoomable-image-coil = { group = "me.saket.telephoto", name = "zoomable-image-coil", version.ref = "telephoto" }
 
 google-android-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 google-gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }

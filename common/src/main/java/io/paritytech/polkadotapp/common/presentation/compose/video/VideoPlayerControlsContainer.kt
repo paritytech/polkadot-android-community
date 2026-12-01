@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -38,6 +39,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.compose.indicators.TimeText
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
+import io.paritytech.polkadotapp.common.R
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.VideoPause
@@ -49,7 +51,7 @@ import kotlinx.coroutines.delay
 
 private const val ControlsVisibilityDelayMillis = 3000L
 
-private val VideoAudioAttributes = AudioAttributes.Builder()
+private val VIDEO_AUDIO_ATTRIBUTES = AudioAttributes.Builder()
     .setUsage(C.USAGE_MEDIA)
     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
     .build()
@@ -78,7 +80,6 @@ fun VideoPlayerControlsContainer(
     }
 
     val controlsAlpha by animateFloatAsState(
-        // Starts hidden while there is no player yet, so the controls fade in once it is attached.
         targetValue = if (controlsShown && player != null) 1f else 0f,
         label = "controlsAlpha"
     )
@@ -140,7 +141,11 @@ fun VideoPlayerControlsContainer(
                     TimeText(player = player) {
                         NovaText(
                             modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.small),
-                            text = "${getStringForTime(currentPositionMs)} / ${getStringForTime(durationMs)}",
+                            text = stringResource(
+                                R.string.video_player_position_duration,
+                                getStringForTime(currentPositionMs),
+                                getStringForTime(durationMs)
+                            ),
                             style = PolkadotTheme.typography.caption.medium.copy(fontFeatureSettings = "tnum"),
                             color = PolkadotTheme.colors.fg.primary
                         )
@@ -176,9 +181,10 @@ fun rememberExoPlayer(
 ): ExoPlayer {
     val context = LocalContext.current
     val player = remember {
+        val handleAudioFocus = true
+
         ExoPlayer.Builder(context)
-            // Takes audio focus, so other apps' audio pauses instead of playing over the video.
-            .setAudioAttributes(VideoAudioAttributes, true)
+            .setAudioAttributes(VIDEO_AUDIO_ATTRIBUTES, handleAudioFocus)
             .build()
     }
 

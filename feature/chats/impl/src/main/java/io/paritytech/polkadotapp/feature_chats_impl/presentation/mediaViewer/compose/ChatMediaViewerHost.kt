@@ -30,19 +30,26 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.paritytech.polkadotapp.common.presentation.notification.rememberAppNotifier
+import io.paritytech.polkadotapp.common.presentation.screens.ObserveViewModelEvents
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageUiModel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.ChatBubbleCorners
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerContract
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerViewModel
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.ChatMediaViewerOverlay
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.FollowDeviceRotationEffect
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.SystemBarsVisibilityEffect
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.fitAspectRatio
 
 private const val MEDIA_FADE_DURATION_MS = 300
 private const val MEDIA_MORPH_STIFFNESS = Spring.StiffnessMediumLow
 private const val MEDIA_PROGRESS_VISIBILITY_THRESHOLD = 0.001f
 
-// Critically damped springs: the media lands without overshoot, Compose can carry a release velocity into the morph,
-// and the corner progress shares the spring with the bounds so the corners finish exactly when the size does.
-private val MediaBoundsTransform = BoundsTransform { _, _ ->
+// The corner progress shares this spring with the bounds, so the corners finish exactly when the size does.
+private val MEDIA_BOUNDS_TRANSFORM = BoundsTransform { _, _ ->
     spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = MEDIA_MORPH_STIFFNESS,
@@ -50,29 +57,37 @@ private val MediaBoundsTransform = BoundsTransform { _, _ ->
     )
 }
 
-private val MediaProgressSpring = spring(
+private val MEDIA_PROGRESS_SPRING = spring(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = MEDIA_MORPH_STIFFNESS,
     visibilityThreshold = MEDIA_PROGRESS_VISIBILITY_THRESHOLD
 )
 
-class ChatMediaViewerLink(
+internal class ChatMediaViewerLink(
     val sharedTransitionScope: SharedTransitionScope,
     val viewedMessageId: ChatMessageId?,
     val morphingMessageId: ChatMessageId?,
-    // How much of the bubble's rounding to apply while the media morphs; null when nothing is morphing.
     val cornerScale: () -> Float?,
     val open: (ChatMessageUiModel.Multimedia, ChatBubbleCorners) -> Unit
 )
 
-val LocalChatMediaViewer = compositionLocalOf<ChatMediaViewerLink?> { null }
+internal val LocalChatMediaViewer = compositionLocalOf<ChatMediaViewerLink?> { null }
 
-fun chatMediaMemoryCacheKey(image: Uri): String = "chat_media_preview:$image"
+internal fun chatMediaMemoryCacheKey(image: Uri): String = "chat_media_preview:$image"
 
-private class MorphingMedia(val messageId: ChatMessageId, val corners: ChatBubbleCorners)
+private data class MorphingMedia(val messageId: ChatMessageId, val corners: ChatBubbleCorners)
 
 @Composable
-fun ChatMediaViewerHost(
+internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
+    val viewModel = hiltViewModel<ChatMediaViewerViewModel>()
+
+    ObserveViewModelEvents(viewModel, rememberAppNotifier())
+
+    ChatMediaViewerLayout(contract = viewModel, content = content)
+}
+
+@Composable
+private fun ChatMediaViewerLayout(
     contract: ChatMediaViewerContract,
     content: @Composable () -> Unit
 ) {
@@ -82,8 +97,8 @@ fun ChatMediaViewerHost(
 
     val openProgress = animateFloatAsState(
         targetValue = if (state != null) 1f else 0f,
-        animationSpec = MediaProgressSpring,
-        label = "chat_media_viewer_open_progress"
+        animationSpec = MEDIA_PROGRESS_SPRING,
+        label = "ChatMediaViewerOpenProgress"
     )
 
     SharedTransitionLayout {
@@ -98,7 +113,7 @@ fun ChatMediaViewerHost(
                 cornerScale = cornerScale,
                 open = { message, corners ->
                     morphingMedia = MorphingMedia(message.id, corners)
-                    contract.open(message)
+                    contract.onMediaClick(message)
                 }
             )
         }
@@ -108,8 +123,7 @@ fun ChatMediaViewerHost(
                 content()
             }
 
-            // Fixed full size and no SizeTransform: otherwise the closed (empty) state measures 0x0 and the
-            // viewer background grows out of and shrinks into the top-left corner.
+            // Without a fixed size the closed (empty) state measures 0x0 and the background grows out of the top-left corner.
             AnimatedContent(
                 modifier = Modifier.fillMaxSize(),
                 targetState = state,
@@ -118,7 +132,7 @@ fun ChatMediaViewerHost(
                     val fade = tween<Float>(durationMillis = MEDIA_FADE_DURATION_MS)
                     (fadeIn(fade) togetherWith fadeOut(fade)) using null
                 },
-                label = "chat_media_viewer"
+                label = "ChatMediaViewer"
             ) { viewerState ->
                 if (viewerState != null) {
                     val sharedContentState = rememberSharedContentState(chatMediaSharedKey(viewerState.messageId))
@@ -130,12 +144,12 @@ fun ChatMediaViewerHost(
                         mediaModifier = Modifier.sharedElement(
                             sharedContentState = sharedContentState,
                             animatedVisibilityScope = this@AnimatedContent,
-                            boundsTransform = MediaBoundsTransform
+                            boundsTransform = MEDIA_BOUNDS_TRANSFORM
                         ),
                         mediaCornerShape = { corners?.let { cornerScale()?.let(it::toShape) } },
                         isMediaMorphing = { isTransitionActive },
                         isOpen = state?.messageId == viewerState.messageId,
-                        onMediaTap = contract::onMediaTap,
+                        onViewerClick = contract::onViewerClick,
                         onControlsVisibilityChange = contract::onControlsVisibilityChange,
                         onBackClick = contract::onCloseClick,
                         onDragDismiss = { velocity ->
@@ -159,7 +173,7 @@ fun ChatMediaViewerHost(
 }
 
 @Composable
-fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: ChatBubbleCorners): Modifier {
+internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: ChatBubbleCorners): Modifier {
     val link = LocalChatMediaViewer.current
 
     return if (link == null) {
@@ -170,7 +184,7 @@ fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: ChatBubbl
                 .sharedElementWithCallerManagedVisibility(
                     sharedContentState = rememberSharedContentState(chatMediaSharedKey(messageId)),
                     visible = link.viewedMessageId != messageId,
-                    boundsTransform = MediaBoundsTransform
+                    boundsTransform = MEDIA_BOUNDS_TRANSFORM
                 )
                 .mediaCornerClip(
                     shape = { link.cornerScale()?.takeIf { link.morphingMessageId == messageId }?.let(corners::toShape) }
@@ -179,8 +193,7 @@ fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: ChatBubbl
     }
 }
 
-// Clips the media's visible rect: the whole bounds, or the letterboxed rect when the media is fitted to an aspect ratio.
-// Applied inside the shared element, so it is part of what is drawn while the media flies between bubble and viewer.
+// Applied inside the shared element so the clip is part of what is drawn while the media flies between bubble and viewer.
 internal fun Modifier.mediaCornerClip(
     shape: () -> Shape?,
     aspectRatio: () -> Float? = { null }

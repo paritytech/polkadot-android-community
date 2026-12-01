@@ -189,8 +189,6 @@ fun MultimediaMessage(
     }
 }
 
-// The media sits flush with the bubble's edges, so it shares the bubble's corners except where a reply preview
-// above or a caption below borders it.
 private fun ChatBubbleCorners.forMedia(hasReplyAbove: Boolean, hasCaptionBelow: Boolean) = copy(
     topStart = if (hasReplyAbove) 0.dp else topStart,
     topEnd = if (hasReplyAbove) 0.dp else topEnd,

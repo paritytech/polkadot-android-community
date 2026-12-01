@@ -42,3 +42,7 @@ class FileTooLargePresentationError(
 class BusyInAnotherChatPresentationError :
     PresentationThrowable(cause = null),
     PresentationError by StringResPresentationError(RCommon.string.chat_call_busy_in_another_chat)
+
+class SaveToGalleryFailedPresentationError(cause: Throwable) :
+    PresentationThrowable(cause),
+    PresentationError by StringResPresentationError(RCommon.string.chat_media_viewer_save_failed)

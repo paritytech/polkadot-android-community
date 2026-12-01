@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose
+package io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components
 
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Velocity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -39,6 +40,8 @@ import coil.imageLoader
 import coil.memory.MemoryCache
 import coil.request.ImageRequest
 import io.paritytech.polkadotapp.common.presentation.compose.video.VideoPlayerControlsContainer
+import io.paritytech.polkadotapp.design.components.avatar.AvatarUiModel
+import io.paritytech.polkadotapp.design.components.avatar.Mock
 import io.paritytech.polkadotapp.design.components.avatar.PolkadotAvatar
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.Download
@@ -49,7 +52,9 @@ import io.paritytech.polkadotapp.design.components.topbar.PolkadotTopBar
 import io.paritytech.polkadotapp.design.components.topbar.rememberTopBarAction
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.design.utils.KeepScreenOn
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerUiState
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.chatMediaMemoryCacheKey
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.mediaCornerClip
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.models.ChatMediaViewerUiState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -68,20 +73,21 @@ private const val TOP_BAR_BACKGROUND_ALPHA = 0.85f
 private const val PINCH_TO_CLOSE_ZOOM = 0.8f
 
 // Below the minimum the photo follows the fingers 1:1 instead of rubber-banding, so pinching it smaller reads as closing.
-private val MediaZoomSpec = ZoomSpec(
+private val MEDIA_ZOOM_SPEC = ZoomSpec(
     maximum = ZoomLimit(factor = 2f, overzoomEffect = OverzoomEffect.RubberBanding),
     minimum = ZoomLimit(factor = 1f, overzoomEffect = OverzoomEffect.NoLimits)
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChatMediaViewerOverlay(
+internal fun ChatMediaViewerOverlay(
     modifier: Modifier,
     state: ChatMediaViewerUiState,
     mediaModifier: Modifier,
     mediaCornerShape: () -> Shape?,
     isMediaMorphing: () -> Boolean,
     isOpen: Boolean,
-    onMediaTap: () -> Unit,
+    onViewerClick: () -> Unit,
     onControlsVisibilityChange: (Boolean) -> Unit,
     onBackClick: () -> Unit,
     onDragDismiss: (Velocity) -> Unit,
@@ -95,12 +101,11 @@ fun ChatMediaViewerOverlay(
             .placeholderMemoryCacheKey(chatMediaMemoryCacheKey(state.media))
             .build()
     }
-    // The bubble's thumbnail is already in memory, so its aspect ratio is known on the very first frame of the morph.
     val aspectRatio = state.aspectRatio ?: remember(state.media) { context.cachedPreviewAspectRatio(state.media) }
     val dismissState = rememberMediaDismissState(
         key = state.messageId,
         aspectRatio = aspectRatio,
-        fitToMedia = state.kind == ChatMediaViewerUiState.Kind.VIDEO
+        fitsMediaAtRest = state.kind == ChatMediaViewerUiState.Kind.VIDEO
     )
     val dismissibleMediaModifier = Modifier
         .mediaDismissLayout(dismissState)
@@ -125,13 +130,15 @@ fun ChatMediaViewerOverlay(
                     modifier = dismissibleMediaModifier.fillMaxSize(),
                     imageRequest = previewRequest,
                     dismissState = dismissState,
-                    onTap = onMediaTap,
+                    onTap = onViewerClick,
                     onPinchToClose = onBackClick
                 )
 
                 ChatMediaViewerUiState.Kind.VIDEO -> MediaViewerVideo(
-                    modifier = Modifier.fillMaxSize(),
-                    frameModifier = dismissibleMediaModifier,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
+                    frameModifier = dismissibleMediaModifier.fillMaxSize(),
                     media = state.media,
                     posterRequest = previewRequest,
                     dismissState = dismissState,
@@ -167,7 +174,7 @@ private fun MediaViewerImage(
     onTap: () -> Unit,
     onPinchToClose: () -> Unit
 ) {
-    val zoomableState = rememberZoomableState(zoomSpec = MediaZoomSpec)
+    val zoomableState = rememberZoomableState(zoomSpec = MEDIA_ZOOM_SPEC)
     val currentOnPinchToClose by rememberUpdatedState(onPinchToClose)
 
     LaunchedEffect(zoomableState) {
@@ -191,10 +198,7 @@ private fun MediaViewerImage(
     )
 }
 
-// Only the poster takes part in the morph: it is the bubble's own thumbnail, cropped to the video frame, so the bubble
-// "uncrops" into the full frame. The player is created once the media has landed (creating it on the tap frame stalls
-// the animation), the video surface is only shown while the media rests, and audio stops as soon as closing starts.
-@OptIn(ExperimentalLayoutApi::class)
+// Only the poster morphs; creating the player on the tap frame stalls the animation.
 @Composable
 private fun MediaViewerVideo(
     modifier: Modifier,
@@ -211,8 +215,7 @@ private fun MediaViewerVideo(
     var isPlaying by remember { mutableStateOf(false) }
 
     val player = if (hasLanded) rememberViewerPlayer(media, onVideoAspectRatio = { dismissState.aspectRatio = it }) else null
-    // Muted rather than paused: pausing brings the controls back in the middle of the close. The player is released with
-    // the overlay once the close has finished.
+    // Muted rather than paused: pausing brings the controls back in the middle of the close.
     LaunchedEffect(player, isOpen) {
         if (!isOpen) player?.volume = 0f
     }
@@ -222,12 +225,12 @@ private fun MediaViewerVideo(
     }
 
     VideoPlayerControlsContainer(
-        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
+        modifier = modifier,
         player = player,
         onPlayingChanged = { isPlaying = it },
         onControlsVisibilityChange = onControlsVisibilityChange
     ) {
-        Box(modifier = frameModifier.fillMaxSize()) {
+        Box(modifier = frameModifier) {
             NovaAsyncImage(
                 modifier = Modifier.fillMaxSize(),
                 model = posterRequest,
@@ -306,5 +309,28 @@ internal fun FollowDeviceRotationEffect() {
         onDispose {
             previousOrientation?.let { activity.requestedOrientation = it }
         }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun MediaViewerTopBarPreview() {
+    PolkadotTheme {
+        MediaViewerTopBar(
+            state = ChatMediaViewerUiState(
+                messageId = "preview",
+                media = Uri.EMPTY,
+                kind = ChatMediaViewerUiState.Kind.IMAGE,
+                aspectRatio = 1f,
+                senderName = "alice.polkadot",
+                senderAvatar = AvatarUiModel.Mock.fromName("alice.polkadot"),
+                sentDate = "Today",
+                sentTime = "16:21",
+                controlsVisible = true
+            ),
+            onBackClick = {},
+            onSaveClick = {},
+            onShareClick = {}
+        )
     }
 }

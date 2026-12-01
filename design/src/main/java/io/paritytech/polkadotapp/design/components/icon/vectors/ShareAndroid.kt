@@ -84,12 +84,6 @@ val NovaIcons.ShareAndroid: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
             quadToRelative(0f, 17f, 11.5f, 28.5f)
             reflectiveQuadTo(720f, 800f)
             close()
-            moveToRelative(0f, -600f)
-            close()
-            moveTo(240f, 480f)
-            close()
-            moveToRelative(480f, 280f)
-            close()
         }
     }.build()
 }

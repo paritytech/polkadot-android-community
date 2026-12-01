@@ -546,6 +546,7 @@
     <!-- Chat Media Viewer -->
     <string name="chat_media_viewer_date_time">%1$s, %2$s</string>
     <string name="chat_media_viewer_saved">Saved to Photos</string>
+    <string name="video_player_position_duration">%1$s / %2$s</string>
     <string name="chat_media_viewer_save_failed">Couldn\'t save to Photos</string>
 
     <!-- Chat Requests -->

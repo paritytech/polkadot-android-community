@@ -72,7 +72,7 @@ fun ChatMessageSurface(
 }
 
 @Immutable
-data class ChatBubbleCorners(
+internal data class ChatBubbleCorners(
     val topStart: Dp,
     val topEnd: Dp,
     val bottomEnd: Dp,
@@ -87,7 +87,7 @@ data class ChatBubbleCorners(
 }
 
 @Composable
-fun chatBubbleCorners(
+internal fun chatBubbleCorners(
     direction: ChatMessageUiModel.Direction,
     grouping: ChatMessageGrouping,
     style: ChatMessageSurfaceStyle

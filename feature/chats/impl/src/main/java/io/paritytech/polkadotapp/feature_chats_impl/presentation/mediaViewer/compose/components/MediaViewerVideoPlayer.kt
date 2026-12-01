@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose
+package io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components
 
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -26,11 +26,11 @@ import io.paritytech.polkadotapp.common.presentation.compose.video.rememberExoPl
 import io.paritytech.polkadotapp.common.presentation.compose.video.toDefaultMediaSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
-// If no morph starts (e.g. the bubble is not on screen to morph from), playback must not wait for one.
-private const val MORPH_START_TIMEOUT_MS = 100L
+// Without a morph to wait for (e.g. the bubble is off screen), playback must not wait either.
+private val MORPH_START_TIMEOUT = 100.milliseconds
 
-// True once the open morph has started and finished, so the player is never created while the media is in flight.
 @Composable
 internal fun rememberHasLanded(isOpen: Boolean, isMorphing: () -> Boolean): Boolean {
     var hasLanded by remember { mutableStateOf(false) }
@@ -38,7 +38,7 @@ internal fun rememberHasLanded(isOpen: Boolean, isMorphing: () -> Boolean): Bool
     val currentIsMorphing by rememberUpdatedState(isMorphing)
 
     LaunchedEffect(Unit) {
-        withTimeoutOrNull(MORPH_START_TIMEOUT_MS) {
+        withTimeoutOrNull(MORPH_START_TIMEOUT) {
             snapshotFlow { currentIsMorphing() }.first { it }
         }
         snapshotFlow { currentIsMorphing() }.first { !it }
@@ -51,7 +51,7 @@ internal fun rememberHasLanded(isOpen: Boolean, isMorphing: () -> Boolean): Bool
 @OptIn(UnstableApi::class)
 @Composable
 internal fun MediaViewerVideoFrame(player: Player) {
-    // The poster underneath stays visible until the first frame is rendered, so the switch to video is seamless.
+    // A SurfaceView is composited by the system at its final position and would flash black during the morph.
     ContentFrame(
         modifier = Modifier.fillMaxSize(),
         player = player,
