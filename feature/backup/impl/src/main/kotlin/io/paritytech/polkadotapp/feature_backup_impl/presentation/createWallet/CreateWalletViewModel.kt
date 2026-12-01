@@ -9,6 +9,7 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.Passkey
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureIdleStateOnce
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CanCreatePasskey
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CanUsePhrase
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CreatingPasskey
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.Finishing
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.Intro
@@ -48,7 +49,7 @@ class CreateWalletViewModel @Inject constructor(
     }
 
     // The failure stays, so Back from the phrase screen shows it again.
-    fun onUsePhrase() = walletState.ensureState<_, PasskeyFailed> { router.openWriteDownPhrase() }
+    fun onUsePhrase() = walletState.ensureState<_, CanUsePhrase> { router.openWriteDownPhrase() }
 
     fun onBackClick() {
         if (walletState.value.isBusy()) return

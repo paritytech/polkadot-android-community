@@ -10,8 +10,8 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.m
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailureReason
 
 fun CreateWalletState.toUiState(): CreateWalletUiState = when (this) {
-    Intro -> CreateWalletUiState.Intro(isCreating = false)
-    CreatingPasskey, Finishing -> CreateWalletUiState.Intro(isCreating = true)
+    Intro -> CreateWalletUiState.Intro
+    CreatingPasskey, Finishing -> CreateWalletUiState.WaitingForPasskey
     is PasskeyFailed -> toFailedUiState()
 }
 

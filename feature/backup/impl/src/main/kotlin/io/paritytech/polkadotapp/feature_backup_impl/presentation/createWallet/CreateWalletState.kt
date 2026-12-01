@@ -6,11 +6,13 @@ import io.paritytech.polkadotapp.tools_passkeys_api.domain.error.PasskeyError
 sealed interface CreateWalletState {
     sealed interface CanCreatePasskey : CreateWalletState
 
-    data object Intro : CanCreatePasskey
+    sealed interface CanUsePhrase : CreateWalletState
+
+    data object Intro : CanCreatePasskey, CanUsePhrase
 
     data object CreatingPasskey : CreateWalletState
 
-    sealed interface PasskeyFailed : CreateWalletState {
+    sealed interface PasskeyFailed : CanUsePhrase {
         data object Cancelled : PasskeyFailed, CanCreatePasskey
 
         data object Transient : PasskeyFailed, CanCreatePasskey

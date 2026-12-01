@@ -1,20 +1,28 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
-import io.paritytech.polkadotapp.design.components.icon.vectors.WarningOutlined
-import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.design.components.icon.vectors.DottedAlert
+import io.paritytech.polkadotapp.design.components.icon.vectors.DottedBlock
+import io.paritytech.polkadotapp.design.components.icon.vectors.DottedCross
+import io.paritytech.polkadotapp.design.components.icon.vectors.DottedLock
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupScaffold
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupSecondaryButton
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.text
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailedAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailureReason
 import io.paritytech.polkadotapp.common.R as RCommon
+
+private class PasskeyFailureStatus(
+    val illustration: ImageVector,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
+)
 
 @Composable
 fun PasskeyFailedContent(
@@ -23,17 +31,17 @@ fun PasskeyFailedContent(
     onUsePhrase: () -> Unit,
     onBackClick: () -> Unit,
 ) {
-    WalletSetupScaffold(
-        onBackClick = onBackClick,
-        contentAlignment = Alignment.CenterHorizontally,
-        footer = { PasskeyFailedButtons(mainAction = state.mainAction, onRetry = onRetry, onUsePhrase = onUsePhrase) }
-    ) {
+    val failureStatus = state.reason.toFailureStatus()
+
+    CreateWalletScaffold(onBackClick = onBackClick) {
         PasskeyHeader(
-            icon = NovaIcons.WarningOutlined,
-            iconTint = PolkadotTheme.colors.fg.warning,
-            title = stringResource(RCommon.string.create_wallet_failed_title),
-            description = state.reason.description()
+            illustration = failureStatus.illustration,
+            isIllustrationPulsing = false,
+            title = stringResource(failureStatus.titleRes),
+            description = stringResource(failureStatus.descriptionRes)
         )
+
+        PasskeyFailedButtons(mainAction = state.mainAction, onRetry = onRetry, onUsePhrase = onUsePhrase)
     }
 }
 
@@ -43,41 +51,53 @@ private fun PasskeyFailedButtons(
     onRetry: (PasskeyRetryAction) -> Unit,
     onUsePhrase: () -> Unit,
 ) {
-    WalletSetupPrimaryButton(
-        text = mainAction.text(),
-        enabled = true,
-        loading = false,
-        onClick = {
-            when (mainAction) {
-                is PasskeyFailedAction.Retry -> onRetry(mainAction.action)
-                PasskeyFailedAction.ContinueWithPhrase -> onUsePhrase()
-            }
-        }
-    )
+    when (mainAction) {
+        is PasskeyFailedAction.Retry -> CreateWalletHugButtons {
+            PolkadotTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = mainAction.action.createWalletText(),
+                onClick = { onRetry(mainAction.action) }
+            )
 
-    if (mainAction is PasskeyFailedAction.Retry) {
-        WalletSetupSecondaryButton(
+            UsePhraseTextButton(onUsePhrase = onUsePhrase)
+        }
+        PasskeyFailedAction.ContinueWithPhrase -> PolkadotTextButton(
+            modifier = Modifier.fillMaxWidth(),
             text = stringResource(RCommon.string.create_wallet_use_phrase_action),
-            enabled = true,
             onClick = onUsePhrase
         )
     }
 }
 
-@Composable
-private fun PasskeyFailureReason.description(): String {
-    val descriptionRes = when (this) {
-        PasskeyFailureReason.CANCELLED -> RCommon.string.create_wallet_failed_cancelled
-        PasskeyFailureReason.TRANSIENT -> RCommon.string.create_wallet_failed_transient
-        PasskeyFailureReason.NO_SCREEN_LOCK -> RCommon.string.create_wallet_failed_no_screen_lock
-        PasskeyFailureReason.UNAVAILABLE -> RCommon.string.create_wallet_failed_unavailable
-    }
-
-    return stringResource(descriptionRes)
+private fun PasskeyFailureReason.toFailureStatus(): PasskeyFailureStatus = when (this) {
+    PasskeyFailureReason.CANCELLED -> PasskeyFailureStatus(
+        illustration = NovaIcons.DottedCross,
+        titleRes = RCommon.string.create_wallet_cancelled_title,
+        descriptionRes = RCommon.string.create_wallet_cancelled_description
+    )
+    PasskeyFailureReason.TRANSIENT -> PasskeyFailureStatus(
+        illustration = NovaIcons.DottedAlert,
+        titleRes = RCommon.string.create_wallet_transient_title,
+        descriptionRes = RCommon.string.create_wallet_transient_description
+    )
+    PasskeyFailureReason.NO_SCREEN_LOCK -> PasskeyFailureStatus(
+        illustration = NovaIcons.DottedLock,
+        titleRes = RCommon.string.create_wallet_no_screen_lock_title,
+        descriptionRes = RCommon.string.create_wallet_no_screen_lock_description
+    )
+    PasskeyFailureReason.UNAVAILABLE -> PasskeyFailureStatus(
+        illustration = NovaIcons.DottedBlock,
+        titleRes = RCommon.string.create_wallet_unavailable_title,
+        descriptionRes = RCommon.string.create_wallet_unavailable_description
+    )
 }
 
 @Composable
-private fun PasskeyFailedAction.text(): String = when (this) {
-    is PasskeyFailedAction.Retry -> action.text()
-    PasskeyFailedAction.ContinueWithPhrase -> stringResource(RCommon.string.common_continue)
+private fun PasskeyRetryAction.createWalletText(): String {
+    val textRes = when (this) {
+        PasskeyRetryAction.TRY_AGAIN -> RCommon.string.create_wallet_try_again_action
+        PasskeyRetryAction.SET_SCREEN_LOCK -> RCommon.string.create_wallet_set_screen_lock_action
+    }
+
+    return stringResource(textRes)
 }

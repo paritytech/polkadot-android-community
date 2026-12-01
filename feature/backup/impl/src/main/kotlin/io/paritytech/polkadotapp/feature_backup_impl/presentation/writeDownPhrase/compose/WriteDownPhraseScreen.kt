@@ -1,17 +1,17 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.mnemonic.Mnemonic
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
-import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupPrimaryButton
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupScaffold
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.WalletSetupTexts
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhrase.WriteDownPhraseViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -37,40 +37,26 @@ private fun WriteDownPhraseScreenInternal(
     onBackClick: () -> Unit,
 ) {
     WalletSetupScaffold(
+        title = stringResource(RCommon.string.wallet_setup_phrase_toolbar_title),
         onBackClick = onBackClick,
-        contentAlignment = Alignment.Start,
-        footer = {
-            WalletSetupPrimaryButton(
-                text = stringResource(RCommon.string.phrase_written_down_action),
-                enabled = true,
-                loading = false,
-                onClick = onWrittenDown
-            )
-        }
+        verticalArrangement = Arrangement.Top
     ) {
-        PhraseIntro()
+        WalletSetupTexts(
+            title = stringResource(RCommon.string.write_down_phrase_title),
+            description = stringResource(RCommon.string.write_down_phrase_description)
+        )
 
         VerticalSpacer { extraLarge }
 
         Mnemonic(mnemonic = words)
+
+        VerticalSpacer { extraLarge }
+
+        PolkadotTextButton(
+            text = stringResource(RCommon.string.write_down_phrase_done_action),
+            onClick = onWrittenDown
+        )
     }
-}
-
-@Composable
-private fun PhraseIntro() {
-    NovaText(
-        text = stringResource(RCommon.string.write_down_phrase_title),
-        style = PolkadotTheme.typography.headline.large,
-        color = PolkadotTheme.colors.fg.primary
-    )
-
-    VerticalSpacer { extraMedium }
-
-    NovaText(
-        text = stringResource(RCommon.string.write_down_phrase_description),
-        style = PolkadotTheme.typography.body.large,
-        color = PolkadotTheme.colors.fg.secondary
-    )
 }
 
 @Preview
