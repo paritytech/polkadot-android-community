@@ -11,7 +11,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.listen
@@ -43,7 +42,7 @@ fun PlayerSeekBar(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(PolkadotTheme.shapes.full)
-                    .background(Color.White)
+                    .background(PolkadotTheme.colors.fg.primary)
             )
         },
         track = { sliderState ->

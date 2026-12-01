@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.multimedia
 
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.utils.Fraction.Companion.percents
@@ -35,15 +35,19 @@ import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.FileTra
 import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.LocalMultimediaMessageController
 import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.MultimediaMessageController
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.ChatMessageContainer
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.ChatBubbleCorners
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.FilledMessageTimestamp
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.FlatEditedLabel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.FlatMessageTimestamp
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.REVEAL_MEDIA_START_DELAY
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.TextMessageLayout
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.chatBubbleCorners
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.rememberRevealedCharCount
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.defaultTextColor
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.ChatMessageTimeFormatter
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.LocalChatMessageTimeFormatter
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.LocalChatMediaViewer
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.chatMediaSharedElement
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -64,8 +68,14 @@ fun MultimediaMessage(
     onRevealComplete: () -> Unit = {},
 ) {
     val mediaSize = calculateMediaSize(message.type)
+    val mediaCorners = chatBubbleCorners(
+        direction = message.direction,
+        grouping = grouping,
+        style = customBubbleStyle ?: ChatMessageSurfaceStyle.default(message.direction)
+    ).forMedia(hasReplyAbove = message.replyPreview != null, hasCaptionBelow = message.text != null)
 
     val controller = LocalMultimediaMessageController.current
+    val mediaViewer = LocalChatMediaViewer.current
     val transferState by controller.observe(message.id).collectAsStateWithLifecycle(null)
 
     val captionVisibleCharCount = rememberRevealedCharCount(
@@ -97,10 +107,11 @@ fun MultimediaMessage(
                     is MultimediaType.Image -> {
                         ImagePreview(
                             modifier = Modifier
+                                .chatMediaSharedElement(message.id, mediaCorners)
                                 .size(mediaSize)
                                 .clickable(
-                                    enabled = message.isOpenable(),
-                                    onClick = { message.uri?.let(controller::openImage) }
+                                    enabled = message.isOpenable() && mediaViewer != null,
+                                    onClick = { mediaViewer?.open(message, mediaCorners) }
                                 ),
                             uri = message.uri,
                             blurHash = message.blurHash
@@ -108,10 +119,17 @@ fun MultimediaMessage(
                     }
 
                     is MultimediaType.Video -> VideoContent(
-                        modifier = Modifier.size(mediaSize),
+                        modifier = Modifier
+                            .chatMediaSharedElement(message.id, mediaCorners)
+                            .size(mediaSize)
+                            .clickable(
+                                enabled = message.isOpenable() && transferState == null && mediaViewer != null,
+                                onClick = { mediaViewer?.open(message, mediaCorners) }
+                            ),
                         uri = message.uri,
                         blurHash = message.blurHash,
-                        canPlay = transferState == null
+                        canPlay = transferState == null && mediaViewer != null,
+                        onPlayClick = { mediaViewer?.open(message, mediaCorners) }
                     )
                 }
 
@@ -170,6 +188,15 @@ fun MultimediaMessage(
         }
     }
 }
+
+// The media sits flush with the bubble's edges, so it shares the bubble's corners except where a reply preview
+// above or a caption below borders it.
+private fun ChatBubbleCorners.forMedia(hasReplyAbove: Boolean, hasCaptionBelow: Boolean) = copy(
+    topStart = if (hasReplyAbove) 0.dp else topStart,
+    topEnd = if (hasReplyAbove) 0.dp else topEnd,
+    bottomEnd = if (hasCaptionBelow) 0.dp else bottomEnd,
+    bottomStart = if (hasCaptionBelow) 0.dp else bottomStart
+)
 
 @Preview(device = "spec:width=1080px,height=5000px,dpi=440")
 @Composable
@@ -322,5 +349,4 @@ private fun previewMultimediaMessageController(state: FileTransferUiState): Mult
         override fun observe(id: ChatMessageId): Flow<FileTransferUiState?> = flowOf(state)
         override fun redownload(messageId: ChatMessageId) = Unit
         override fun cancel(messageId: ChatMessageId) = Unit
-        override fun openImage(uri: Uri) = Unit
     }

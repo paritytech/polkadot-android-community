@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,25 +24,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util.getStringForTime
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.compose.indicators.TimeText
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.VideoPause
 import io.paritytech.polkadotapp.design.components.icon.vectors.VideoPlay
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
+import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import kotlinx.coroutines.delay
 
 private const val ControlsVisibilityDelayMillis = 3000L
+
+private val VideoAudioAttributes = AudioAttributes.Builder()
+    .setUsage(C.USAGE_MEDIA)
+    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+    .build()
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -49,6 +60,7 @@ fun VideoPlayerControlsContainer(
     player: Player?,
     modifier: Modifier = Modifier,
     onPlayingChanged: (Boolean) -> Unit = {},
+    onControlsVisibilityChange: (Boolean) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
@@ -59,8 +71,15 @@ fun VideoPlayerControlsContainer(
         onPlayingChanged(isPlaying)
     }
 
+    val controlsShown = controlsVisible || !isPlaying
+
+    LaunchedEffect(controlsShown) {
+        onControlsVisibilityChange(controlsShown)
+    }
+
     val controlsAlpha by animateFloatAsState(
-        targetValue = if (controlsVisible || !isPlaying) 1f else 0f,
+        // Starts hidden while there is no player yet, so the controls fade in once it is attached.
+        targetValue = if (controlsShown && player != null) 1f else 0f,
         label = "controlsAlpha"
     )
 
@@ -109,16 +128,30 @@ fun VideoPlayerControlsContainer(
                     }
                 }
 
-                PlayerSeekBar(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
                         .padding(
                             horizontal = PolkadotTheme.spacings.small
-                        ),
-                    player = player,
-                    onInteraction = { controlsVisible = true }
-                )
+                        )
+                ) {
+                    // Media3's ready-made PositionAndDurationText draws unthemed black text, so only its ticking state is used.
+                    TimeText(player = player) {
+                        NovaText(
+                            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.small),
+                            text = "${getStringForTime(currentPositionMs)} / ${getStringForTime(durationMs)}",
+                            style = PolkadotTheme.typography.caption.medium.copy(fontFeatureSettings = "tnum"),
+                            color = PolkadotTheme.colors.fg.primary
+                        )
+                    }
+
+                    PlayerSeekBar(
+                        modifier = Modifier.fillMaxWidth(),
+                        player = player,
+                        onInteraction = { controlsVisible = true }
+                    )
+                }
             }
         }
     }
@@ -142,7 +175,12 @@ fun rememberExoPlayer(
     playWhenReady: Boolean = true,
 ): ExoPlayer {
     val context = LocalContext.current
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val player = remember {
+        ExoPlayer.Builder(context)
+            // Takes audio focus, so other apps' audio pauses instead of playing over the video.
+            .setAudioAttributes(VideoAudioAttributes, true)
+            .build()
+    }
 
     DisposableEffect(player) {
         onDispose { player.release() }

@@ -1,0 +1,202 @@
+package io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageUiModel
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.ChatBubbleCorners
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerContract
+
+private const val MEDIA_FADE_DURATION_MS = 300
+private const val MEDIA_MORPH_STIFFNESS = Spring.StiffnessMediumLow
+private const val MEDIA_PROGRESS_VISIBILITY_THRESHOLD = 0.001f
+
+// Critically damped springs: the media lands without overshoot, Compose can carry a release velocity into the morph,
+// and the corner progress shares the spring with the bounds so the corners finish exactly when the size does.
+private val MediaBoundsTransform = BoundsTransform { _, _ ->
+    spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = MEDIA_MORPH_STIFFNESS,
+        visibilityThreshold = Rect.VisibilityThreshold
+    )
+}
+
+private val MediaProgressSpring = spring(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = MEDIA_MORPH_STIFFNESS,
+    visibilityThreshold = MEDIA_PROGRESS_VISIBILITY_THRESHOLD
+)
+
+class ChatMediaViewerLink(
+    val sharedTransitionScope: SharedTransitionScope,
+    val viewedMessageId: ChatMessageId?,
+    val morphingMessageId: ChatMessageId?,
+    // How much of the bubble's rounding to apply while the media morphs; null when nothing is morphing.
+    val cornerScale: () -> Float?,
+    val open: (ChatMessageUiModel.Multimedia, ChatBubbleCorners) -> Unit
+)
+
+val LocalChatMediaViewer = compositionLocalOf<ChatMediaViewerLink?> { null }
+
+fun chatMediaMemoryCacheKey(image: Uri): String = "chat_media_preview:$image"
+
+private class MorphingMedia(val messageId: ChatMessageId, val corners: ChatBubbleCorners)
+
+@Composable
+fun ChatMediaViewerHost(
+    contract: ChatMediaViewerContract,
+    content: @Composable () -> Unit
+) {
+    val state by contract.state.collectAsStateWithLifecycle()
+    val viewedMessageId = state?.messageId
+    var morphingMedia by remember { mutableStateOf<MorphingMedia?>(null) }
+
+    val openProgress = animateFloatAsState(
+        targetValue = if (state != null) 1f else 0f,
+        animationSpec = MediaProgressSpring,
+        label = "chat_media_viewer_open_progress"
+    )
+
+    SharedTransitionLayout {
+        val cornerScale = remember(this) {
+            { if (isTransitionActive) 1f - openProgress.value else null }
+        }
+        val link = remember(this, viewedMessageId, morphingMedia, cornerScale) {
+            ChatMediaViewerLink(
+                sharedTransitionScope = this,
+                viewedMessageId = viewedMessageId,
+                morphingMessageId = morphingMedia?.messageId,
+                cornerScale = cornerScale,
+                open = { message, corners ->
+                    morphingMedia = MorphingMedia(message.id, corners)
+                    contract.open(message)
+                }
+            )
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalChatMediaViewer provides link) {
+                content()
+            }
+
+            // Fixed full size and no SizeTransform: otherwise the closed (empty) state measures 0x0 and the
+            // viewer background grows out of and shrinks into the top-left corner.
+            AnimatedContent(
+                modifier = Modifier.fillMaxSize(),
+                targetState = state,
+                contentKey = { it?.messageId },
+                transitionSpec = {
+                    val fade = tween<Float>(durationMillis = MEDIA_FADE_DURATION_MS)
+                    (fadeIn(fade) togetherWith fadeOut(fade)) using null
+                },
+                label = "chat_media_viewer"
+            ) { viewerState ->
+                if (viewerState != null) {
+                    val sharedContentState = rememberSharedContentState(chatMediaSharedKey(viewerState.messageId))
+                    val corners = morphingMedia?.takeIf { it.messageId == viewerState.messageId }?.corners
+
+                    ChatMediaViewerOverlay(
+                        modifier = Modifier.fillMaxSize(),
+                        state = viewerState,
+                        mediaModifier = Modifier.sharedElement(
+                            sharedContentState = sharedContentState,
+                            animatedVisibilityScope = this@AnimatedContent,
+                            boundsTransform = MediaBoundsTransform
+                        ),
+                        mediaCornerShape = { corners?.let { cornerScale()?.let(it::toShape) } },
+                        isMediaMorphing = { isTransitionActive },
+                        isOpen = state?.messageId == viewerState.messageId,
+                        onMediaTap = contract::onMediaTap,
+                        onControlsVisibilityChange = contract::onControlsVisibilityChange,
+                        onBackClick = contract::onCloseClick,
+                        onDragDismiss = { velocity ->
+                            sharedContentState.prepareTransitionWithInitialVelocity(velocity)
+                            contract.onCloseClick()
+                        },
+                        onSaveClick = contract::onSaveClick,
+                        onShareClick = contract::onShareClick
+                    )
+                }
+            }
+        }
+    }
+
+    state?.let {
+        SystemBarsVisibilityEffect(visible = it.controlsVisible)
+        FollowDeviceRotationEffect()
+    }
+
+    BackHandler(enabled = state != null, onBack = contract::onCloseClick)
+}
+
+@Composable
+fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: ChatBubbleCorners): Modifier {
+    val link = LocalChatMediaViewer.current
+
+    return if (link == null) {
+        this
+    } else {
+        with(link.sharedTransitionScope) {
+            this@chatMediaSharedElement
+                .sharedElementWithCallerManagedVisibility(
+                    sharedContentState = rememberSharedContentState(chatMediaSharedKey(messageId)),
+                    visible = link.viewedMessageId != messageId,
+                    boundsTransform = MediaBoundsTransform
+                )
+                .mediaCornerClip(
+                    shape = { link.cornerScale()?.takeIf { link.morphingMessageId == messageId }?.let(corners::toShape) }
+                )
+        }
+    }
+}
+
+// Clips the media's visible rect: the whole bounds, or the letterboxed rect when the media is fitted to an aspect ratio.
+// Applied inside the shared element, so it is part of what is drawn while the media flies between bubble and viewer.
+internal fun Modifier.mediaCornerClip(
+    shape: () -> Shape?,
+    aspectRatio: () -> Float? = { null }
+): Modifier = drawWithContent {
+    val clipShape = shape()
+    if (clipShape == null) {
+        drawContent()
+    } else {
+        val visibleRect = fitAspectRatio(aspectRatio(), size)
+        val outline = clipShape.createOutline(visibleRect.size, layoutDirection, this)
+        val clip = Path().apply {
+            addOutline(outline)
+            translate(visibleRect.topLeft)
+        }
+        clipPath(clip) { this@drawWithContent.drawContent() }
+    }
+}
+
+private fun chatMediaSharedKey(messageId: ChatMessageId) = "chat_media:$messageId"
