@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -62,6 +61,7 @@ fun MnemonicConfirmation(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PhraseSlotGrid(slots: ImmutableList<PhraseSlot>, onPlacedWordClick: (Word) -> Unit) {
     PolkadotSurface(
@@ -71,28 +71,21 @@ private fun PhraseSlotGrid(slots: ImmutableList<PhraseSlot>, onPlacedWordClick: 
         color = PolkadotTheme.colors.bg.surface.container,
         shape = PolkadotTheme.shapes.medium
     ) {
-        Column(
+        FlowRow(
             modifier = Modifier.padding(PolkadotTheme.spacings.extraMedium),
+            maxItemsInEachRow = SLOT_COLUMN_COUNT,
+            horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.tiny),
             verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.tiny)
         ) {
-            slots.chunked(SLOT_COLUMN_COUNT).forEach { rowSlots ->
-                val immutableRowSlots = rowSlots.toImmutableList()
+            slots.forEach { slot ->
+                val slotBorder = nextSlotBorder(slot.isNext)
 
-                PhraseSlotRow(slots = immutableRowSlots, onPlacedWordClick = onPlacedWordClick)
+                PhraseSlotChip(
+                    modifier = Modifier.weight(1f).then(slotBorder),
+                    slot = slot,
+                    onPlacedWordClick = onPlacedWordClick
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun PhraseSlotRow(slots: ImmutableList<PhraseSlot>, onPlacedWordClick: (Word) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.tiny)) {
-        slots.forEach { slot ->
-            PhraseSlotChip(
-                modifier = Modifier.weight(1f).then(nextSlotBorder(slot.isNext)),
-                slot = slot,
-                onPlacedWordClick = onPlacedWordClick
-            )
         }
     }
 }
