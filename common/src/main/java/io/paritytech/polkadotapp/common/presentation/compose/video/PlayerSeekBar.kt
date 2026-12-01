@@ -56,7 +56,8 @@ fun PlayerSeekBar(
 
 @Composable
 private fun rememberPlayerPositionState(player: Player): PlayerProgressState {
-    val state = remember { PlayerProgressState(player) }
+    val scope = rememberCoroutineScope()
+    val state = remember { PlayerProgressState(player, scope) }
     LaunchedEffect(player) {
         state.observe()
     }
@@ -71,7 +72,10 @@ private fun rememberPlayerPositionState(player: Player): PlayerProgressState {
     return state
 }
 
-private class PlayerProgressState(private val player: Player) {
+private class PlayerProgressState(
+    private val player: Player,
+    private val scope: CoroutineScope
+) {
     private var positionUpdateJob: Job? = null
     var currentPosition by mutableLongStateOf(player.currentPosition.coerceAtLeast(0))
     var totalDuration by mutableLongStateOf(player.duration.coerceAtLeast(1L))
@@ -127,10 +131,10 @@ private class PlayerProgressState(private val player: Player) {
     }
 
     private fun startPositionUpdateJob() {
-        positionUpdateJob = CoroutineScope(Dispatchers.Main).launch {
+        positionUpdateJob?.cancel()
+        positionUpdateJob = scope.launch {
             while (isActive) {
-                updatePosition()
-                delay(500)
+                withFrameMillis { updatePosition() }
             }
         }
     }

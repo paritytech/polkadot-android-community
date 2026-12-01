@@ -5,7 +5,10 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.Player
 import coil.imageLoader
 import coil.memory.MemoryCache
 import coil.request.ImageRequest
@@ -70,7 +75,10 @@ import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 import io.paritytech.polkadotapp.common.R as RCommon
 
 private const val TOP_BAR_BACKGROUND_ALPHA = 0.85f
-private const val PINCH_TO_CLOSE_ZOOM = 0.8f
+private const val PINCH_TO_CLOSE_ZOOM = 0.65f
+
+// Matches the default fade of the controls so the background and the top bar change together.
+private val BACKGROUND_COLOR_SPRING = spring<Color>(stiffness = Spring.StiffnessMediumLow)
 
 // Below the minimum the photo follows the fingers 1:1 instead of rubber-banding, so pinching it smaller reads as closing.
 private val MEDIA_ZOOM_SPEC = ZoomSpec(
@@ -78,12 +86,12 @@ private val MEDIA_ZOOM_SPEC = ZoomSpec(
     minimum = ZoomLimit(factor = 1f, overzoomEffect = OverzoomEffect.NoLimits)
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatMediaViewerOverlay(
     modifier: Modifier,
     state: ChatMediaViewerUiState,
     mediaModifier: Modifier,
+    controlsModifier: Modifier,
     mediaCornerShape: () -> Shape?,
     isMediaMorphing: () -> Boolean,
     isOpen: Boolean,
@@ -107,6 +115,12 @@ internal fun ChatMediaViewerOverlay(
         aspectRatio = aspectRatio,
         fitsMediaAtRest = state.kind == ChatMediaViewerUiState.Kind.VIDEO
     )
+    // Media sits on plain black; the theme colour only comes in with the controls.
+    val backgroundColor by animateColorAsState(
+        targetValue = if (state.controlsVisible) PolkadotTheme.colors.bg.surface.main else Color.Black,
+        animationSpec = BACKGROUND_COLOR_SPRING,
+        label = "MediaViewerBackground"
+    )
     val dismissibleMediaModifier = Modifier
         .mediaDismissLayout(dismissState)
         .then(mediaModifier)
@@ -117,7 +131,7 @@ internal fun ChatMediaViewerOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = 1f - dismissState.progress },
-            color = PolkadotTheme.colors.bg.surface.main
+            color = backgroundColor
         ) {}
 
         Box(
@@ -135,9 +149,7 @@ internal fun ChatMediaViewerOverlay(
                 )
 
                 ChatMediaViewerUiState.Kind.VIDEO -> MediaViewerVideo(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
+                    modifier = Modifier.fillMaxSize(),
                     frameModifier = dismissibleMediaModifier.fillMaxSize(),
                     media = state.media,
                     posterRequest = previewRequest,
@@ -150,7 +162,7 @@ internal fun ChatMediaViewerOverlay(
         }
 
         AnimatedVisibility(
-            modifier = Modifier.graphicsLayer { alpha = 1f - dismissState.progress },
+            modifier = controlsModifier.graphicsLayer { alpha = 1f - dismissState.progress },
             visible = state.controlsVisible,
             enter = fadeIn(),
             exit = fadeOut()
@@ -199,6 +211,7 @@ private fun MediaViewerImage(
 }
 
 // Only the poster morphs; creating the player on the tap frame stalls the animation.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MediaViewerVideo(
     modifier: Modifier,
@@ -215,9 +228,14 @@ private fun MediaViewerVideo(
     var isPlaying by remember { mutableStateOf(false) }
 
     val player = if (hasLanded) rememberViewerPlayer(media, onVideoAspectRatio = { dismissState.aspectRatio = it }) else null
-    // Muted rather than paused: pausing brings the controls back in the middle of the close.
+    // On close the player stops and its controls fade out with it, while the frame only hides: detaching the video
+    // surface blocks until the decoder lets go of it and would stall the close.
     LaunchedEffect(player, isOpen) {
-        if (!isOpen) player?.volume = 0f
+        when {
+            player == null -> Unit
+            !isOpen -> player.stop()
+            player.playbackState == Player.STATE_IDLE -> player.prepare()
+        }
     }
 
     if (isPlaying) {
@@ -226,7 +244,8 @@ private fun MediaViewerVideo(
 
     VideoPlayerControlsContainer(
         modifier = modifier,
-        player = player,
+        player = player?.takeIf { isOpen },
+        controlsInsets = WindowInsets.navigationBarsIgnoringVisibility,
         onPlayingChanged = { isPlaying = it },
         onControlsVisibilityChange = onControlsVisibilityChange
     ) {
@@ -237,8 +256,11 @@ private fun MediaViewerVideo(
                 contentScale = ContentScale.Crop
             )
 
-            if (player != null && isResting) {
-                MediaViewerVideoFrame(player)
+            if (player != null) {
+                MediaViewerVideoFrame(
+                    modifier = Modifier.alpha(if (isResting) 1f else 0f),
+                    player = player
+                )
             }
         }
     }

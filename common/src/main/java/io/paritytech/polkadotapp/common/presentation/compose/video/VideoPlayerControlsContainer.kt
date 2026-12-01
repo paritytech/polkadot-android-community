@@ -8,10 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,7 @@ private val VIDEO_AUDIO_ATTRIBUTES = AudioAttributes.Builder()
 fun VideoPlayerControlsContainer(
     player: Player?,
     modifier: Modifier = Modifier,
+    controlsInsets: WindowInsets = WindowInsets(0),
     onPlayingChanged: (Boolean) -> Unit = {},
     onControlsVisibilityChange: (Boolean) -> Unit = {},
     content: @Composable () -> Unit
@@ -133,6 +136,7 @@ fun VideoPlayerControlsContainer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(controlsInsets)
                         .padding(
                             horizontal = PolkadotTheme.spacings.small
                         )

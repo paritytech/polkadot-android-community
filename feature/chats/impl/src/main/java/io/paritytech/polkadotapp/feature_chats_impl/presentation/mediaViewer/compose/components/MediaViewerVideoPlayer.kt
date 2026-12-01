@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-// Without a morph to wait for (e.g. the bubble is off screen), playback must not wait either.
+// Without a morph to wait for (e.g. the bubble is off screen), landing must not wait either.
 private val MORPH_START_TIMEOUT = 100.milliseconds
 
 @Composable
@@ -50,10 +50,10 @@ internal fun rememberHasLanded(isOpen: Boolean, isMorphing: () -> Boolean): Bool
 
 @OptIn(UnstableApi::class)
 @Composable
-internal fun MediaViewerVideoFrame(player: Player) {
+internal fun MediaViewerVideoFrame(modifier: Modifier, player: Player) {
     // A SurfaceView is composited by the system at its final position and would flash black during the morph.
     ContentFrame(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         player = player,
         surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
         contentScale = ContentScale.Fit,

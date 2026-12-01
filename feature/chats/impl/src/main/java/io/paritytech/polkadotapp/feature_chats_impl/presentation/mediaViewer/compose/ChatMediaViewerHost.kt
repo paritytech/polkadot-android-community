@@ -20,10 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -43,10 +45,12 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.com
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.FollowDeviceRotationEffect
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.SystemBarsVisibilityEffect
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.fitAspectRatio
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.rememberHasLanded
 
 private const val MEDIA_FADE_DURATION_MS = 300
 private const val MEDIA_MORPH_STIFFNESS = Spring.StiffnessMediumLow
 private const val MEDIA_PROGRESS_VISIBILITY_THRESHOLD = 0.001f
+private const val CONTROLS_Z_INDEX_IN_OVERLAY = 1f
 
 // The corner progress shares this spring with the bounds, so the corners finish exactly when the size does.
 private val MEDIA_BOUNDS_TRANSFORM = BoundsTransform { _, _ ->
@@ -57,6 +61,8 @@ private val MEDIA_BOUNDS_TRANSFORM = BoundsTransform { _, _ ->
     )
 }
 
+private val MEDIA_FADE = tween<Float>(durationMillis = MEDIA_FADE_DURATION_MS)
+
 private val MEDIA_PROGRESS_SPRING = spring(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = MEDIA_MORPH_STIFFNESS,
@@ -66,6 +72,7 @@ private val MEDIA_PROGRESS_SPRING = spring(
 internal class ChatMediaViewerLink(
     val sharedTransitionScope: SharedTransitionScope,
     val viewedMessageId: ChatMessageId?,
+    val landedMessageId: ChatMessageId?,
     val morphingMessageId: ChatMessageId?,
     val cornerScale: () -> Float?,
     val open: (ChatMessageUiModel.Multimedia, ChatBubbleCorners) -> Unit
@@ -105,10 +112,15 @@ private fun ChatMediaViewerLayout(
         val cornerScale = remember(this) {
             { if (isTransitionActive) 1f - openProgress.value else null }
         }
-        val link = remember(this, viewedMessageId, morphingMedia, cornerScale) {
+        val hasLanded = key(viewedMessageId) {
+            rememberHasLanded(isOpen = viewedMessageId != null, isMorphing = { isTransitionActive })
+        }
+        val landedMessageId = viewedMessageId.takeIf { hasLanded }
+        val link = remember(this, viewedMessageId, landedMessageId, morphingMedia, cornerScale) {
             ChatMediaViewerLink(
                 sharedTransitionScope = this,
                 viewedMessageId = viewedMessageId,
+                landedMessageId = landedMessageId,
                 morphingMessageId = morphingMedia?.messageId,
                 cornerScale = cornerScale,
                 open = { message, corners ->
@@ -129,8 +141,7 @@ private fun ChatMediaViewerLayout(
                 targetState = state,
                 contentKey = { it?.messageId },
                 transitionSpec = {
-                    val fade = tween<Float>(durationMillis = MEDIA_FADE_DURATION_MS)
-                    (fadeIn(fade) togetherWith fadeOut(fade)) using null
+                    (fadeIn(MEDIA_FADE) togetherWith fadeOut(MEDIA_FADE)) using null
                 },
                 label = "ChatMediaViewer"
             ) { viewerState ->
@@ -146,6 +157,10 @@ private fun ChatMediaViewerLayout(
                             animatedVisibilityScope = this@AnimatedContent,
                             boundsTransform = MEDIA_BOUNDS_TRANSFORM
                         ),
+                        // The morphing media is drawn in the transition overlay, so the controls join it on top to stay visible.
+                        controlsModifier = Modifier
+                            .renderInSharedTransitionScopeOverlay(zIndexInOverlay = CONTROLS_Z_INDEX_IN_OVERLAY)
+                            .animateEnterExit(enter = fadeIn(MEDIA_FADE), exit = fadeOut(MEDIA_FADE)),
                         mediaCornerShape = { corners?.let { cornerScale()?.let(it::toShape) } },
                         isMediaMorphing = { isTransitionActive },
                         isOpen = state?.messageId == viewerState.messageId,
@@ -180,12 +195,21 @@ internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: 
         this
     } else {
         with(link.sharedTransitionScope) {
-            this@chatMediaSharedElement
-                .sharedElementWithCallerManagedVisibility(
+            // While the viewer rests on the media the bubble leaves the transition, so closing adds it back as a new
+            // shared element. Compose starts a new element's morph in the same frame, whereas flipping the visibility
+            // of one that stayed can settle a frame early and snap the media into the bubble.
+            val sharedElement = if (link.landedMessageId == messageId) {
+                Modifier.alpha(0f)
+            } else {
+                Modifier.sharedElementWithCallerManagedVisibility(
                     sharedContentState = rememberSharedContentState(chatMediaSharedKey(messageId)),
                     visible = link.viewedMessageId != messageId,
                     boundsTransform = MEDIA_BOUNDS_TRANSFORM
                 )
+            }
+
+            this@chatMediaSharedElement
+                .then(sharedElement)
                 .mediaCornerClip(
                     shape = { link.cornerScale()?.takeIf { link.morphingMessageId == messageId }?.let(corners::toShape) }
                 )
