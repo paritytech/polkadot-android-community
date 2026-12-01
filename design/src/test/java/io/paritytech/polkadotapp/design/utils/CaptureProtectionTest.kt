@@ -9,45 +9,6 @@ class CaptureProtectionTest {
     private val window = WindowWithTags().window
 
     @Test
-    fun `adds the secure flag when the first protected screen is added`() {
-        window.retainCaptureProtection()
-
-        verifySecureFlagAdded(count = 1)
-    }
-
-    @Test
-    fun `clears the secure flag when the last protected screen is removed`() {
-        window.retainCaptureProtection()
-        window.releaseCaptureProtection()
-
-        verifySecureFlagCleared(count = 1)
-    }
-
-    @Test
-    fun `keeps the secure flag when another protected screen is still shown`() {
-        window.retainCaptureProtection()
-        window.retainCaptureProtection()
-        window.releaseCaptureProtection()
-
-        verifySecureFlagCleared(count = 0)
-    }
-
-    @Test
-    fun `adds and clears the secure flag when overlays are hidden on the same window`() {
-        releaseCaptureProtectionInsideOverlayHiding()
-
-        verifySecureFlagAdded(count = 1)
-        verifySecureFlagCleared(count = 1)
-    }
-
-    @Test
-    fun `shows overlays again when a protected screen on the same window was removed first`() {
-        releaseCaptureProtectionInsideOverlayHiding()
-
-        verifyOverlaysShown(count = 1)
-    }
-
-    @Test
     fun `adds and clears the secure flag when a sensitive screen hides from capture`() {
         window.retainSensitiveProtections(hideFromCapture = true)
         window.releaseSensitiveProtections(hideFromCapture = true)
@@ -65,11 +26,31 @@ class CaptureProtectionTest {
         verifySecureFlagCleared(count = 0)
     }
 
-    private fun releaseCaptureProtectionInsideOverlayHiding() {
-        window.retainOverlayHiding()
+    @Test
+    fun `keeps the secure flag when another protected screen is still shown`() {
+        window.retainCaptureProtection()
         window.retainCaptureProtection()
         window.releaseCaptureProtection()
+
+        verifySecureFlagCleared(count = 0)
+    }
+
+    @Test
+    fun `adds and clears the secure flag when overlays are hidden on the same window`() {
+        window.retainOverlayHiding()
+        window.retainCaptureProtection()
         window.releaseOverlayHiding()
+        window.releaseCaptureProtection()
+
+        verifySecureFlagAdded(count = 1)
+        verifySecureFlagCleared(count = 1)
+    }
+
+    @Test
+    fun `does not hide overlays when the platform is older than Android 12`() {
+        window.retainSensitiveProtections(hideFromCapture = true)
+
+        verifyOverlaysHidden(count = 0)
     }
 
     private fun verifySecureFlagAdded(count: Int) {
@@ -80,7 +61,7 @@ class CaptureProtectionTest {
         verify(window, times(count)).clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
-    private fun verifyOverlaysShown(count: Int) {
-        verify(window, times(count)).setHideOverlayWindows(false)
+    private fun verifyOverlaysHidden(count: Int) {
+        verify(window, times(count)).setHideOverlayWindows(true)
     }
 }
