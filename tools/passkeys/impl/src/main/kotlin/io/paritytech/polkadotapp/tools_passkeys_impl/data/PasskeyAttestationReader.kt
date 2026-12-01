@@ -51,7 +51,7 @@ private fun registeredAuthenticator(authenticatorData: ByteArray): RegisteredAut
     if (authenticatorData.size < AAGUID_END) return null
 
     val aaguidHex = authenticatorData.copyOfRange(AAGUID_START, AAGUID_END).toHexString()
-    val flags = AuthenticatorFlags(authenticatorData[FLAGS_INDEX].toInt() and 0xFF)
+    val flags = AuthenticatorFlags(authenticatorData[FLAGS_INDEX])
 
     return RegisteredAuthenticator(aaguidHex, flags)
 }

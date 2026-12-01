@@ -98,7 +98,7 @@ class PrfPasskeyValidationTest {
     }
 
     private fun gpmAuthenticator(flags: Int): RegisteredAuthenticator {
-        return RegisteredAuthenticator("ea9b8d664d011d213ce4b6b48cb575d4", AuthenticatorFlags(flags))
+        return RegisteredAuthenticator("ea9b8d664d011d213ce4b6b48cb575d4", AuthenticatorFlags(flags.toByte()))
     }
 
     private fun assertUnavailable(result: Result<*>) {
