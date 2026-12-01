@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.common.presentation.screens.BaseComposeFragment
+import io.paritytech.polkadotapp.design.utils.ScreenCaptureProtectionEffect
 import io.paritytech.polkadotapp.design.utils.SensitiveScreenEffect
 import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.recover.compose.RecoverMnemonicScreen
 
@@ -14,6 +15,7 @@ class RecoverMnemonicFragment : BaseComposeFragment<RecoverMnemonicViewModel>() 
     @Composable
     override fun Screen() {
         SensitiveScreenEffect()
+        ScreenCaptureProtectionEffect()
         RecoverMnemonicScreen(viewModel)
     }
 }
