@@ -1,15 +1,11 @@
 package io.paritytech.polkadotapp.feature_backup_impl.presentation.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -19,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
@@ -31,7 +26,6 @@ import io.paritytech.polkadotapp.design.components.topbar.TopBarTitleAlignment
 import io.paritytech.polkadotapp.design.components.topbar.rememberTopBarAction
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 
-private val BOTTOM_FADE_HEIGHT = 128.dp
 private val TEXTS_MAX_WIDTH = 300.dp
 
 @Composable
@@ -51,8 +45,6 @@ fun WalletSetupScaffold(
 
             WalletSetupBody(verticalArrangement = verticalArrangement, content = content)
         }
-
-        WalletSetupBottomFade()
     }
 }
 
@@ -80,20 +72,6 @@ private fun ColumnScope.WalletSetupBody(
             content = content
         )
     }
-}
-
-@Composable
-private fun BoxScope.WalletSetupBottomFade() {
-    val surfaceColor = PolkadotTheme.colors.bg.surface.main
-    val fadeBrush = Brush.verticalGradient(listOf(surfaceColor.copy(alpha = 0f), surfaceColor))
-
-    Spacer(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .height(BOTTOM_FADE_HEIGHT)
-            .background(fadeBrush)
-    )
 }
 
 @Composable
