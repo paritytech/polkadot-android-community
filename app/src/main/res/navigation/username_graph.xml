@@ -30,12 +30,7 @@
     <fragment
         android:id="@+id/claimUnavailableFragment"
         android:name="io.paritytech.polkadotapp.feature_usernames_impl.presentation.claimUnavailable.ClaimUnavailableFragment"
-        android:label="ClaimUnavailableFragment">
-
-        <action
-            android:id="@+id/action_claim_unavailable_to_recoverOptionsBottomSheet"
-            app:destination="@id/recoverOptionsBottomSheet" />
-    </fragment>
+        android:label="ClaimUnavailableFragment" />
 
     <fragment
         android:id="@+id/integrityFailedFragment"

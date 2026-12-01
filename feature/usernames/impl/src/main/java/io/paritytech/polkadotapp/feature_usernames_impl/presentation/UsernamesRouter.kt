@@ -11,8 +11,6 @@ interface UsernamesRouter : ReturnableRouter {
 
     fun openRecoverOptions()
 
-    fun openRecoverOptionsFromClaimUnavailable()
-
     fun openRegistrationQueue()
 
     fun openClaimUnavailable()

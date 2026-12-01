@@ -31,7 +31,18 @@ class InitWalletUseCase @Inject constructor(
         val now = timeProvider.now()
         val backup = wallet.toWalletBackup(now)
 
-        return walletBackupStore.save(backup).flatMap { initAccounts(wallet.entropy) }
+        return requireNoWallet(wallet)
+            .flatMap { walletBackupStore.save(backup) }
+            .flatMap { initAccounts(wallet.entropy) }
+    }
+
+    // A second wallet would be stored beside the active one while its record replaced the active wallet's record.
+    private suspend fun requireNoWallet(newWallet: NewWallet): Result<Unit> {
+        val walletExists = runCancellableCatching { accountRepository.areAccountsInitialized() }
+
+        return walletExists.flatMap { exists ->
+            if (exists) Result.failure(WalletAlreadyExistsException(newWallet)) else Result.success(Unit)
+        }
     }
 
     private suspend fun initAccounts(entropy: ByteArray): Result<Unit> {

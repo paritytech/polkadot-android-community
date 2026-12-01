@@ -31,6 +31,17 @@ class InitWalletUseCaseTest {
     )
 
     @Test
+    fun `an existing wallet is kept and no record or accounts are written`() = runTest {
+        withExistingWallet(exists = true)
+
+        val result = initWallet(NewWallet.FromPasskey(PasskeyWallet(passkeyId, entropy)))
+
+        assertTrue("Expected a failure, got $result", result.exceptionOrNull() is WalletAlreadyExistsException)
+        coVerify(exactly = 0) { walletBackupStore.save(any()) }
+        coVerify(exactly = 0) { accountRepository.initAccounts(any()) }
+    }
+
+    @Test
     fun `a passkey wallet records the passkey as found now and unconfirmed before writing the accounts`() = runTest {
         withSavedRecord()
         withAccountsWritten()
@@ -70,6 +81,7 @@ class InitWalletUseCaseTest {
 
     @Test
     fun `a failed record save writes no accounts`() = runTest {
+        withExistingWallet(exists = false)
         coEvery { walletBackupStore.save(any()) } returns Result.failure(IllegalStateException("disk full"))
 
         val result = initWallet(NewWallet.FromGeneratedPhrase(entropy))
@@ -88,7 +100,12 @@ class InitWalletUseCaseTest {
         assertTrue("Expected a failure, got $result", result.isFailure)
     }
 
+    private fun withExistingWallet(exists: Boolean) {
+        coEvery { accountRepository.areAccountsInitialized() } returns exists
+    }
+
     private fun withSavedRecord() {
+        withExistingWallet(exists = false)
         coEvery { walletBackupStore.save(any()) } returns Result.success(Unit)
     }
 
