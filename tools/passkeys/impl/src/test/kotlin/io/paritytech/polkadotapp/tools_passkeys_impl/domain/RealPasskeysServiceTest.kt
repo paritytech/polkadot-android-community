@@ -156,6 +156,24 @@ class RealPasskeysServiceTest {
     }
 
     @Test
+    fun `below Android 14 another passkey picked in the sheet does not count as this one`() = runTest {
+        withAssertion(credentialId = "b3RoZXItcGFzc2tleQ")
+
+        val exists = service().checkPrfPasskeyExists(passkeyId).getOrThrow()
+
+        assertFalse(exists)
+    }
+
+    @Test
+    fun `below Android 14 the same passkey with a padded id counts as this one`() = runTest {
+        withAssertion(credentialId = "$CREDENTIAL_ID==")
+
+        val exists = service().checkPrfPasskeyExists(passkeyId).getOrThrow()
+
+        assertTrue(exists)
+    }
+
+    @Test
     fun `below Android 14 a passkey the sheet cannot find no longer exists`() = runTest {
         val noCredential = NoCredentialException("No passkey")
         coEvery { credentialManager.getPasskey(any()) } returns Result.failure(noCredential)
@@ -187,8 +205,8 @@ class RealPasskeysServiceTest {
         coEvery { fido2Registration.register(any()) } returns Result.success(response)
     }
 
-    private fun withAssertion() {
-        val response = authenticationResponse(CREDENTIAL_ID, prfOutput)
+    private fun withAssertion(credentialId: String = CREDENTIAL_ID) {
+        val response = authenticationResponse(credentialId, prfOutput)
         coEvery { credentialManager.getPasskey(any()) } returns Result.success(response)
     }
 

@@ -93,7 +93,7 @@ internal class RealPasskeysService @Inject constructor(
     private suspend fun checkExistence(options: PasskeyRequestOptions, id: PasskeyId): Result<Boolean> {
         return when (prfPasskeyExistenceCheck()) {
             PasskeyExistenceCheck.SILENT -> checkSilently(options, id)
-            PasskeyExistenceCheck.CONFIRMATION_REQUIRED -> checkWithConfirmation(options)
+            PasskeyExistenceCheck.CONFIRMATION_REQUIRED -> checkWithConfirmation(options, id)
         }
     }
 
@@ -104,9 +104,10 @@ internal class RealPasskeysService @Inject constructor(
             .flatMap { response -> preparedPasskeyExists(response, id) }
     }
 
-    private suspend fun checkWithConfirmation(options: PasskeyRequestOptions): Result<Boolean> {
+    // The sheet may still offer other passkeys of the RP ID, so the one the user picked must be the requested one.
+    private suspend fun checkWithConfirmation(options: PasskeyRequestOptions, id: PasskeyId): Result<Boolean> {
         return assertWithCredentialManager(options)
-            .map { true }
+            .map { response -> id.isCredential(response.id) }
             .flatRecover(::absentWhenNotFound)
     }
 
