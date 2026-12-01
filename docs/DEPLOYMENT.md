@@ -221,11 +221,11 @@ A chain descriptor in `chains` / `chains_v2` is a JSON object deserialised into
 
 ### 4.2 Passkey domain (`gp`)
 
-New `gp` wallets are derived from a passkey in Google Password Manager, so the passkey
-is the wallet's backup and you never hold the users' keys. The passkeys belong to the
-domain set in `PASSKEY_RP_ID`. Android lets the app use them only if that domain serves
-`https://<PASSKEY_RP_ID>/.well-known/assetlinks.json` listing every application ID and
-signing certificate you ship, with the `get_login_creds` relation:
+New `gp` wallets are derived from a passkey in Google Password Manager. The passkey is
+the wallet's backup, and the app never sends users' keys to you. The passkeys belong to
+the domain set in `PASSKEY_RP_ID`. Android lets an app use them only if that domain
+serves `https://<PASSKEY_RP_ID>/.well-known/assetlinks.json` granting the app the
+`get_login_creds` relation:
 
 ```json
 [
@@ -236,18 +236,30 @@ signing certificate you ship, with the `get_login_creds` relation:
     ],
     "target": {
       "namespace": "android_app",
-      "package_name": "<APPLICATION_ID, plus one entry per build-type suffix>",
-      "sha256_cert_fingerprints": ["<SHA-256 of the signing certificate>"]
+      "package_name": "<APPLICATION_ID>",
+      "sha256_cert_fingerprints": ["<SHA-256 of the release signing certificate>"]
     }
   }
 ]
 ```
 
-Every build variant you install needs its own entry. Each build type adds a suffix to
-the application ID (`.debug`, `.nightly`, `.safetynet`), and each suffixed ID is a
-separate app for Android. A variant missing from the file fails passkey creation with
-FIDO2 `DATA_ERR` `[50152] RP ID cannot be validated`, which the app shows as passkeys
-being unavailable.
+List only the production application ID and the fingerprint of its release signing
+certificate. If Google Play signs your app, use the app signing certificate from the Play
+Console.
+
+> **Every app listed in `assetlinks.json` can derive every user's wallet.** The salt that
+> turns a passkey into a wallet ships inside the APK. An app that `assetlinks.json` trusts
+> can request a user's passkey with that salt, and one approval in the passkey sheet gives
+> it the wallet. Never list the debug, nightly or safetynet builds: the dev keystore signs
+> them, and more people and CI jobs can reach it than the release keystore. Never list
+> any other app.
+
+To test passkeys in debug, nightly or safetynet builds, build them with `PASSKEY_RP_ID`
+set to a separate test domain. List their application IDs (`<APPLICATION_ID>.debug`,
+`.nightly`, `.safetynet`) and the dev certificate in that domain's `assetlinks.json`.
+A build whose application ID the domain doesn't list fails passkey creation with FIDO2
+`DATA_ERR` `[50152] RP ID cannot be validated`, which the app shows as passkeys being
+unavailable.
 
 If the file is missing or wrong, Android refuses the passkey requests: new wallets fall
 back to a written-down recovery phrase, and existing passkey wallets cannot be restored.
@@ -255,11 +267,17 @@ If you lose the domain, every passkey wallet whose recovery phrase was not writt
 is lost for good. Keep the domain and its `assetlinks.json` for as long as any wallet
 made with it should stay restorable, and never change `PASSKEY_RP_ID` for a shipped app.
 
-> **Never use a domain with dynamic or third-party subdomains.** A web page on any
-> subdomain of `PASSKEY_RP_ID` may request the passkeys of its parent domain, so whoever
-> controls a subdomain can ask users for their wallet passkeys. Use a domain where you
-> control every subdomain, never one that hands out subdomains to users, tenants or
-> preview deployments.
+> **Whoever controls a web page on the domain can derive users' wallets.** A web page on
+> `PASSKEY_RP_ID` or on any of its subdomains may request the passkeys of that domain.
+> With the salt from the APK and one approval from the user, the page gets the wallet.
+> Use a dedicated domain that serves nothing but `assetlinks.json`:
+>
+> - no website or web app on the domain or on any of its subdomains
+> - no wildcard DNS records, and no subdomains handed to users, tenants or preview
+>   deployments
+> - no `/.well-known/webauthn` file, which would let other web origins use the passkeys
+> - registrar lock, CAA records and DNSSEC, so nobody else can take over the domain or
+>   get a certificate for it
 
 ---
 
