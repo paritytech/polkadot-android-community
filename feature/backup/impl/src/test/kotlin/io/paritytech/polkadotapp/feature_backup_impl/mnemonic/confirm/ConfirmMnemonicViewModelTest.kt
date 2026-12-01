@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
@@ -114,6 +115,17 @@ class ConfirmMnemonicViewModelTest {
 
         coVerify(exactly = 2) { interactor.createWallet(any()) }
         verify { router.returnCreatedWallet() }
+    }
+
+    @Test
+    fun `a double tap on a bank word places it once`() = runTest(mainDispatcher) {
+        val viewModel = viewModel(ConfirmMnemonicPayload.Purpose.CREATE_WALLET)
+        val tappedWord = viewModel.confirmationState.value.allWords.first()
+
+        viewModel.onAdd(tappedWord)
+        viewModel.onAdd(tappedWord)
+
+        assertEquals(listOf(tappedWord), viewModel.confirmationState.value.addedWords)
     }
 
     private fun viewModel(purpose: ConfirmMnemonicPayload.Purpose): ConfirmMnemonicViewModel {

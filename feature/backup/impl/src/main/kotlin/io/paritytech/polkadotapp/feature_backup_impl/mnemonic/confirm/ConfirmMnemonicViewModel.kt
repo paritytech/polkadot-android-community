@@ -42,8 +42,9 @@ class ConfirmMnemonicViewModel @Inject constructor(
         router.back()
     }
 
+    // A second tap can land before the chip leaves the word bank.
     fun onAdd(word: Word) {
-        if (inProgress.value) return
+        if (inProgress.value || word in confirmationState.value.addedWords) return
 
         val updatedState = confirmationState.updateAndGet { it.copy(addedWords = (it.addedWords + word).toImmutableList()) }
         if (updatedState.isComplete) onContinue()

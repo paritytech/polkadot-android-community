@@ -13,6 +13,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +33,7 @@ import kotlinx.collections.immutable.toImmutableList
 import io.paritytech.polkadotapp.common.R as RCommon
 
 private const val SLOT_COLUMN_COUNT = 3
+private const val EMPTY_SLOT_INDEX_ALPHA = 0.5f
 private val NEXT_SLOT_BORDER_WIDTH = 1.dp
 
 @Composable
@@ -63,7 +65,9 @@ fun MnemonicConfirmation(
 @Composable
 private fun PhraseSlotGrid(slots: ImmutableList<PhraseSlot>, onPlacedWordClick: (Word) -> Unit) {
     PolkadotSurface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .padding(horizontal = PolkadotTheme.spacings.extraSmall)
+            .fillMaxWidth(),
         color = PolkadotTheme.colors.bg.surface.container,
         shape = PolkadotTheme.shapes.medium
     ) {
@@ -96,13 +100,22 @@ private fun PhraseSlotRow(slots: ImmutableList<PhraseSlot>, onPlacedWordClick: (
 @Composable
 private fun PhraseSlotChip(modifier: Modifier, slot: PhraseSlot, onPlacedWordClick: (Word) -> Unit) {
     val placedWord = slot.word
+    val slotIndexColor = slotIndexColor(isPlaced = placedWord != null)
 
     MnemonicWord(
         modifier = modifier,
         index = slot.position,
         word = placedWord?.value.orEmpty(),
-        onClick = placedWord?.let { { onPlacedWordClick(it) } }
+        onClick = placedWord?.let { { onPlacedWordClick(it) } },
+        indexColor = slotIndexColor
     )
+}
+
+@Composable
+private fun slotIndexColor(isPlaced: Boolean): Color {
+    val indexColor = PolkadotTheme.colors.fg.secondary
+
+    return if (isPlaced) indexColor else indexColor.copy(alpha = EMPTY_SLOT_INDEX_ALPHA)
 }
 
 @Composable

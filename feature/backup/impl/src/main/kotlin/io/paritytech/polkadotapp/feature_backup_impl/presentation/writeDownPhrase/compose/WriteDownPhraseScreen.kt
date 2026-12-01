@@ -2,11 +2,13 @@ package io.paritytech.polkadotapp.feature_backup_impl.presentation.writeDownPhra
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
-import io.paritytech.polkadotapp.design.components.mnemonic.Mnemonic
+import io.paritytech.polkadotapp.design.components.mnemonic.MnemonicHolder
 import io.paritytech.polkadotapp.design.components.mnemonic.model.Word
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
@@ -48,7 +50,10 @@ private fun WriteDownPhraseScreenInternal(
 
         VerticalSpacer { extraLarge }
 
-        Mnemonic(mnemonic = words)
+        MnemonicHolder(
+            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.extraSmall),
+            mnemonic = words
+        )
 
         VerticalSpacer { extraLarge }
 
