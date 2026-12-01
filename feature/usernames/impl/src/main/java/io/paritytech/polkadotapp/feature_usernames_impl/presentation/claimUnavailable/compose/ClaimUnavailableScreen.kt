@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.design.components.spacer.FillerSpacer
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
@@ -32,13 +34,19 @@ import io.paritytech.polkadotapp.common.R as RCommon
 fun ClaimUnavailableScreen(viewModel: ClaimUnavailableViewModel) {
     BackHandler { viewModel.backPressed() }
 
+    val showRecoverOption by viewModel.showRecoverOption.collectAsStateWithLifecycle()
+
     ClaimUnavailableScreenInternal(
+        showRecoverOption = showRecoverOption,
         onRecoverClicked = viewModel::onRecoverClicked
     )
 }
 
 @Composable
-private fun ClaimUnavailableScreenInternal(onRecoverClicked: () -> Unit) {
+private fun ClaimUnavailableScreenInternal(
+    showRecoverOption: Boolean,
+    onRecoverClicked: () -> Unit
+) {
     PolkadotSurface {
         Column(
             modifier = Modifier
@@ -77,13 +85,15 @@ private fun ClaimUnavailableScreenInternal(onRecoverClicked: () -> Unit) {
                 textAlign = TextAlign.Center
             )
 
-            VerticalSpacer { extraLarge }
+            if (showRecoverOption) {
+                VerticalSpacer { extraLarge }
 
-            PolkadotSurface(onClick = onRecoverClicked) {
-                NovaText(
-                    text = buildRecoverHereText(),
-                    style = PolkadotTheme.typography.body.medium
-                )
+                PolkadotSurface(onClick = onRecoverClicked) {
+                    NovaText(
+                        text = buildRecoverHereText(),
+                        style = PolkadotTheme.typography.body.medium
+                    )
+                }
             }
 
             FillerSpacer()
@@ -112,6 +122,6 @@ private fun buildRecoverHereText(): AnnotatedString {
 @Composable
 private fun ClaimUnavailableScreenPreview() {
     PolkadotTheme {
-        ClaimUnavailableScreenInternal(onRecoverClicked = {})
+        ClaimUnavailableScreenInternal(showRecoverOption = true, onRecoverClicked = {})
     }
 }
