@@ -12,7 +12,8 @@ interface StatementStorePeer {
     /**
      * The highest-precedence reading across the incoming subscriptions of sessions created with
      * [StatementStoreActivityReporting.Reported], Idle when none is open. A failed one counts until the next
-     * subscription opens. A subscription the peer stopped serving looks exactly like a quiet one, since the socket silently re-sends subscribe requests on reconnect.
+     * subscription opens. A subscription the peer stopped serving looks exactly like a quiet one, since the
+     * socket silently re-sends subscribe requests on reconnect.
      */
     fun observeActivity(): Flow<StatementStoreActivity>
 }

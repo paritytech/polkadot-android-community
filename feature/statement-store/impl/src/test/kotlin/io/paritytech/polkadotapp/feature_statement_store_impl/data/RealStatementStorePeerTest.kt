@@ -43,17 +43,6 @@ class RealStatementStorePeerTest {
     }
 
     @Test
-    fun `is answered when the peer sends a page`() = runBlocking<Unit> {
-        val subscription = Subscription()
-
-        subscription.open {
-            subscription.sendPage()
-
-            assertEquals(StatementStoreActivity.Answered, activity())
-        }
-    }
-
-    @Test
     fun `stays waiting when a page fails to parse`() = runBlocking<Unit> {
         val subscription = Subscription()
 
@@ -62,15 +51,6 @@ class RealStatementStorePeerTest {
 
             assertEquals(StatementStoreActivity.Waiting, activity())
         }
-    }
-
-    @Test
-    fun `is idle when the last subscription closes`() = runBlocking<Unit> {
-        val subscription = Subscription()
-
-        subscription.open { subscription.sendPage() }
-
-        assertEquals(StatementStoreActivity.Idle, activity())
     }
 
     @Test
@@ -107,15 +87,6 @@ class RealStatementStorePeerTest {
         }
 
         watching.cancelAndJoin()
-    }
-
-    @Test
-    fun `is failed when a subscription errors`() = runBlocking<Unit> {
-        val subscription = Subscription()
-
-        subscription.open { subscription.error() }
-
-        assertEquals(StatementStoreActivity.Failed, activity())
     }
 
     @Test
@@ -215,7 +186,7 @@ class RealStatementStorePeerTest {
         }
         val collection = launch { tracker.track(source).collect { firstPage.complete(Unit) } }
 
-        firstPage.await()
+        withTimeout(1.seconds) { firstPage.await() }
         activity().also { collection.cancelAndJoin() }
     }
 

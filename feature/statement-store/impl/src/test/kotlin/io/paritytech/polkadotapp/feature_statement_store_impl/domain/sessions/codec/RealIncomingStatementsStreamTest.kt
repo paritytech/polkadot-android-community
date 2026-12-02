@@ -16,9 +16,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.Mockito.mock
+import kotlin.time.Duration.Companion.seconds
 
 class RealIncomingStatementsStreamTest {
     private val peer = RealStatementStorePeer(
@@ -44,10 +46,14 @@ class RealIncomingStatementsStreamTest {
         val firstPage = CompletableDeferred<Unit>()
         val collection = launch { stream.subscribe().collect { firstPage.complete(Unit) } }
 
-        firstPage.await()
+        withTimeout(TIMEOUT) { firstPage.await() }
         val seen = peer.observeActivity().first()
         collection.cancelAndJoin()
 
         assertEquals(StatementStoreActivity.Answered, seen)
+    }
+
+    private companion object {
+        val TIMEOUT = 5.seconds
     }
 }
