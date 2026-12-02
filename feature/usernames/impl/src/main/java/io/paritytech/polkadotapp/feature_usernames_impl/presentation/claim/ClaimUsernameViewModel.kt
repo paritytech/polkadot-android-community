@@ -2,6 +2,8 @@ package io.paritytech.polkadotapp.feature_usernames_impl.presentation.claim
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReport
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.AccountOnboardingStatus
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 import io.paritytech.polkadotapp.feature_usernames_api.presentation.MIN_USERNAME_LENGTH
@@ -43,6 +45,8 @@ class ClaimUsernameViewModel @Inject constructor(
 
     private val _messageEvents = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     override val messageEvents: SharedFlow<Int> = _messageEvents
+
+    override val stalenessReport = StalenessReport(this)
 
     init {
         observeUsernameChanges()
@@ -98,7 +102,9 @@ class ClaimUsernameViewModel @Inject constructor(
                         digitsFieldState = DigitsFieldState.Hidden
                     )
                 }
-                interactor.checkUsernameAvailable(Username.fromParts(username, null))
+                val baseUsername = Username.fromParts(username, null)
+
+                with(stalenessReport) { interactor.checkUsernameAvailable(baseUsername) }
                     .onSuccess { availabilityState ->
                         when (availabilityState) {
                             is UsernameAvailabilityState.Available -> {
@@ -185,7 +191,8 @@ class ClaimUsernameViewModel @Inject constructor(
             val baseUsername = Username.fromParts(state.value.username, null)
             val preferredDigits = (state.value.digitsFieldState as? DigitsFieldState.Visible)?.digits.orEmpty()
 
-            interactor.checkUsernameAvailable(baseUsername)
+            // The claim shows its own full-screen progress, so this re-check stays out of the field's stall pill
+            with(StalenessReportCollector.NoOp) { interactor.checkUsernameAvailable(baseUsername) }
                 .onSuccess { availability ->
                     if (availability is UsernameAvailabilityState.Available) {
                         handleClaimOutcome(interactor.claimUsername(baseUsername, preferredDigits))
