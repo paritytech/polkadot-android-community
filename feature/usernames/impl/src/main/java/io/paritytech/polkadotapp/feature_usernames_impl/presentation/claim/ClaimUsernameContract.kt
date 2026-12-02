@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.feature_usernames_impl.presentation.claim
 
 import androidx.compose.runtime.Immutable
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportDisplay
 import io.paritytech.polkadotapp.feature_usernames_api.presentation.model.DigitsFieldState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -36,6 +37,8 @@ interface ClaimUsernameContract {
     val state: StateFlow<ClaimUsernameState>
 
     val messageEvents: SharedFlow<Int>
+
+    val stalenessReport: StalenessReportDisplay
 
     fun backPressed()
 
