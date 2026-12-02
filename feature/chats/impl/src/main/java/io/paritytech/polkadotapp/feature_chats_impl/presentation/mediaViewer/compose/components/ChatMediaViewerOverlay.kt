@@ -138,7 +138,7 @@ internal fun ChatMediaViewerOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .mediaDismissDrag(dismissState, isMorphing = isMediaMorphing, onDismiss = onDragDismiss)
+                .mediaDismissDrag(dismissState, onDismiss = onDragDismiss)
         ) {
             when (state.mediaType) {
                 MediaType.IMAGE -> MediaViewerImage(
