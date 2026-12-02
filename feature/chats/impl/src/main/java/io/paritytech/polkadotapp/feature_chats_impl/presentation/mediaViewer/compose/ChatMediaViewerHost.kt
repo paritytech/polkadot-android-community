@@ -39,7 +39,6 @@ import io.paritytech.polkadotapp.common.presentation.screens.ObserveViewModelEve
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageUiModel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.ChatBubbleCorners
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerContract
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerViewModel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.ChatMediaViewerOverlay
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.FollowDeviceRotationEffect
@@ -90,15 +89,7 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
 
     ObserveViewModelEvents(viewModel, rememberAppNotifier())
 
-    ChatMediaViewerLayout(contract = viewModel, content = content)
-}
-
-@Composable
-private fun ChatMediaViewerLayout(
-    contract: ChatMediaViewerContract,
-    content: @Composable () -> Unit
-) {
-    val state by contract.state.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val viewedMessageId = state?.messageId
     var morphingMedia by remember { mutableStateOf<MorphingMedia?>(null) }
 
@@ -125,7 +116,7 @@ private fun ChatMediaViewerLayout(
                 cornerScale = cornerScale,
                 open = { message, corners ->
                     morphingMedia = MorphingMedia(message.id, corners)
-                    contract.onMediaClick(message)
+                    viewModel.onMediaClick(message)
                 }
             )
         }
@@ -164,15 +155,15 @@ private fun ChatMediaViewerLayout(
                         mediaCornerShape = { corners?.let { cornerScale()?.let(it::toShape) } },
                         isMediaMorphing = { isTransitionActive },
                         isOpen = state?.messageId == viewerState.messageId,
-                        onViewerClick = contract::onViewerClick,
-                        onControlsVisibilityChange = contract::onControlsVisibilityChange,
-                        onBackClick = contract::onCloseClick,
+                        onViewerClick = viewModel::onViewerClick,
+                        onControlsVisibilityChange = viewModel::onControlsVisibilityChange,
+                        onBackClick = viewModel::onCloseClick,
                         onDragDismiss = { velocity ->
                             sharedContentState.prepareTransitionWithInitialVelocity(velocity)
-                            contract.onCloseClick()
+                            viewModel.onCloseClick()
                         },
-                        onSaveClick = contract::onSaveClick,
-                        onShareClick = contract::onShareClick
+                        onSaveClick = viewModel::onSaveClick,
+                        onShareClick = viewModel::onShareClick
                     )
                 }
             }
@@ -184,7 +175,7 @@ private fun ChatMediaViewerLayout(
         FollowDeviceRotationEffect()
     }
 
-    BackHandler(enabled = state != null, onBack = contract::onCloseClick)
+    BackHandler(enabled = state != null, onBack = viewModel::onCloseClick)
 }
 
 @Composable

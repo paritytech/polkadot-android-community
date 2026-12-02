@@ -57,6 +57,7 @@ import io.paritytech.polkadotapp.design.components.topbar.PolkadotTopBar
 import io.paritytech.polkadotapp.design.components.topbar.rememberTopBarAction
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.design.utils.KeepScreenOn
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.MediaType
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.chatMediaMemoryCacheKey
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.mediaCornerClip
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.models.ChatMediaViewerUiState
@@ -113,7 +114,7 @@ internal fun ChatMediaViewerOverlay(
     val dismissState = rememberMediaDismissState(
         key = state.messageId,
         aspectRatio = aspectRatio,
-        fitsMediaAtRest = state.kind == ChatMediaViewerUiState.Kind.VIDEO
+        fitsMediaAtRest = state.mediaType == MediaType.VIDEO
     )
     // Media sits on plain black; the theme colour only comes in with the controls.
     val backgroundColor by animateColorAsState(
@@ -139,8 +140,8 @@ internal fun ChatMediaViewerOverlay(
                 .fillMaxSize()
                 .mediaDismissDrag(dismissState, isMorphing = isMediaMorphing, onDismiss = onDragDismiss)
         ) {
-            when (state.kind) {
-                ChatMediaViewerUiState.Kind.IMAGE -> MediaViewerImage(
+            when (state.mediaType) {
+                MediaType.IMAGE -> MediaViewerImage(
                     modifier = dismissibleMediaModifier.fillMaxSize(),
                     imageRequest = previewRequest,
                     dismissState = dismissState,
@@ -148,7 +149,7 @@ internal fun ChatMediaViewerOverlay(
                     onPinchToClose = onBackClick
                 )
 
-                ChatMediaViewerUiState.Kind.VIDEO -> MediaViewerVideo(
+                MediaType.VIDEO -> MediaViewerVideo(
                     modifier = Modifier.fillMaxSize(),
                     frameModifier = dismissibleMediaModifier.fillMaxSize(),
                     media = state.media,
@@ -342,7 +343,7 @@ private fun MediaViewerTopBarPreview() {
             state = ChatMediaViewerUiState(
                 messageId = "preview",
                 media = Uri.EMPTY,
-                kind = ChatMediaViewerUiState.Kind.IMAGE,
+                mediaType = MediaType.IMAGE,
                 aspectRatio = 1f,
                 senderName = "alice.polkadot",
                 senderAvatar = AvatarUiModel.Mock.fromName("alice.polkadot"),
