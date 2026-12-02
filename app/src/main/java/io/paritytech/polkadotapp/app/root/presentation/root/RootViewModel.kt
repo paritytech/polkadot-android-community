@@ -26,7 +26,8 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.Exte
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageServiceStarter
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.mixin.ChainHealthMixin
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
-import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.runWhileActive
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.runWhileActiveAndNotSending
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferSenderCoordinator
 import io.paritytech.polkadotapp.feature_fund_api.domain.AutoConvertDepositService
 import io.paritytech.polkadotapp.feature_products_impl.domain.exploreProducts.ExploreProductsService
 import io.paritytech.polkadotapp.feature_products_impl.domain.funding.FundingProductsWarmUp
@@ -65,6 +66,7 @@ class RootViewModel @Inject constructor(
     private val fundingProductsWarmUp: FundingProductsWarmUp,
     private val jwtAuthWarmUpService: JwtAuthWarmUpService,
     private val activeInstallationManager: ActiveInstallationManager,
+    private val deviceTransferSenderCoordinator: DeviceTransferSenderCoordinator,
     private val chatBotStateController: ChatBotStateController,
     appThemeSelector: AppThemeSelector,
     chatEngine: ChatEngine,
@@ -105,7 +107,11 @@ class RootViewModel @Inject constructor(
 
     init {
         with(servicesScope) {
-            launch { activeInstallationManager.runWhileActive { startActiveInstallationServices() } }
+            launch {
+                activeInstallationManager.runWhileActiveAndNotSending(deviceTransferSenderCoordinator) {
+                    startActiveInstallationServices()
+                }
+            }
 
             launch {
                 remoteConfigService.sync()
@@ -134,7 +140,11 @@ class RootViewModel @Inject constructor(
     private fun launchServicesBasedOnRemoteConfig() {
         with(servicesScope) {
             launch { rootInteractor.syncPrices() }
-            launch { activeInstallationManager.runWhileActive { depositService.startObserveAndConvert() } }
+            launch {
+                activeInstallationManager.runWhileActiveAndNotSending(deviceTransferSenderCoordinator) {
+                    depositService.startObserveAndConvert()
+                }
+            }
             launch { syncPriceCurrencyChange.startObserving() }
             launch { statementStoreSlotAllocator.scheduleSlotRenewals() }
 

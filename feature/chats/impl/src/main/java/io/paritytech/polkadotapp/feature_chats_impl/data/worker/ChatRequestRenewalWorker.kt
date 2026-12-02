@@ -20,7 +20,8 @@ import io.paritytech.polkadotapp.common.utils.toWorkerResult
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.acceptance.ChatAcceptanceRenewer
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.renewal.ChatRequestRenewer
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
-import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.isActive
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.isActiveAndNotSending
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferSenderCoordinator
 import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.DurableTransactionService
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
@@ -36,10 +37,11 @@ class ChatRequestRenewalWorker @AssistedInject constructor(
     private val chainConnectionRefCounter: ChainConnectionRefCounter,
     private val knownChains: KnownChains,
     private val activeInstallationManager: ActiveInstallationManager,
+    private val deviceTransferSenderCoordinator: DeviceTransferSenderCoordinator,
 ) : CoroutineWorker(appContext, parameters) {
     override suspend fun doWork(): Result {
-        if (!activeInstallationManager.isActive()) {
-            Timber.i("chatRequestRenewal: skipped, this installation is not active")
+        if (!activeInstallationManager.isActiveAndNotSending(deviceTransferSenderCoordinator)) {
+            Timber.i("chatRequestRenewal: skipped, this installation is not active or is sending its data")
             return Result.success()
         }
 

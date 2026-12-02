@@ -35,6 +35,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.utils.ChatMessageMappingHelp
 import io.paritytech.polkadotapp.feature_chats_impl.utils.emojiRes
 import io.paritytech.polkadotapp.feature_chats_impl.utils.nameRes
 import io.paritytech.polkadotapp.feature_chats_impl.utils.toAttachmentType
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.isReplaced
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementRequestDecoder
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.formatter.TokenAmountFormatter
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.model.RoundPrecision
@@ -66,6 +68,7 @@ internal class ChatPushNotificationHandler @Inject constructor(
     private val chainRegistry: ChainRegistry,
     private val knownChains: KnownChains,
     private val compactionExpansionStarter: CompactionExpansionStarter,
+    private val activeInstallationManager: ActiveInstallationManager,
     @param:ApplicationContext private val appContext: Context
 ) : PushNotificationHandler {
     override suspend fun canHandle(data: Map<String, String>): Boolean {
@@ -73,6 +76,8 @@ internal class ChatPushNotificationHandler @Inject constructor(
     }
 
     override suspend fun handle(data: Map<String, String>) {
+        if (activeInstallationManager.isReplaced()) return
+
         if (data.isNewSpecChatPush()) {
             handleNewSpec(data)
         } else {
