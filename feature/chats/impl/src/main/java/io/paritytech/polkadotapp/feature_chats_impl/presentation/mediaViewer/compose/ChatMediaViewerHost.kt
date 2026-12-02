@@ -32,6 +32,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.presentation.notification.rememberAppNotifier
@@ -74,8 +79,43 @@ internal class ChatMediaViewerLink(
     val landedMessageId: ChatMessageId?,
     val morphingMessageId: ChatMessageId?,
     val cornerScale: () -> Float?,
+    val feedClip: ChatMediaFeedClip,
     val open: (ChatMessageUiModel.Multimedia, ChatBubbleCorners) -> Unit
 )
+
+// Media flying back from the viewer is cut where the feed cuts its bubbles, so it slides under the toolbar. For media
+// that starts above the feed the cut moves down from its top during the flight, so none of it vanishes at release.
+internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : SharedTransitionScope.OverlayClip {
+    var overlayCoordinates: LayoutCoordinates? = null
+    var feedCoordinates: LayoutCoordinates? = null
+    private var startEdge: Float? = null
+    private var startProgress: Float? = null
+
+    fun reset() {
+        startEdge = null
+        startProgress = null
+    }
+
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Path? {
+        val overlay = overlayCoordinates?.takeIf { it.isAttached } ?: return null
+        val feed = feedCoordinates?.takeIf { it.isAttached } ?: return null
+        val progress = landingProgress() ?: return null
+        val feedTop = overlay.localBoundingBoxOf(feed).top
+        val from = startEdge ?: minOf(feedTop, bounds.top).also { startEdge = it }
+        val fromProgress = startProgress ?: progress.also { startProgress = it }
+        val flight = if (fromProgress < 1f) ((progress - fromProgress) / (1f - fromProgress)).coerceIn(0f, 1f) else 1f
+        val edge = lerp(from, feedTop, flight)
+
+        return Path().apply {
+            addRect(Rect(0f, edge, overlay.size.width.toFloat(), overlay.size.height.toFloat()))
+        }
+    }
+}
 
 internal val LocalChatMediaViewer = compositionLocalOf<ChatMediaViewerLink?> { null }
 
@@ -103,6 +143,7 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
         val cornerScale = remember(this) {
             { if (isTransitionActive) 1f - openProgress.value else null }
         }
+        val feedClip = remember(cornerScale) { ChatMediaFeedClip(landingProgress = cornerScale) }
         val hasLanded = key(viewedMessageId) {
             rememberHasLanded(isOpen = viewedMessageId != null, isMorphing = { isTransitionActive })
         }
@@ -114,14 +155,20 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
                 landedMessageId = landedMessageId,
                 morphingMessageId = morphingMedia?.messageId,
                 cornerScale = cornerScale,
+                feedClip = feedClip,
                 open = { message, corners ->
+                    feedClip.reset()
                     morphingMedia = MorphingMedia(message.id, corners)
                     viewModel.onMediaClick(message)
                 }
             )
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPlaced { feedClip.overlayCoordinates = it }
+        ) {
             CompositionLocalProvider(LocalChatMediaViewer provides link) {
                 content()
             }
@@ -195,7 +242,8 @@ internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: 
                 Modifier.sharedElementWithCallerManagedVisibility(
                     sharedContentState = rememberSharedContentState(chatMediaSharedKey(messageId)),
                     visible = link.viewedMessageId != messageId,
-                    boundsTransform = MEDIA_BOUNDS_TRANSFORM
+                    boundsTransform = MEDIA_BOUNDS_TRANSFORM,
+                    clipInOverlayDuringTransition = link.feedClip
                 )
             }
 
@@ -206,6 +254,13 @@ internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: 
                 )
         }
     }
+}
+
+@Composable
+internal fun Modifier.chatMediaFeedViewport(): Modifier {
+    val feedClip = LocalChatMediaViewer.current?.feedClip
+
+    return if (feedClip == null) this else onPlaced { feedClip.feedCoordinates = it }
 }
 
 // Applied inside the shared element so the clip is part of what is drawn while the media flies between bubble and viewer.
