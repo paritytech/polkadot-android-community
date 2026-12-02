@@ -23,18 +23,16 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.SearchPullGestures
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-// Past fully revealed, so a casual pull at the top of the list doesn't open search.
-private val OpenThresholdPastFull = 24.dp
+// Share of the header pulled into view: a little past fully revealed, so a casual pull doesn't open search.
+private const val OpenThreshold = 1.1f
 
 /**
  * Tracks how much of the reveal-on-pull-down header is currently showing.
@@ -43,7 +41,7 @@ private val OpenThresholdPastFull = 24.dp
  * while pulled further.
  */
 @Stable
-internal class SearchRevealState(private val openThresholdPastFullPx: Float) {
+internal class SearchRevealState {
     var offsetPx by mutableFloatStateOf(0f)
         private set
 
@@ -56,7 +54,7 @@ internal class SearchRevealState(private val openThresholdPastFullPx: Float) {
         private set
 
     val isPastOpenThreshold: Boolean
-        get() = offsetPx >= maxOffsetPx + openThresholdPastFullPx
+        get() = offsetPx >= maxOffsetPx * OpenThreshold
 
     private var hideJob: Job? = null
 
@@ -113,11 +111,7 @@ internal class SearchRevealState(private val openThresholdPastFullPx: Float) {
 
 // Not saveable: a screen that comes back starts with the header hidden.
 @Composable
-internal fun rememberSearchRevealState(): SearchRevealState {
-    val openThresholdPastFullPx = with(LocalDensity.current) { OpenThresholdPastFull.toPx() }
-
-    return remember(openThresholdPastFullPx) { SearchRevealState(openThresholdPastFullPx) }
-}
+internal fun rememberSearchRevealState(): SearchRevealState = remember { SearchRevealState() }
 
 /**
  * Hosts a [header] that stays hidden above [content] until the user drags downwards.
