@@ -17,6 +17,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.Ch
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.LocalChatFeedTimestampAnchor
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.ChatMessageTimeFormatter
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.LocalChatMessageTimeFormatter
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.ChatMediaViewerHost
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.formatter.LocalTokenAmountFormatter
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.formatter.TokenAmountFormatter
 import javax.inject.Inject
@@ -53,7 +54,9 @@ class ChatFeedFragment : BaseComposeFragment<ChatFeedViewModel>() {
             LocalChatFeedTimestampAnchor provides anchorTimestamp,
             LocalMultimediaMessageController provides multimediaMessageController
         ) {
-            ChatFeedScreen(viewModel)
+            ChatMediaViewerHost {
+                ChatFeedScreen(viewModel)
+            }
         }
     }
 }

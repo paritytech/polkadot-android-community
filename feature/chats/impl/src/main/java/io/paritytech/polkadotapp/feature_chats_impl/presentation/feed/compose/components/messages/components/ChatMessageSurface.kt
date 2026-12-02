@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -15,6 +16,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.common.utils.longPressIgnoreChildren
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
@@ -36,7 +39,7 @@ fun ChatMessageSurface(
     val shape = when {
         style == ChatMessageSurfaceStyle.Transparent -> PolkadotTheme.shapes.zero
         !grouping.isTopAttached && !grouping.isBottomAttached -> PolkadotTheme.shapes.mediumIncreased
-        else -> bubbleGroupedShape(direction = direction, grouping = grouping)
+        else -> chatBubbleCorners(direction = direction, grouping = grouping, style = style).toShape()
     }
 
     val coordinatesRef = rememberCoordinatesHolder()
@@ -68,29 +71,46 @@ fun ChatMessageSurface(
     )
 }
 
+@Immutable
+internal data class ChatBubbleCorners(
+    val topStart: Dp,
+    val topEnd: Dp,
+    val bottomEnd: Dp,
+    val bottomStart: Dp
+) {
+    fun toShape(scale: Float = 1f): Shape = RoundedCornerShape(
+        topStart = topStart * scale,
+        topEnd = topEnd * scale,
+        bottomEnd = bottomEnd * scale,
+        bottomStart = bottomStart * scale
+    )
+}
+
 @Composable
-private fun bubbleGroupedShape(
+internal fun chatBubbleCorners(
     direction: ChatMessageUiModel.Direction,
-    grouping: ChatMessageGrouping
-): Shape {
+    grouping: ChatMessageGrouping,
+    style: ChatMessageSurfaceStyle
+): ChatBubbleCorners {
     val full = PolkadotTheme.radii.mediumIncreased
     val tail = PolkadotTheme.radii.small
 
     val topInside = if (grouping.isTopAttached) tail else full
     val bottomInside = if (grouping.isBottomAttached) tail else full
 
-    return when (direction) {
-        ChatMessageUiModel.Direction.INCOMING -> RoundedCornerShape(
+    return when {
+        style == ChatMessageSurfaceStyle.Transparent -> ChatBubbleCorners(0.dp, 0.dp, 0.dp, 0.dp)
+        direction == ChatMessageUiModel.Direction.INCOMING -> ChatBubbleCorners(
             topStart = topInside,
             topEnd = full,
-            bottomStart = bottomInside,
-            bottomEnd = full
+            bottomEnd = full,
+            bottomStart = bottomInside
         )
-        ChatMessageUiModel.Direction.OUTGOING -> RoundedCornerShape(
+        else -> ChatBubbleCorners(
             topStart = full,
             topEnd = topInside,
-            bottomStart = full,
-            bottomEnd = bottomInside
+            bottomEnd = bottomInside,
+            bottomStart = full
         )
     }
 }

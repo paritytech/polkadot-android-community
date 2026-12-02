@@ -13,8 +13,6 @@ import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.database.model.ChatMessageLocal
-import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
-import io.paritytech.polkadotapp.feature_account_api.data.repository.getAccountByIdOrThrow
 import io.paritytech.polkadotapp.feature_calls_api.domain.CallController
 import io.paritytech.polkadotapp.feature_calls_api.domain.CallStateTracker
 import io.paritytech.polkadotapp.feature_chats_api.domain.ContactChatSessionManager
@@ -70,8 +68,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatDisplay
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatUserInputState
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.InitiateCallResult
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.MessageEditHistoryItem
-import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.DmChatMessageOriginDisplayResolver
 import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.MessageOriginDisplayResolver
+import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.MessageOriginDisplayResolverProvider
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.ContactChatSigners
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.DeleteLocalChatUseCase
 import kotlinx.coroutines.flow.Flow
@@ -100,8 +98,7 @@ class ChatFeedInteractor @Inject internal constructor(
     private val contactsRepository: ContactsRepository,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val chatDisplayGenerator: ChatDisplayGenerator,
-    private val dmChatMessageOriginDisplayResolver: DmChatMessageOriginDisplayResolver.Factory,
-    private val accountRepository: AccountRepository,
+    private val messageOriginDisplayResolverProvider: MessageOriginDisplayResolverProvider,
     private val addContactUseCase: AddContactUseCase,
     private val deleteLocalChat: DeleteLocalChatUseCase,
     private val incomingChatRequestProcessor: IncomingChatRequestProcessor,
@@ -159,15 +156,7 @@ class ChatFeedInteractor @Inject internal constructor(
     }
 
     suspend fun getMessageOriginDisplayResolver(request: OpenChatRequest): MessageOriginDisplayResolver {
-        return when (request) {
-            is OpenChatRequest.ExistingChat -> chatEngine.originDisplayResolver(request.chatId)
-
-            is OpenChatRequest.StartChatWithContact -> dmChatMessageOriginDisplayResolver.create(
-                chatDisplay = getChatDisplay(request),
-                ourAccountId = accountRepository.getAccountByIdOrThrow(request.ourMetaAccountId)
-                    .defaultAccountId()
-            )
-        }
+        return messageOriginDisplayResolverProvider.getResolver(request)
     }
 
     suspend fun addUserReaction(chatId: ChatId, messageId: ChatMessageId, content: ChatMessageReactionContent) {

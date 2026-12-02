@@ -557,6 +557,12 @@
     <string name="sso_sessions_list_delete_confirmation_positive">Disconnect</string>
     <string name="sso_sessions_list_delete_confirmation_negative">Cancel</string>
 
+    <!-- Chat Media Viewer -->
+    <string name="chat_media_viewer_date_time">%1$s, %2$s</string>
+    <string name="chat_media_viewer_saved">Saved to Photos</string>
+    <string name="video_player_position_duration">%1$s / %2$s</string>
+    <string name="chat_media_viewer_save_failed">Couldn\'t save to Photos</string>
+
     <!-- Chat Requests -->
     <string name="chat_request_new_requests">New requests</string>
     <string name="chat_request_message_requests">Message requests</string>
