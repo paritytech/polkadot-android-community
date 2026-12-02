@@ -101,6 +101,14 @@ class ChainHealthIndicatorsScreenshotTest {
         DOTTED_MAX,
     ) { it.stroke.secondary }
 
+    @Test
+    fun statementStoreUnavailableIsTheSameDottedRing() = renderStatementStore(
+        "statement-store-unavailable",
+        ChainHealthIndicator.Unavailable,
+        DOTTED_MIN,
+        DOTTED_MAX,
+    ) { it.stroke.secondary }
+
     // The panel draws the same states larger; a size not threaded through one drawing shows up here as a
     // ring band sampled at the wrong radius.
     @Test

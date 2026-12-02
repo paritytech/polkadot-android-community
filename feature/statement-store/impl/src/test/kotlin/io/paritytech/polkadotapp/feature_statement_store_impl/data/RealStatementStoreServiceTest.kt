@@ -8,6 +8,7 @@ import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnection
 import io.paritytech.polkadotapp.feature_statement_store_api.data.TopicFilter
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivity
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.whenever
 import kotlinx.coroutines.Job
@@ -21,7 +22,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito.mock
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 // Nothing else in the suite fails if subscribeStatements stops running through the peer.
@@ -31,7 +31,6 @@ class RealStatementStoreServiceTest {
     private val socketService: SocketService = mock(SocketService::class.java)
     private val peer = RealStatementStorePeer(
         KnownChains(people = PEOPLE, assetHub = "hub", bulletIn = "bulletin", hydration = null),
-        handoverGrace = GRACE,
     )
     private val service = RealStatementStoreService(chainRegistry, peer, Gson())
 
@@ -46,7 +45,7 @@ class RealStatementStoreServiceTest {
         withPeerSending(emptyPage())
 
         collecting {
-            val reported = withTimeoutOrNull(TIMEOUT) { peer.observeAnswered().first { it } } != null
+            val reported = withTimeoutOrNull(TIMEOUT) { peer.observeActivity().first { it == StatementStoreActivity.Answered } } != null
 
             assertTrue("subscribeStatements did not report its page through the peer", reported)
         }
@@ -82,7 +81,6 @@ class RealStatementStoreServiceTest {
     private companion object {
         const val PEOPLE = "people"
         val FILTER = TopicFilter.MatchAll(listOf("topic".toByteArray()))
-        val GRACE = 300.milliseconds
         val TIMEOUT = 5.seconds
     }
 }
