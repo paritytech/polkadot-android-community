@@ -125,6 +125,11 @@ object DockletGeometry {
         )
     }
 
+    fun highlightWidth(dockWidth: Dp): Dp {
+        val centres = slotCentres(dockWidth)
+        return min(SlotWidth.value, (centres[1] - centres[0]).value).dp
+    }
+
     fun touchSpans(dockWidth: Dp): List<DockletSpan> {
         val centres = slotCentres(dockWidth)
         val centre = dockWidth / 2

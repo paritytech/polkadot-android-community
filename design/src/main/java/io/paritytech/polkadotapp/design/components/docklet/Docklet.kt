@@ -136,6 +136,7 @@ private fun SlotRow(
     BoxWithConstraints(modifier = modifier) {
         val centres = DockletGeometry.slotCentres(maxWidth)
         val spans = DockletGeometry.touchSpans(maxWidth)
+        val highlightWidth = DockletGeometry.highlightWidth(maxWidth)
         val selectedIndex = slots.indexOfFirst { it.selected }
         val highlightCentre by animateDpAsState(
             targetValue = centres.getOrElse(selectedIndex) { centres.first() },
@@ -145,8 +146,8 @@ private fun SlotRow(
         if (selectedIndex in centres.indices) {
             PolkadotSurface(
                 modifier = Modifier
-                    .offset { IntOffset((highlightCentre - DockletGeometry.SlotWidth / 2).roundToPx(), 0) }
-                    .size(DockletGeometry.SlotWidth, DockletGeometry.ItemRowHeight),
+                    .offset { IntOffset((highlightCentre - highlightWidth / 2).roundToPx(), 0) }
+                    .size(highlightWidth, DockletGeometry.ItemRowHeight),
                 shape = CircleShape,
                 color = LocalDockletPalette.current.highlight,
             ) {}
@@ -156,6 +157,7 @@ private fun SlotRow(
                 span = span,
                 slot = slot,
                 iconShift = centres[index] - (span.start + span.end) / 2,
+                highlightWidth = highlightWidth,
                 onClick = { onSlotTap(slot) },
             )
         }
@@ -163,7 +165,13 @@ private fun SlotRow(
 }
 
 @Composable
-private fun SlotItem(span: DockletSpan, slot: DockletSlot, iconShift: Dp, onClick: () -> Unit) {
+private fun SlotItem(
+    span: DockletSpan,
+    slot: DockletSlot,
+    iconShift: Dp,
+    highlightWidth: Dp,
+    onClick: () -> Unit,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val selection by animateFloatAsState(
         targetValue = if (slot.selected) 1f else 0f,
@@ -188,7 +196,7 @@ private fun SlotItem(span: DockletSpan, slot: DockletSlot, iconShift: Dp, onClic
         Box(
             modifier = Modifier
                 .offset { IntOffset(iconShift.roundToPx(), 0) }
-                .requiredSize(DockletGeometry.SlotWidth, DockletGeometry.ItemRowHeight)
+                .requiredSize(highlightWidth, DockletGeometry.ItemRowHeight)
                 .clip(CircleShape)
                 .indication(interactionSource, LocalIndication.current),
         )
