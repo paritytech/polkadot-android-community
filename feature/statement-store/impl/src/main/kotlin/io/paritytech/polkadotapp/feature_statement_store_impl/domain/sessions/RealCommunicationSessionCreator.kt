@@ -15,8 +15,8 @@ import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.Incom
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
-import io.paritytech.polkadotapp.feature_statement_store_impl.data.RealStatementStorePeer
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.StatementSubscriptionTracker
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.UntrackedStatementSubscriptions
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.encryption.MultiDeviceEnvelopeEncryption
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.encryption.toEnvelopeRecipients
 import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.codec.IncomingTopicsProvider
@@ -37,7 +37,7 @@ class CommunicationSessionCreatorFactory @Inject constructor(
     private val topicsProviderFactory: IncomingTopicsProvider.Factory,
     private val contactDeviceProvider: ContactDeviceProvider,
     private val encryptionFactory: CommunicationEncryption.Factory,
-    private val peer: RealStatementStorePeer,
+    private val statementSubscriptionTracker: StatementSubscriptionTracker,
 ) : CommunicationSessionCreator.Factory {
     override fun create(
         account: MetaAccount,
@@ -59,7 +59,10 @@ class CommunicationSessionCreatorFactory @Inject constructor(
             topicsProviderFactory = topicsProviderFactory,
             contactDeviceProvider = contactDeviceProvider,
             encryptionFactory = encryptionFactory,
-            subscriptionTracker = peer.trackerFor(activityReporting),
+            subscriptionTracker = when (activityReporting) {
+                StatementStoreActivityReporting.Reported -> statementSubscriptionTracker
+                StatementStoreActivityReporting.NotReported -> UntrackedStatementSubscriptions
+            },
         )
     }
 }

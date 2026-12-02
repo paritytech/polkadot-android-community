@@ -4,7 +4,6 @@ import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.model.ChainId
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.StatementStorePeer
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivity
-import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,11 +27,6 @@ class RealStatementStorePeer @Inject constructor(
     override fun observeActivity(): Flow<StatementStoreActivity> = subscriptions
         .map { it.values.resolve() }
         .distinctUntilChanged()
-
-    fun trackerFor(reporting: StatementStoreActivityReporting): StatementSubscriptionTracker = when (reporting) {
-        StatementStoreActivityReporting.Reported -> this
-        StatementStoreActivityReporting.NotReported -> UntrackedStatementSubscriptions
-    }
 
     override fun <T> track(pages: Flow<Result<T>>): Flow<Result<T>> {
         val key = Any()
