@@ -23,11 +23,13 @@ private fun PasskeyFailed.toReason(): PasskeyFailureReason = when (this) {
     PasskeyFailed.Cancelled -> PasskeyFailureReason.CANCELLED
     PasskeyFailed.Transient -> PasskeyFailureReason.TRANSIENT
     PasskeyFailed.NoScreenLock -> PasskeyFailureReason.NO_SCREEN_LOCK
+    is PasskeyFailed.PasswordManagerLocked -> PasskeyFailureReason.PASSWORD_MANAGER_LOCKED
     PasskeyFailed.Unavailable -> PasskeyFailureReason.UNAVAILABLE
 }
 
 private fun PasskeyFailed.mainAction(): PasskeyFailedAction = when (this) {
     PasskeyFailed.Cancelled, PasskeyFailed.Transient -> PasskeyFailedAction.Retry(PasskeyRetryAction.TRY_AGAIN)
     PasskeyFailed.NoScreenLock -> PasskeyFailedAction.Retry(PasskeyRetryAction.SET_SCREEN_LOCK)
+    is PasskeyFailed.PasswordManagerLocked -> PasskeyFailedAction.OpenChrome
     PasskeyFailed.Unavailable -> PasskeyFailedAction.ContinueWithPhrase
 }

@@ -27,6 +27,7 @@ fun CreateWalletScreen(viewModel: CreateWalletViewModel) {
         state = state,
         onCreatePasskey = viewModel::onCreatePasskey,
         onRetry = viewModel::onRetry,
+        onOpenChrome = viewModel::onOpenChrome,
         onUsePhrase = viewModel::onUsePhrase,
         onBackClick = viewModel::onBackClick,
     )
@@ -37,6 +38,7 @@ private fun CreateWalletScreenInternal(
     state: CreateWalletUiState,
     onCreatePasskey: () -> Unit,
     onRetry: (PasskeyRetryAction) -> Unit,
+    onOpenChrome: () -> Unit,
     onUsePhrase: () -> Unit,
     onBackClick: () -> Unit,
 ) {
@@ -50,6 +52,7 @@ private fun CreateWalletScreenInternal(
         is CreateWalletUiState.PasskeyFailed -> PasskeyFailedContent(
             state = state,
             onRetry = onRetry,
+            onOpenChrome = onOpenChrome,
             onUsePhrase = onUsePhrase,
             onBackClick = onBackClick,
         )
@@ -63,6 +66,7 @@ private class CreateWalletPreviewStates : PreviewParameterProvider<CreateWalletS
         CreateWalletState.PasskeyFailed.Cancelled,
         CreateWalletState.PasskeyFailed.Transient,
         CreateWalletState.PasskeyFailed.NoScreenLock,
+        CreateWalletState.PasskeyFailed.PasswordManagerLocked(isUnlockingInChrome = false),
         CreateWalletState.PasskeyFailed.Unavailable,
     )
 }
@@ -77,6 +81,7 @@ private fun CreateWalletScreenPreview(
             state = state.toUiState(),
             onCreatePasskey = {},
             onRetry = {},
+            onOpenChrome = {},
             onUsePhrase = {},
             onBackClick = {},
         )

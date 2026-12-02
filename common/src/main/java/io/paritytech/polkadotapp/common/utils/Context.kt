@@ -46,6 +46,16 @@ fun screenLockSettingsIntent(): Intent {
     }
 }
 
+private const val CHROME_PACKAGE = "com.android.chrome"
+
+// Resolving Chrome's launch intent needs the <queries> entry for CHROME_PACKAGE in the app manifest.
+fun Context.chromeIntent(): Intent {
+    val launchIntent = packageManager.getLaunchIntentForPackage(CHROME_PACKAGE)
+    if (launchIntent != null) return launchIntent
+
+    return Intent(Intent.ACTION_VIEW, "market://details?id=$CHROME_PACKAGE".toUri())
+}
+
 fun Context.openAppLanguageSettings() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         openAppSettings()

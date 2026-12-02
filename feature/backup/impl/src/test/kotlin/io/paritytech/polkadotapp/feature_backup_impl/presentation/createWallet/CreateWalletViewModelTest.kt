@@ -30,6 +30,7 @@ import org.junit.Test
 class CreateWalletViewModelTest {
     private val tryAgain = PasskeyFailedAction.Retry(PasskeyRetryAction.TRY_AGAIN)
     private val setScreenLock = PasskeyFailedAction.Retry(PasskeyRetryAction.SET_SCREEN_LOCK)
+    private val openChrome = PasskeyFailedAction.OpenChrome
     private val mainDispatcher = StandardTestDispatcher()
     private val router = mockk<BackupRouter>(relaxed = true)
     private val interactor = mockk<CreateWalletInteractor>()
@@ -109,6 +110,48 @@ class CreateWalletViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setScreenLock, mainActionOf(viewModel))
+        coVerify(exactly = 1) { interactor.createPasskeyWallet() }
+    }
+
+    @Test
+    fun `a locked Password Manager offers to open Chrome`() = runTest(mainDispatcher) {
+        val viewModel = failedViewModel(passwordManagerLocked())
+
+        val failed = viewModel.state.value as? CreateWalletUiState.PasskeyFailed
+        assertEquals(PasskeyFailureReason.PASSWORD_MANAGER_LOCKED, failed?.reason)
+        assertEquals(openChrome, failed?.mainAction)
+    }
+
+    @Test
+    fun `Open Chrome opens Chrome and keeps the failure`() = runTest(mainDispatcher) {
+        val viewModel = failedViewModel(passwordManagerLocked())
+
+        viewModel.onOpenChrome()
+
+        verify { router.openChrome() }
+        assertEquals(openChrome, mainActionOf(viewModel))
+    }
+
+    @Test
+    fun `resuming after Chrome starts creation again`() = runTest(mainDispatcher) {
+        val viewModel = failedViewModel(passwordManagerLocked())
+        viewModel.onOpenChrome()
+
+        withPasskeyWalletResult(Result.success(Unit))
+        viewModel.onScreenResumed()
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { interactor.createPasskeyWallet() }
+        verifyFinishedWithCreated()
+    }
+
+    @Test
+    fun `resuming without a trip to Chrome does nothing`() = runTest(mainDispatcher) {
+        val viewModel = failedViewModel(passwordManagerLocked())
+
+        viewModel.onScreenResumed()
+        advanceUntilIdle()
+
         coVerify(exactly = 1) { interactor.createPasskeyWallet() }
     }
 
@@ -226,6 +269,10 @@ class CreateWalletViewModelTest {
         viewModel.onCreatePasskey()
         advanceUntilIdle()
         return viewModel
+    }
+
+    private fun passwordManagerLocked(): PasskeyError {
+        return PasskeyError.PasswordManagerLocked(IllegalStateException("[11000] Passphrase required."))
     }
 
     private fun withScreenLock(isSet: Boolean) {

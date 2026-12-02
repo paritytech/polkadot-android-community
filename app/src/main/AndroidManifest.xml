@@ -31,6 +31,10 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <queries>
+        <package android:name="com.android.chrome" />
+    </queries>
+
     <application
         android:name="io.paritytech.polkadotapp.app.App"
         android:allowBackup="true"

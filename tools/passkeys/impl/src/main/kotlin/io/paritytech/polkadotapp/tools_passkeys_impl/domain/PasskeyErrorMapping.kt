@@ -40,6 +40,8 @@ internal fun fido2RegistrationError(error: Throwable): PasskeyError {
 }
 
 private fun fido2AuthenticatorError(error: Fido2AuthenticatorException): PasskeyError {
+    if (error.isPassphraseRequired()) return PasskeyError.PasswordManagerLocked(error)
+
     return when (error.errorCode) {
         ErrorCode.NOT_ALLOWED_ERR -> PasskeyError.Cancelled
         // DATA_ERR includes an RP ID that fails the assetlinks.json check, which retrying never fixes.
@@ -48,6 +50,16 @@ private fun fido2AuthenticatorError(error: Fido2AuthenticatorException): Passkey
         ErrorCode.DATA_ERR -> PasskeyError.Unavailable(error)
         else -> PasskeyError.Transient(error)
     }
+}
+
+// Play Services gets status 11000 with an unlock PendingIntent when a Chrome sync passphrase locks
+// Password Manager, but the FIDO2 sheet passes on only UNKNOWN_ERR and this message.
+private const val PASSPHRASE_REQUIRED_STATUS = "[11000]"
+
+private fun Fido2AuthenticatorException.isPassphraseRequired(): Boolean {
+    val message = errorMessage ?: return false
+
+    return errorCode == ErrorCode.UNKNOWN_ERR && message.startsWith(PASSPHRASE_REQUIRED_STATUS)
 }
 
 internal fun absentWhenNotFound(error: Throwable): Result<Boolean> {

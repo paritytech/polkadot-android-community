@@ -108,6 +108,9 @@
     <string name="create_wallet_transient_description">Password Manager stopped before the passkey was made. Nothing was saved.</string>
     <string name="create_wallet_no_screen_lock_title">No screen lock yet</string>
     <string name="create_wallet_no_screen_lock_description">Passkeys need a screen lock: face, fingerprint, PIN or pattern. You\'ll come back here after.</string>
+    <string name="create_wallet_password_manager_locked_title">Password Manager is locked</string>
+    <string name="create_wallet_password_manager_locked_description">A Chrome sync passphrase locks your Google passwords. In Chrome, open Settings, tap your account and enter the passphrase. You\'ll come back here after.</string>
+    <string name="create_wallet_open_chrome_action">I\'ll open Chrome</string>
     <string name="create_wallet_unavailable_title">Passkeys aren\'t supported</string>
     <string name="create_wallet_unavailable_description">Password Manager on this phone can\'t make the passkeys Polkadot needs. A 12-word recovery phrase keeps your wallet safe instead.</string>
     <string name="create_wallet_try_again_action">I\'d like to try again</string>

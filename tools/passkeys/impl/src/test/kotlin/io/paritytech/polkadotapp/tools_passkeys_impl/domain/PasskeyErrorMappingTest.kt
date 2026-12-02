@@ -76,6 +76,22 @@ class PasskeyErrorMappingTest {
     }
 
     @Test
+    fun `FIDO2 UNKNOWN_ERR with the passphrase status means Password Manager is locked`() {
+        val passphraseRequired = Fido2AuthenticatorException(ErrorCode.UNKNOWN_ERR, "[11000] Passphrase required.")
+
+        val error = fido2RegistrationError(passphraseRequired)
+
+        assertTrue("Expected PasskeyError.PasswordManagerLocked, got $error", error is PasskeyError.PasswordManagerLocked)
+    }
+
+    @Test
+    fun `FIDO2 UNKNOWN_ERR with any other message is transient`() {
+        val otherFailure = Fido2AuthenticatorException(ErrorCode.UNKNOWN_ERR, "[8] Internal error.")
+
+        assertAllTransient(listOf(fido2RegistrationError(otherFailure)))
+    }
+
+    @Test
     fun `every other FIDO2 error code is transient`() {
         val permanentCodes = setOf(
             ErrorCode.NOT_ALLOWED_ERR,

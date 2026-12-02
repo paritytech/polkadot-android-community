@@ -42,10 +42,13 @@ class CreateWalletViewModel @Inject constructor(
         PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
     }
 
+    fun onOpenChrome() = walletState.ensureState<_, PasskeyFailed.PasswordManagerLocked> {
+        walletState.value = PasskeyFailed.PasswordManagerLocked(isUnlockingInChrome = true)
+        router.openChrome()
+    }
+
     fun onScreenResumed() {
-        if (walletState.value == PasskeyFailed.NoScreenLock && interactor.isScreenLockSet()) {
-            onCreatePasskey()
-        }
+        if (shouldRetryOnResume(walletState.value)) onCreatePasskey()
     }
 
     // The failure stays, so Back from the phrase screen shows it again.
@@ -59,6 +62,12 @@ class CreateWalletViewModel @Inject constructor(
 
     private fun onOpenScreenLockSettings() = walletState.ensureState<_, PasskeyFailed.NoScreenLock> {
         router.openScreenLockSettings()
+    }
+
+    private fun shouldRetryOnResume(state: CreateWalletState): Boolean = when (state) {
+        PasskeyFailed.NoScreenLock -> interactor.isScreenLockSet()
+        is PasskeyFailed.PasswordManagerLocked -> state.isUnlockingInChrome
+        else -> false
     }
 
     private suspend fun createPasskeyWallet() {

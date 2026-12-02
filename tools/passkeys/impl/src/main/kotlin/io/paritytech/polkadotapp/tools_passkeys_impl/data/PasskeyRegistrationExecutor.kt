@@ -15,7 +15,7 @@ import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatten
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 
-class Fido2AuthenticatorException(val errorCode: ErrorCode, errorMessage: String?) :
+class Fido2AuthenticatorException(val errorCode: ErrorCode, val errorMessage: String?) :
     IllegalStateException("FIDO2 registration failed with $errorCode: $errorMessage")
 
 class Fido2RegistrationCancelledException : IllegalStateException("FIDO2 registration returned no credential")
