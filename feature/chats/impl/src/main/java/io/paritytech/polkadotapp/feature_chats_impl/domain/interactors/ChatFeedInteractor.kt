@@ -25,6 +25,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatConfig
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage.Content.CoinagePayment
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReaction
@@ -39,6 +40,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.contactOrNull
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.isIncoming
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.isOutgoing
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.onContact
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.paymentContentOrNull
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.userDeclinedIncomingRequest
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.CustomChatAppearance
 import io.paritytech.polkadotapp.feature_chats_impl.data.AttachmentMetaBuilder
@@ -61,6 +63,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.IncomingC
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.cancel.OutgoingChatRequestCanceller
 import io.paritytech.polkadotapp.feature_chats_impl.domain.error.ChatRequestError
 import io.paritytech.polkadotapp.feature_chats_impl.domain.error.LeftChatNotSentError
+import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.accountIdsByCoinKey
+import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.reclaimGroupOf
 import io.paritytech.polkadotapp.feature_chats_impl.domain.hop.FileUpload
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsent
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsentUseCase
@@ -72,6 +76,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.Message
 import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.MessageOriginDisplayResolverProvider
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.ContactChatSigners
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.DeleteLocalChatUseCase
+import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.ReclaimHandedOffCoinsUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -82,6 +87,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.flow.flowOf as flowOfValue
 
 private val MAX_ATTACHMENT_SIZE = 128.megabytes
@@ -109,6 +115,7 @@ class ChatFeedInteractor @Inject internal constructor(
     private val attachmentMetaBuilder: AttachmentMetaBuilder,
     private val attachmentFileStorage: AttachmentFileStorage,
     private val hopNodeUrlProvider: HopNodeUrlProvider,
+    private val reclaimHandedOffCoinsUseCase: ReclaimHandedOffCoinsUseCase,
     private val chatSigners: ContactChatSigners,
     private val identitySigningConsent: IdentitySigningConsentUseCase,
     private val chatSeenRepository: ChatSeenRepository,
@@ -389,6 +396,30 @@ class ChatFeedInteractor @Inject internal constructor(
 
     suspend fun getEditHistory(chatId: ChatId, messageId: ChatMessageId): List<MessageEditHistoryItem> {
         return chatEngine.getEditHistory(chatId, messageId)
+    }
+
+    @OptIn(ExperimentalTime::class)
+    suspend fun reclaimPayment(chatId: ChatId, messageId: ChatMessageId): Result<Unit> {
+        return withContext(coroutineDispatchers.io) {
+            val message = chatEngine.getMessageById(chatId, messageId)
+            val payment = message?.paymentContentOrNull()
+            if (message == null || payment == null) {
+                return@withContext Result.failure(IllegalStateException("No payment message $messageId to reclaim"))
+            }
+
+            reclaimHandedOffCoinsUseCase.reclaim(
+                coins = payment.accountIdsByCoinKey().values.toList(),
+                groupId = reclaimGroupOf(messageId),
+                handedOffAt = message.timestampInstant,
+            ).onSuccess { awaitReclaimStarted(chatId, messageId) }
+        }
+    }
+
+    private suspend fun awaitReclaimStarted(chatId: ChatId, messageId: ChatMessageId) {
+        chatEngine.subscribeMessageById(chatId, messageId).first { message ->
+            val status = message?.paymentContentOrNull()?.status
+            status is CoinagePayment.Status.Reclaiming || status is CoinagePayment.Status.Reclaimed
+        }
     }
 
     suspend fun acceptIncomingRequest(contactAccountId: AccountId): Result<Unit> {
