@@ -68,8 +68,8 @@ fun PolkadotInputField(
                 value = value,
                 innerTextField = {
                     InnerTextFieldWithPlaceholder(
+                        // An empty field with a label shows the label where the placeholder would go.
                         placeholder = placeholder.takeIf { label == null && value.isEmpty() },
-                        singleLine = singleLine,
                         innerTextField = innerTextField,
                     )
                 },
@@ -80,15 +80,8 @@ fun PolkadotInputField(
                 container = container,
                 contentPadding = contentPadding,
                 label = label,
-                // With a label, Material only shows the placeholder once the label has moved up.
-                placeholder = placeholder.takeIf { label != null },
                 leadingIcon = leadingIcon,
                 suffix = suffix,
-                colors = TextFieldDefaults.colors(
-                    focusedPlaceholderColor = PolkadotTheme.colors.fg.disabled,
-                    unfocusedPlaceholderColor = PolkadotTheme.colors.fg.disabled,
-                    disabledPlaceholderColor = PolkadotTheme.colors.fg.disabled,
-                ),
             )
         },
     )
@@ -98,17 +91,16 @@ fun PolkadotInputField(
 @Composable
 private fun InnerTextFieldWithPlaceholder(
     placeholder: @Composable (() -> Unit)?,
-    singleLine: Boolean,
     innerTextField: @Composable () -> Unit,
 ) {
     Box(
-        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+        contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true,
     ) {
         if (placeholder != null) {
             CompositionLocalProvider(
                 LocalContentColor provides PolkadotTheme.colors.fg.disabled,
-                LocalTextStyle provides PolkadotTheme.typography.body.large,
+                LocalTextStyle provides LocalTextStyle.current.merge(PolkadotTheme.typography.body.large),
                 content = placeholder,
             )
         }
