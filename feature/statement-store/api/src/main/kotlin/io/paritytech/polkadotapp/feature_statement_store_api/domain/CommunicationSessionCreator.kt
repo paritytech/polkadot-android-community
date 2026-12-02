@@ -7,6 +7,7 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.Com
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -19,13 +20,16 @@ import kotlinx.coroutines.CoroutineScope
  */
 interface CommunicationSessionCreator {
     interface Factory {
-        fun create(account: MetaAccount): CommunicationSessionCreator
+        fun create(account: MetaAccount, activityReporting: StatementStoreActivityReporting): CommunicationSessionCreator
 
         /**
          * Sessions sign outgoing statements with [prover] instead of the account's own key.
          * Addressing (topics, envelopes) still comes from the `SessionAccount`s passed per session.
          */
-        fun create(prover: StatementStoreMessageProver): CommunicationSessionCreator
+        fun create(
+            prover: StatementStoreMessageProver,
+            activityReporting: StatementStoreActivityReporting,
+        ): CommunicationSessionCreator
     }
 
     /**
