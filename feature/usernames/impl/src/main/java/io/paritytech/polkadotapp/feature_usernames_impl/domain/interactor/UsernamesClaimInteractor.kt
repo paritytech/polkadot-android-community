@@ -24,9 +24,11 @@ import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.UsernameAva
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.UsernameClaimResult
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.CreateClaimParamsUseCase
 import io.paritytech.polkadotapp.tools_backup_api.domain.WalletPasskeysService
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 import io.paritytech.polkadotapp.common.R as RCommon
 
 interface UsernamesClaimInteractor {

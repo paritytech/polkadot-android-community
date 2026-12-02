@@ -169,7 +169,7 @@ class ClaimUsernameViewModel @Inject constructor(
     override fun onClaimClicked() {
         launch {
             if (interactor.areAccountsInitialized()) {
-                claimUsername(ClaimUsernameProgress.CREATING)
+                claimUsername()
             } else {
                 openWalletCreation()
             }
@@ -184,8 +184,8 @@ class ClaimUsernameViewModel @Inject constructor(
         }
     }
 
-    private fun claimUsername(progress: ClaimUsernameProgress) {
-        state.update { it.copy(progress = progress) }
+    private fun claimUsername() {
+        state.update { it.copy(progress = ClaimUsernameProgress.CREATING) }
 
         launch {
             val baseUsername = Username.fromParts(state.value.username, null)
@@ -303,7 +303,7 @@ class ClaimUsernameViewModel @Inject constructor(
 
     override fun onWalletCreated() {
         if (meetsMinimumLength(state.value.username)) {
-            claimUsername(ClaimUsernameProgress.CREATING)
+            claimUsername()
         }
     }
 
