@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -36,7 +37,9 @@ internal fun ImagePreview(
     uri: Uri?,
     blurHash: String?
 ) {
-    val placeholder = rememberBlurHashPlaceholder(blurHash)
+    // Media has no bubble behind it, so an image that hasn't loaded needs a fill of its own.
+    val emptyColor = PolkadotTheme.colors.bg.surface.container
+    val placeholder = rememberBlurHashPlaceholder(blurHash) ?: remember(emptyColor) { ColorPainter(emptyColor) }
     val context = LocalContext.current
     val imageRequest = remember(uri) {
         uri?.let {
@@ -51,6 +54,7 @@ internal fun ImagePreview(
         modifier = modifier,
         model = imageRequest,
         placeholder = placeholder,
+        error = placeholder,
         fallback = placeholder,
         contentScale = ContentScale.Crop
     )

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.multimedia
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,10 +69,11 @@ fun MultimediaMessage(
     onRevealComplete: () -> Unit = {},
 ) {
     val mediaSize = calculateMediaSize(message.type)
+    val surfaceStyle = customBubbleStyle ?: ChatMessageSurfaceStyle.default(message.direction)
     val mediaCorners = chatBubbleCorners(
         direction = message.direction,
         grouping = grouping,
-        style = customBubbleStyle ?: ChatMessageSurfaceStyle.default(message.direction)
+        style = surfaceStyle
     ).forMedia(hasReplyAbove = message.replyPreview != null, hasCaptionBelow = message.text != null)
 
     val controller = LocalMultimediaMessageController.current
@@ -95,11 +97,20 @@ fun MultimediaMessage(
         onLongPress = onLongPress,
         reactions = message.reactions,
         replyPreview = message.replyPreview,
-        surfaceStyle = customBubbleStyle ?: ChatMessageSurfaceStyle.default(message.direction),
+        surfaceStyle = surfaceStyle,
+        // Sized to the media and coloured only behind the text: under the media the colour shows at the rounded corners.
+        maxWidth = mediaSize.width,
+        showBodyBackground = false,
     ) {
         Column(modifier = Modifier.width(mediaSize.width)) {
             if (message.replyPreview != null) {
-                VerticalSpacer { tiny }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(surfaceStyle.backgroundColor)
+                ) {
+                    VerticalSpacer { tiny }
+                }
             }
 
             Box {
@@ -175,7 +186,9 @@ fun MultimediaMessage(
                 }
 
                 TextMessageLayout(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(surfaceStyle.backgroundColor),
                     text = message.text.orEmpty(),
                     style = PolkadotTheme.typography.body.large,
                     color = customBubbleStyle?.textColor ?: message.direction.defaultTextColor,
