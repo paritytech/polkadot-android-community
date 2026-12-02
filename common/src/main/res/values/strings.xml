@@ -347,6 +347,7 @@
     <string name="send_payment_search_placeholder">Type username or wallet address</string>
     <string name="send_payment_to">To:</string>
     <string name="send_payment_open_chat_message">You need to first establish a chat before sending a payment</string>
+    <string name="send_payment_recipient_left_chat">Left the chat</string>
     <string name="send_payment_send_to_yourself">Send to yourself</string>
     <string name="send_payment_send_to_yourself_description">Bank account or crypto wallet</string>
 
@@ -361,6 +362,7 @@
     <string name="send_error_settlement_timeout">The recipient didn\'t confirm the payment in time. Your money is still yours \u2014 try again later.</string>
     <string name="send_error_not_enough_funds">Amount exceeds your available balance. Enter a smaller amount.</string>
     <string name="send_error_balance_unavailable">Couldn\'t check your balance. Try again.</string>
+    <string name="send_error_recipient_left_chat">The recipient left the chat</string>
 
     <string name="common_relative_time_now">Now</string>
     <string name="common_relative_time_today">Today</string>
@@ -890,7 +892,8 @@
     <string name="chat_identity_signing_consent_body">All private slots are taken. You can send with your username instead: the chat stays end-to-end encrypted, but some activity, like when you send messages, may be linked to your username. If you don\'t, waiting messages won\'t be sent.</string>
     <string name="chat_identity_signing_consent_allow">Use username</string>
     <string name="chat_identity_signing_consent_decline">Don\'t send</string>
-    <string name="chat_leave_chat_confirmation">Are you sure you want to leave\nthe chat with %1$s?</string>
+    <string name="chat_leave_chat_confirmation">Are you sure you want to leave\nthe chat with %1$s?\nPayments you sent that haven\'t been claimed can\'t be reclaimed after you leave.</string>
+    <string name="chat_leave_chat_confirm_button">Leave</string>
     <string name="chat_block_user_question">Block %1$s?</string>
     <string name="chat_block_user_confirmation">They won\'t be able to send you a message request or call you.</string>
     <string name="common_block">Block</string>

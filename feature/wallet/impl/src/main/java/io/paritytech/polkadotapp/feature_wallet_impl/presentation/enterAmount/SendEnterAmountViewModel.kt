@@ -11,6 +11,7 @@ import io.paritytech.polkadotapp.common.domain.validation.onSuccess
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.presentation.validation.ValidationMixin
+import io.paritytech.polkadotapp.common.utils.combineToPair
 import io.paritytech.polkadotapp.common.utils.gate
 import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReport
 import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
@@ -48,10 +49,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -87,6 +93,7 @@ class SendEnterAmountViewModel @Inject constructor(
 
     init {
         payload.amountPreset?.let { applyPreset(it) }
+        closeWhenRecipientLeavesChat()
     }
 
     private val debugPlanFlow: Flow<SendPlanDebugInfo?> = combine(
@@ -212,6 +219,15 @@ class SendEnterAmountViewModel @Inject constructor(
 
     override fun onBackClick() {
         walletRouter.back()
+    }
+
+    private fun closeWhenRecipientLeavesChat() {
+        combineToPair(interactor.observeRecipientLeftChat(transferMethod), sendProgress)
+            .takeWhile { (_, progress) -> progress is SendProgress.Idle }
+            .filter { (recipientLeftChat, _) -> recipientLeftChat }
+            .take(1)
+            .onEach { walletRouter.back() }
+            .launchIn(this)
     }
 
     private fun applyPreset(preset: AmountPreset) {

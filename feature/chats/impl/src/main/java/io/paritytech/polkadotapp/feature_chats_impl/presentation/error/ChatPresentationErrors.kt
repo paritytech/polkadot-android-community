@@ -42,3 +42,12 @@ class FileTooLargePresentationError(
 class BusyInAnotherChatPresentationError :
     PresentationThrowable(cause = null),
     PresentationError by StringResPresentationError(RCommon.string.chat_call_busy_in_another_chat)
+
+class PeerLeftChatPresentationError(
+    private val peerUsername: String,
+) : PresentationThrowable(cause = null) {
+    @Composable
+    override fun message(): String {
+        return stringResource(RCommon.string.chat_user_left_chat, peerUsername)
+    }
+}

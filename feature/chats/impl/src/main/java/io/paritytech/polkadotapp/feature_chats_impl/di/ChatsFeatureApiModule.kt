@@ -15,6 +15,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.ChatBroadcastUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.ChatMessageSender
 import io.paritytech.polkadotapp.feature_chats_api.domain.ContactChatSessionManager
 import io.paritytech.polkadotapp.feature_chats_api.domain.ContactDisplayProvider
+import io.paritytech.polkadotapp.feature_chats_api.domain.PeerLeftChatRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.ReadOnlyChatRoomRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.chatRequest.ChatRequestServiceCoordinator
 import io.paritytech.polkadotapp.feature_chats_api.domain.devices.BroadcastDeviceLifecycleUseCase
@@ -143,6 +144,9 @@ internal interface ChatsFeatureApiModule {
 
     @Binds
     fun bindBlockedContactsRepository(impl: RealContactsRepository): BlockedContactsRepository
+
+    @Binds
+    fun bindPeerLeftChatRepository(impl: RealContactsRepository): PeerLeftChatRepository
 
     @Binds
     fun bindRemovedChatsRepository(impl: RealRemovedChatsRepository): RemovedChatsRepository

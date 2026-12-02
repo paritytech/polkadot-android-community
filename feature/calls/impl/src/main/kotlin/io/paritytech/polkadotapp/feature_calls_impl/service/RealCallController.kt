@@ -82,6 +82,12 @@ class RealCallController @Inject constructor(
         context.startService(CallService.endCallIntent(context))
     }
 
+    override fun endCallLocally(chatId: ChatId) {
+        if (callStateTracker.getActiveCall()?.chatId != chatId) return
+
+        context.startService(CallService.endCallLocallyIntent(context))
+    }
+
     override fun setCameraEnabled(enabled: Boolean) {
         context.startService(CallService.setCameraEnabledIntent(context, enabled))
     }
