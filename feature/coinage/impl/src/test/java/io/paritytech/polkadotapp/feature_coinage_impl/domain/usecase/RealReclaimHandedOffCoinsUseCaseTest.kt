@@ -93,6 +93,17 @@ class RealReclaimHandedOffCoinsUseCaseTest {
     }
 
     @Test
+    fun `reclaim is refused and schedules nothing while the claim window is still open`() = runTest {
+        val waiting = coin(1, onChain = true)
+        givenCoins(TrackedCoin(waiting, handedOff(consumer = null)))
+
+        val result = useCase.reclaim(listOf(waiting.accountId), GROUP, handedOffAt = NOW - 6.hours + 1.minutes)
+
+        assertEquals(ReclaimHandedOffCoinsError.ClaimWindowOpen, result.exceptionOrNull())
+        coVerify(exactly = 0) { transactionService.scheduleTransactions(any(), any()) }
+    }
+
+    @Test
     fun `a coin reads as failed only while no newer attempt is live`() = runTest {
         every { transactionService.subscribeOperationGroupStatuses(GROUP) } returns flowOf(
             listOf(

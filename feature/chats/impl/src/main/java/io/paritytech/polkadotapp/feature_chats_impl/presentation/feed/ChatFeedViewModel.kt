@@ -551,24 +551,17 @@ class ChatFeedViewModel @Inject constructor(
                 messagePopupSection.update { null }
             }
 
-            is MessageAction.ReclaimPayment -> reclaimPayment(action.message)
+            is MessageAction.ReclaimPayment -> reclaimPayment(action.message.id)
         }
     }
 
-    private fun reclaimPayment(message: ChatMessageUiModel.CoinagePayment) = launchUnit {
-        reclaimRequestedMessageIds.update { it + message.id }
+    private fun reclaimPayment(messageId: ChatMessageId) = launchUnit {
+        reclaimRequestedMessageIds.update { it + messageId }
 
-        interactor.reclaimPayment(chatId, message.id)
-            .onSuccess { awaitPaymentStatusChange(message) }
+        interactor.reclaimPayment(chatId, messageId)
             .onFailure { showPresentationError(it.asReclaimHandedOffCoinsError().toPresentationError()) }
 
-        reclaimRequestedMessageIds.update { it - message.id }
-    }
-
-    private suspend fun awaitPaymentStatusChange(message: ChatMessageUiModel.CoinagePayment) {
-        messages.first { messagesList ->
-            messagesList.none { it is ChatMessageUiModel.CoinagePayment && it.id == message.id && it.paymentStatus == message.paymentStatus }
-        }
+        reclaimRequestedMessageIds.update { it - messageId }
     }
 
     override fun onAcceptChatRequest() = launchUnit {

@@ -27,6 +27,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatConfig
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage.Content.CoinagePayment
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReaction
@@ -64,8 +65,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.IncomingC
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.cancel.OutgoingChatRequestCanceller
 import io.paritytech.polkadotapp.feature_chats_impl.domain.error.ChatRequestError
 import io.paritytech.polkadotapp.feature_chats_impl.domain.error.LeftChatNotSentError
+import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.accountIdsByCoinKey
 import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.reclaimGroupOf
-import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.toUsableCoinKeys
 import io.paritytech.polkadotapp.feature_chats_impl.domain.hop.FileUpload
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsent
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsentUseCase
@@ -89,7 +90,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.flowOf as flowOfValue
 
 private val MAX_ATTACHMENT_SIZE = 128.megabytes
@@ -419,10 +419,17 @@ class ChatFeedInteractor @Inject internal constructor(
             }
 
             reclaimHandedOffCoinsUseCase.reclaim(
-                coins = payment.toUsableCoinKeys().map { it.accountId },
+                coins = payment.accountIdsByCoinKey().values.toList(),
                 groupId = reclaimGroupOf(messageId),
-                handedOffAt = Instant.fromEpochMilliseconds(message.timestamp),
-            )
+                handedOffAt = message.timestampInstant,
+            ).onSuccess { awaitReclaimStarted(chatId, messageId) }
+        }
+    }
+
+    private suspend fun awaitReclaimStarted(chatId: ChatId, messageId: ChatMessageId) {
+        chatEngine.subscribeMessageById(chatId, messageId).first { message ->
+            val status = message?.paymentContentOrNull()?.status
+            status is CoinagePayment.Status.Reclaiming || status is CoinagePayment.Status.Reclaimed
         }
     }
 

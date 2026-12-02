@@ -5,6 +5,7 @@ import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.coerceToUnit
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.flattenResult
+import io.paritytech.polkadotapp.common.utils.mapNotNullToSet
 import io.paritytech.polkadotapp.common.utils.mapToSet
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.Coin
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.HandedOffCoinsClaimWindow
@@ -75,7 +76,7 @@ class RealReclaimHandedOffCoinsUseCase @Inject constructor(
 
     override fun subscribeFailedReclaims(groupId: CoinageOperationGroupId): Flow<Set<AccountId>> =
         transactionService.subscribeOperationGroupStatuses(groupId)
-            .map { attempts -> attempts.coinsWithOnlyFailedAttempts() }
+            .map { attempts -> attempts.coinIndicesWithOnlyFailedAttempts() }
             .distinctUntilChanged()
             .map { failed -> coinRepository.getCoinsBy(failed.toList()).mapToSet { it.accountId } }
 
@@ -100,13 +101,13 @@ class RealReclaimHandedOffCoinsUseCase @Inject constructor(
 
     private fun TrackedCoin.isReclaimable() = coin.isOnChain && state.handedOff && state.consumerStatus == null
 
-    private fun List<CoinageTransactionState>.coinsWithOnlyFailedAttempts() =
-        coinsOf { it == DurableTxStatus.FAILURE } - coinsOf { it != DurableTxStatus.FAILURE }
+    private fun List<CoinageTransactionState>.coinIndicesWithOnlyFailedAttempts() =
+        coinIndicesOf { it == DurableTxStatus.FAILURE } - coinIndicesOf { it != DurableTxStatus.FAILURE }
 
-    private fun List<CoinageTransactionState>.coinsOf(predicate: (DurableTxStatus) -> Boolean) =
+    private fun List<CoinageTransactionState>.coinIndicesOf(predicate: (DurableTxStatus) -> Boolean) =
         filter { predicate(it.status) }
             .flatMap { it.inputs }
-            .mapNotNullTo(mutableSetOf()) { it.ownCoinIndexOrNull() }
+            .mapNotNullToSet { it.ownCoinIndexOrNull() }
 
     private fun CoinageInput.ownCoinIndexOrNull() = when (this) {
         is CoinageInput.Coin.Own -> derivationIndex

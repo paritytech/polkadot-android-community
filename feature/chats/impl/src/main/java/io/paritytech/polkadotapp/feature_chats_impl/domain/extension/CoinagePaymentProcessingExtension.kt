@@ -87,26 +87,26 @@ class CoinagePaymentProcessingExtension @Inject constructor(
 
         chatExtensionContext.scope.launch {
             runCancellableCatching {
-                val coinKeys = usableCoinKeys(message, content)
+                val accountIdsByCoinKey = accountIdsByCoinKey(message, content)
 
-                if (coinKeys.isEmpty()) {
+                if (accountIdsByCoinKey.isEmpty()) {
                     closeAsUnusable(message)
                 } else {
-                    settle(message, content, coinKeys)
+                    settle(message, content, accountIdsByCoinKey)
                 }
             }.onFailure { Timber.tag(COINAGE_LOG_TAG).e(it, "Payment processing failed message=${message.id}") }
         }
     }
 
-    private fun usableCoinKeys(message: ChatMessage, content: CoinagePayment): List<UsableCoinKey> {
-        val usable = content.toUsableCoinKeys()
+    private fun accountIdsByCoinKey(message: ChatMessage, content: CoinagePayment): Map<CoinPrivateKey, AccountId> {
+        val accountIdsByCoinKey = content.accountIdsByCoinKey()
 
-        val unusable = content.coinKeys.size - usable.size
+        val unusable = content.coinKeys.size - accountIdsByCoinKey.size
         if (unusable > 0) {
             Timber.tag(COINAGE_LOG_TAG).w("Payment has unusable coin keys message=${message.id} unusable=$unusable")
         }
 
-        return usable
+        return accountIdsByCoinKey
     }
 
     context(chatExtensionContext: ChatExtensionContext)
@@ -118,11 +118,15 @@ class CoinagePaymentProcessingExtension @Inject constructor(
     }
 
     context(chatExtensionContext: ChatExtensionContext)
-    private suspend fun settle(message: ChatMessage, content: CoinagePayment, coinKeys: List<UsableCoinKey>) {
+    private suspend fun settle(
+        message: ChatMessage,
+        content: CoinagePayment,
+        accountIdsByCoinKey: Map<CoinPrivateKey, AccountId>,
+    ) {
         val outcome = if (message.isIncoming) {
-            claimStatuses(message, content, coinKeys.map { it.key })
+            claimStatuses(message, content, accountIdsByCoinKey.keys.toList())
         } else {
-            handoffStatuses(message, coinKeys.map { it.accountId }).map { Result.success(it) }
+            handoffStatuses(message, accountIdsByCoinKey.values.toList()).map { Result.success(it) }
         }
             .distinctUntilChanged()
             .onEach { result -> result.onSuccess { status -> modifyPaymentContent(message, status) } }
@@ -174,20 +178,20 @@ class CoinagePaymentProcessingExtension @Inject constructor(
         message: ChatMessage,
         expected: Balance,
     ): Flow<Status> = flow {
-        val remaining = claimWindowClosesAt(message) - timeProvider.now()
+        val remainingTime = claimWindowClosesAt(message) - timeProvider.now()
 
         when (detection) {
             is CoinageTransferDetection.NoCoinsOnChain -> {
-                if (remaining.isPositive()) {
+                if (remainingTime.isPositive()) {
                     emit(detection.toPaymentStatus(expected))
-                    delay(remaining)
+                    delay(remainingTime)
                 }
 
                 emit(Status.ClaimWindowExpired)
             }
 
             is CoinageTransferDetection.NotClaimed ->
-                emit(if (remaining.isPositive()) detection.toPaymentStatus(expected) else Status.ClaimWindowExpired)
+                emit(if (remainingTime.isPositive()) detection.toPaymentStatus(expected) else Status.ClaimWindowExpired)
 
             else -> emit(detection.toPaymentStatus(expected))
         }
@@ -214,18 +218,18 @@ class CoinagePaymentProcessingExtension @Inject constructor(
     }
 
     private fun claimWindowClosed(message: ChatMessage): Flow<Boolean> = flow {
-        val remaining = claimWindowClosesAt(message) - timeProvider.now()
+        val remainingTime = claimWindowClosesAt(message) - timeProvider.now()
 
-        if (remaining.isPositive()) {
+        if (remainingTime.isPositive()) {
             emit(false)
-            delay(remaining)
+            delay(remainingTime)
         }
 
         emit(true)
     }
 
     private fun claimWindowClosesAt(message: ChatMessage): Instant =
-        HandedOffCoinsClaimWindow.closesAt(Instant.fromEpochMilliseconds(message.timestamp))
+        HandedOffCoinsClaimWindow.closesAt(message.timestampInstant)
 
     /**
      * Whether anything about this payment could still change.
