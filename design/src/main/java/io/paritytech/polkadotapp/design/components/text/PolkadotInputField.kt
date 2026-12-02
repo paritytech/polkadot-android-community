@@ -3,14 +3,19 @@
 package io.paritytech.polkadotapp.design.components.text
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
@@ -61,7 +66,13 @@ fun PolkadotInputField(
         decorationBox = { innerTextField ->
             TextFieldDefaults.DecorationBox(
                 value = value,
-                innerTextField = innerTextField,
+                innerTextField = {
+                    InnerTextFieldWithPlaceholder(
+                        placeholder = placeholder.takeIf { label == null && value.isEmpty() },
+                        singleLine = singleLine,
+                        innerTextField = innerTextField,
+                    )
+                },
                 enabled = enabled,
                 singleLine = singleLine,
                 visualTransformation = VisualTransformation.None,
@@ -69,7 +80,8 @@ fun PolkadotInputField(
                 container = container,
                 contentPadding = contentPadding,
                 label = label,
-                placeholder = placeholder,
+                // With a label, Material only shows the placeholder once the label has moved up.
+                placeholder = placeholder.takeIf { label != null },
                 leadingIcon = leadingIcon,
                 suffix = suffix,
                 colors = TextFieldDefaults.colors(
@@ -80,4 +92,27 @@ fun PolkadotInputField(
             )
         },
     )
+}
+
+// Drawn before the text so the caret stays on top: Material lays its own placeholder over the caret.
+@Composable
+private fun InnerTextFieldWithPlaceholder(
+    placeholder: @Composable (() -> Unit)?,
+    singleLine: Boolean,
+    innerTextField: @Composable () -> Unit,
+) {
+    Box(
+        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+        propagateMinConstraints = true,
+    ) {
+        if (placeholder != null) {
+            CompositionLocalProvider(
+                LocalContentColor provides PolkadotTheme.colors.fg.disabled,
+                LocalTextStyle provides PolkadotTheme.typography.body.large,
+                content = placeholder,
+            )
+        }
+
+        innerTextField()
+    }
 }
