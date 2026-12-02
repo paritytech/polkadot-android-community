@@ -25,10 +25,12 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.search.models.t
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @HiltViewModel
@@ -69,7 +71,10 @@ class ChatSearchViewModel @Inject constructor(
             recent.toUi(isMenuOpen = recent.chatId == menuChatId, chatsById = chatsById)
         }.toImmutableList()
     }
+        .inBackground()
 
+    // Assembled on the main thread: the search field shows the query from here, and a state built on another
+    // thread can land after the next keystroke and set the field back to the older text.
     val state: StateFlow<ChatSearchUiState> = combine(
         searchQuery,
         sections,
@@ -81,7 +86,7 @@ class ChatSearchViewModel @Inject constructor(
             recents = recentsUi
         )
     }
-        .stateInBackground(initialValue = InitialSearchUiState)
+        .stateIn(this, SharingStarted.Eagerly, InitialSearchUiState)
 
     fun onQueryChanged(value: String) {
         searchQuery.value = value

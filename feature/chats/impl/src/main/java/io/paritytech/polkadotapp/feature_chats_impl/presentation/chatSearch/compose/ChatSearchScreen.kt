@@ -1,6 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +21,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,12 +47,15 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.comp
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose.components.ChatSearchPersonRow
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose.components.ChatSearchPrompt
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose.components.ChatSearchResultsSections
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose.components.PullToCloseContainer
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose.components.RecentActionMenu
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose.components.rememberPullToCloseState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.ChatSearchRowAction
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.ChatSearchUiState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.RecentChatUiModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
@@ -79,31 +87,63 @@ private fun ChatSearchScreenInternal(
     recentsActions: RecentsActions,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val isQueryEmpty = state.query.isEmpty()
+    val pullToCloseState = rememberPullToCloseState()
+    val scope = rememberCoroutineScope()
+
+    // Springs away like a pulled close while the chat list fades back in.
+    val closeSearch: () -> Unit = remember(onBackClick, pullToCloseState) {
+        {
+            onBackClick()
+            scope.launch { pullToCloseState.close() }
+        }
+    }
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
     }
 
-    PolkadotSurface {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-        ) {
-            PolkadotSearchAppBar(
-                value = state.query,
-                onValueChange = onQueryChanged,
-                onClear = { onQueryChanged("") },
-                onBack = onBackClick,
-                placeholder = stringResource(RCommon.string.common_search),
-                focusRequester = focusRequester,
-            )
+    BackHandler(enabled = !pullToCloseState.isClosing, onBack = closeSearch)
 
-            ChatSearchBody(
-                state = state,
-                onResultTapped = onResultTapped,
-                recentsActions = recentsActions,
-            )
+    PolkadotSurface {
+        PullToCloseContainer(
+            state = pullToCloseState,
+            onPullStarted = { focusManager.clearFocus() },
+            onPulledClosed = onBackClick,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+            ) {
+                PolkadotSearchAppBar(
+                    value = state.query,
+                    onValueChange = onQueryChanged,
+                    onClear = { onQueryChanged("") },
+                    onBack = closeSearch,
+                    placeholder = stringResource(RCommon.string.common_search),
+                    focusRequester = focusRequester,
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(isQueryEmpty, closeSearch) {
+                            // Only taps that no row or button took arrive here.
+                            detectTapGestures {
+                                focusManager.clearFocus()
+                                if (isQueryEmpty) closeSearch()
+                            }
+                        }
+                ) {
+                    ChatSearchBody(
+                        state = state,
+                        onResultTapped = onResultTapped,
+                        recentsActions = recentsActions,
+                    )
+                }
+            }
         }
     }
 }
