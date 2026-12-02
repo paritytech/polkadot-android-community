@@ -11,20 +11,18 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.TopicFilter
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivity
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.whenever
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito.mock
-import kotlin.time.Duration.Companion.seconds
 
-// Nothing else in the suite fails if subscribeStatements stops running through the peer.
 class RealStatementStoreServiceTest {
     private val chainRegistry: ChainRegistry = mock(ChainRegistry::class.java)
     private val connection: ChainConnection = mock(ChainConnection::class.java)
@@ -41,13 +39,11 @@ class RealStatementStoreServiceTest {
     }
 
     @Test
-    fun `a page from a statement subscription answers the peer`() = runBlocking<Unit> {
+    fun `leaves the peer idle when a statement subscription is opened directly`() = runBlocking<Unit> {
         withPeerSending(emptyPage())
 
         collecting {
-            val reported = withTimeoutOrNull(TIMEOUT) { peer.observeActivity().first { it == StatementStoreActivity.Answered } } != null
-
-            assertTrue("subscribeStatements did not report its page through the peer", reported)
+            assertEquals(StatementStoreActivity.Idle, peer.observeActivity().first())
         }
     }
 
@@ -60,7 +56,9 @@ class RealStatementStoreServiceTest {
     }
 
     private suspend fun collecting(assertions: suspend () -> Unit) = coroutineScope {
-        val collection: Job = launch { service.subscribeStatements(FILTER).collect { } }
+        val firstPage = CompletableDeferred<Unit>()
+        val collection: Job = launch { service.subscribeStatements(FILTER).collect { firstPage.complete(Unit) } }
+        firstPage.await()
 
         try {
             assertions()
@@ -81,6 +79,5 @@ class RealStatementStoreServiceTest {
     private companion object {
         const val PEOPLE = "people"
         val FILTER = TopicFilter.MatchAll(listOf("topic".toByteArray()))
-        val TIMEOUT = 5.seconds
     }
 }

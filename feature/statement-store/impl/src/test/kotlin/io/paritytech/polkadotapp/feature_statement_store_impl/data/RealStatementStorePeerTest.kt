@@ -2,9 +2,11 @@ package io.paritytech.polkadotapp.feature_statement_store_impl.data
 
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivity
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -189,7 +191,33 @@ class RealStatementStorePeerTest {
         assertEquals(StatementStoreActivity.Idle, activity())
     }
 
+    @Test
+    fun `feeds the peer when the subscription is reported`() = runBlocking<Unit> {
+        val seen = activityAfterFirstPage(peer.trackerFor(StatementStoreActivityReporting.Reported))
+
+        assertEquals(StatementStoreActivity.Answered, seen)
+    }
+
+    @Test
+    fun `leaves the peer idle when the subscription is not reported`() = runBlocking<Unit> {
+        val seen = activityAfterFirstPage(peer.trackerFor(StatementStoreActivityReporting.NotReported))
+
+        assertEquals(StatementStoreActivity.Idle, seen)
+    }
+
     private suspend fun activity(): StatementStoreActivity = peer.observeActivity().first()
+
+    private suspend fun activityAfterFirstPage(tracker: StatementSubscriptionTracker) = coroutineScope {
+        val firstPage = CompletableDeferred<Unit>()
+        val source = flow {
+            emit(Result.success("page"))
+            awaitCancellation()
+        }
+        val collection = launch { tracker.track(source).collect { firstPage.complete(Unit) } }
+
+        firstPage.await()
+        activity().also { collection.cancelAndJoin() }
+    }
 
     // Driven page by page so every assertion runs after the page landed.
     private inner class Subscription {

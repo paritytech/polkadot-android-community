@@ -14,6 +14,9 @@ import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.Conta
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.RealStatementStorePeer
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.StatementSubscriptionTracker
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.encryption.MultiDeviceEnvelopeEncryption
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.encryption.toEnvelopeRecipients
 import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.codec.IncomingTopicsProvider
@@ -34,13 +37,20 @@ class CommunicationSessionCreatorFactory @Inject constructor(
     private val topicsProviderFactory: IncomingTopicsProvider.Factory,
     private val contactDeviceProvider: ContactDeviceProvider,
     private val encryptionFactory: CommunicationEncryption.Factory,
+    private val peer: RealStatementStorePeer,
 ) : CommunicationSessionCreator.Factory {
-    override fun create(account: MetaAccount): CommunicationSessionCreator {
+    override fun create(
+        account: MetaAccount,
+        activityReporting: StatementStoreActivityReporting,
+    ): CommunicationSessionCreator {
         val prover = proverFactory.createKeyPairProver(account)
-        return create(prover)
+        return create(prover, activityReporting)
     }
 
-    override fun create(prover: StatementStoreMessageProver): CommunicationSessionCreator {
+    override fun create(
+        prover: StatementStoreMessageProver,
+        activityReporting: StatementStoreActivityReporting,
+    ): CommunicationSessionCreator {
         return RealCommunicationSessionCreator(
             statementStoreService = statementStoreService,
             prover = prover,
@@ -49,6 +59,7 @@ class CommunicationSessionCreatorFactory @Inject constructor(
             topicsProviderFactory = topicsProviderFactory,
             contactDeviceProvider = contactDeviceProvider,
             encryptionFactory = encryptionFactory,
+            subscriptionTracker = peer.trackerFor(activityReporting),
         )
     }
 }
@@ -61,6 +72,7 @@ class RealCommunicationSessionCreator(
     private val topicsProviderFactory: IncomingTopicsProvider.Factory,
     private val contactDeviceProvider: ContactDeviceProvider,
     private val encryptionFactory: CommunicationEncryption.Factory,
+    private val subscriptionTracker: StatementSubscriptionTracker,
 ) : CommunicationSessionCreator {
     override fun createSession(
         scope: CoroutineScope,
@@ -182,6 +194,7 @@ class RealCommunicationSessionCreator(
             statementStoreService = statementStoreService,
             prover = prover,
             decoder = decoder,
+            subscriptionTracker = subscriptionTracker,
         )
 
         val transport = RealCommunicationTransport(

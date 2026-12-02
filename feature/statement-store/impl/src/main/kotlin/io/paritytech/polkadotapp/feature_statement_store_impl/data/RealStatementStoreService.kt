@@ -123,24 +123,22 @@ class RealStatementStoreService @Inject constructor(
         allStatements
     }
 
-    override fun subscribeStatements(filter: TopicFilter): Flow<Result<StatementsPage>> = peer.track(
-        flow {
-            val socketService = getSocketService()
+    override fun subscribeStatements(filter: TopicFilter): Flow<Result<StatementsPage>> = flow {
+        val socketService = getSocketService()
 
-            emitAll(
-                socketService.subscriptionFlow(
-                    request = SubscribeStatementRequest(filter),
-                    unsubscribeMethod = "statement_unsubscribeStatement"
-                ).map { change ->
-                    runCatching {
-                        val response = parseSubscriptionChange(change)
-                        val statements = response.data.statements.map { parseStatement(it) }
-                        StatementsPage(statements = statements, isComplete = response.data.remaining == 0)
-                    }
+        emitAll(
+            socketService.subscriptionFlow(
+                request = SubscribeStatementRequest(filter),
+                unsubscribeMethod = "statement_unsubscribeStatement"
+            ).map { change ->
+                runCatching {
+                    val response = parseSubscriptionChange(change)
+                    val statements = response.data.statements.map { parseStatement(it) }
+                    StatementsPage(statements = statements, isComplete = response.data.remaining == 0)
                 }
-            )
-        }
-    )
+            }
+        )
+    }
 
     private fun parseSubscriptionChange(change: SubscriptionChange): StatementSubscriptionResponse {
         val tree = gson.toJsonTree(change.params.result)
