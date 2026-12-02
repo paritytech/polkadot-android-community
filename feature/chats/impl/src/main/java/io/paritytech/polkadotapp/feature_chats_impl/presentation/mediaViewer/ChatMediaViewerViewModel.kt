@@ -11,6 +11,7 @@ import io.paritytech.polkadotapp.common.utils.flowOf
 import io.paritytech.polkadotapp.common.utils.inBackground
 import io.paritytech.polkadotapp.common.utils.launchUnit
 import io.paritytech.polkadotapp.common.utils.shareInBackground
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatFeedPayload
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageUiModel
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.toOpenChatRequest
@@ -118,7 +119,7 @@ class ChatMediaViewerViewModel @Inject constructor(
                     ?.takeIf { it.width > 0 && it.height > 0 }
                     ?.let { it.width.toFloat() / it.height.toFloat() },
                 senderName = sender.name,
-                senderAvatar = sender.avatar.toUi(),
+                senderAvatar = if (origin is ChatMessageOrigin.User) null else sender.avatar.toUi(),
                 sentDate = timeFormatter.formatChatDateSeparator(timestamp, timeProvider.now().toEpochMilliseconds()),
                 sentTime = timeFormatter.formatTime(timestamp),
                 controlsVisible = controlsVisible

@@ -11,7 +11,7 @@ data class ChatMediaViewerUiState(
     val mediaType: MediaType,
     val aspectRatio: Float?,
     val senderName: String,
-    val senderAvatar: AvatarUiModel,
+    val senderAvatar: AvatarUiModel?,
     val sentDate: String,
     val sentTime: String,
     val controlsVisible: Boolean

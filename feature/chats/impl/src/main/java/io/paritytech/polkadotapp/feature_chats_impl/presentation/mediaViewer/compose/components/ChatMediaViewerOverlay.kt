@@ -291,7 +291,9 @@ private fun MediaViewerTopBar(
             modifier = Modifier.statusBarsPadding(),
             navigationAction = rememberTopBarAction(onBackClick),
             title = state.senderName,
-            leadingContent = { PolkadotAvatar(model = state.senderAvatar, modifier = Modifier.fillMaxSize()) },
+            leadingContent = state.senderAvatar?.let {
+                { PolkadotAvatar(model = it, modifier = Modifier.fillMaxSize()) }
+            },
             subtitle = stringResource(RCommon.string.chat_media_viewer_date_time, state.sentDate, state.sentTime),
             actions = actions
         )
