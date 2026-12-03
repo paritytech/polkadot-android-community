@@ -676,6 +676,30 @@
     <string name="chat_search_recent_menu_remove">Remove from Recents</string>
     <string name="chat_search_error_message">Search failed. Please try again</string>
 
+    <string name="share_to_chat_section_header">SEND TO</string>
+    <string name="share_to_chat_no_chats_title">No chats to send to yet</string>
+    <string name="share_to_chat_no_chats_message">Photos and videos can go to a chat once its chat request is accepted.</string>
+    <string name="share_to_chat_confirmation_title">Send to</string>
+    <string name="share_to_chat_notice_recipient_unavailable">You can\'t send photos or videos to this chat right now.</string>
+    <plurals name="share_to_chat_notice_unsupported">
+        <item quantity="one">%d item isn\'t a photo or video and won\'t be sent.</item>
+        <item quantity="other">%d items aren\'t photos or videos and won\'t be sent.</item>
+    </plurals>
+    <plurals name="share_to_chat_notice_unreadable">
+        <item quantity="one">%d item couldn\'t be opened and won\'t be sent.</item>
+        <item quantity="other">%d items couldn\'t be opened and won\'t be sent.</item>
+    </plurals>
+    <plurals name="share_to_chat_notice_too_large">
+        <item quantity="one">%1$d item is over %2$d MB and won\'t be sent.</item>
+        <item quantity="other">%1$d items are over %2$d MB and won\'t be sent.</item>
+    </plurals>
+    <plurals name="share_to_chat_notice_send_failed">
+        <item quantity="one">%d item failed to send. Tap Retry to send it again.</item>
+        <item quantity="other">%d items failed to send. Tap Retry to send them again.</item>
+    </plurals>
+    <string name="share_to_chat_error_no_account">Set up your account first to share photos and videos.</string>
+    <string name="share_to_chat_error_nothing_to_share">There was nothing to share. Try sharing the photo or video again.</string>
+
     <string name="search_section_recent">RECENT</string>
     <string name="search_section_contacts">CONTACTS</string>
     <string name="search_section_all_users">ALL USERS</string>
