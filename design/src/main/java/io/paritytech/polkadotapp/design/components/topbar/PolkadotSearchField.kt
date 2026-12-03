@@ -53,6 +53,16 @@ fun PolkadotSearchField(
     contentPadding: PaddingValues = PaddingValues(PolkadotTheme.spacings.tiny),
     clearButtonSize: PolkadotIconButtonSize = PolkadotIconButtonSize.mediumIncreased(),
 ) {
+    val placeholderContent: (@Composable () -> Unit)? = placeholder?.let { text ->
+        {
+            NovaText(
+                text = text,
+                style = PolkadotTheme.typography.body.large,
+                color = PolkadotTheme.colors.fg.tertiary,
+            )
+        }
+    }
+
     PolkadotSurface(
         modifier = modifier,
         shape = PolkadotTheme.shapes.full,
@@ -90,34 +100,21 @@ fun PolkadotSearchField(
                 }
             }
 
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                // Drawn underneath the field rather than as its placeholder, which Material lays over the caret.
-                if (placeholder != null && value.isEmpty()) {
-                    NovaText(
-                        text = placeholder,
-                        style = PolkadotTheme.typography.body.large,
-                        color = PolkadotTheme.colors.fg.tertiary,
-                    )
-                }
-
-                PolkadotInputField(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .conditionalNotNull(focusRequester) { focusRequester(it) },
-                    value = value,
-                    onValueChange = onValueChange,
-                    enabled = enabled,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        imeAction = imeAction,
-                    ),
-                )
-            }
+            PolkadotInputField(
+                modifier = Modifier
+                    .weight(1f)
+                    .conditionalNotNull(focusRequester) { focusRequester(it) },
+                value = value,
+                onValueChange = onValueChange,
+                enabled = enabled,
+                placeholder = placeholderContent,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    imeAction = imeAction,
+                ),
+            )
 
             if (showClear) {
                 Box(
