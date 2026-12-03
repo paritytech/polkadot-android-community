@@ -57,6 +57,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.co
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerViewModel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.ChatMediaViewerOverlay
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.FollowDeviceRotationEffect
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.HideKeyboardEffect
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.SystemBarsVisibilityEffect
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.fitAspectRatio
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.rememberHasLanded
@@ -259,6 +260,7 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
     state?.let {
         SystemBarsVisibilityEffect(visible = it.controlsVisible)
         FollowDeviceRotationEffect()
+        HideKeyboardEffect()
     }
 
     BackHandler(enabled = state != null, onBack = viewModel::onCloseClick)

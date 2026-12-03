@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Velocity
@@ -334,6 +335,15 @@ internal fun FollowDeviceRotationEffect() {
         onDispose {
             previousOrientation?.let { activity.requestedOrientation = it }
         }
+    }
+}
+
+@Composable
+internal fun HideKeyboardEffect() {
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(keyboardController) {
+        keyboardController?.hide()
     }
 }
 
