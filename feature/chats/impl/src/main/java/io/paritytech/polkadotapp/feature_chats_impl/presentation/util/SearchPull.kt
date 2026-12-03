@@ -45,6 +45,12 @@ internal class SearchPullState {
     val isPastThreshold: Boolean
         get() = offsetPx >= fullPx * PullThreshold
 
+    /** Runs from 0 to 1 as the pull reaches its threshold, and on to 1 from wherever it was while the pull plays out. */
+    val morphProgress: Float
+        get() = if (isFinishing) morphFrom + (1f - morphFrom) * finishProgress else pullProgress()
+
+    private var morphFrom = 0f
+
     private var animationJob: Job? = null
 
     /** Applies a finger [delta] and returns the portion actually used. */
@@ -81,6 +87,7 @@ internal class SearchPullState {
     ): Boolean {
         if (isFinishing) return false
 
+        morphFrom = pullProgress()
         isFinishing = true
         animationJob?.cancel()
         val velocity = SearchPullGestures.barVelocity(releaseVelocity, offsetPx, fullPx)
@@ -117,6 +124,8 @@ internal class SearchPullState {
         finishProgress = 0f
         isFinishing = false
     }
+
+    private fun pullProgress(): Float = if (fullPx > 0f) (offsetPx / (fullPx * PullThreshold)).coerceIn(0f, 1f) else 0f
 }
 
 @Composable

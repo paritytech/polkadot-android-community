@@ -41,6 +41,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.presentation.search.SearchState
 import io.paritytech.polkadotapp.design.components.error.DefaultErrorState
+import io.paritytech.polkadotapp.design.components.icon.NovaIcons
+import io.paritytech.polkadotapp.design.components.icon.vectors.ArrowLeft
+import io.paritytech.polkadotapp.design.components.icon.vectors.Search
 import io.paritytech.polkadotapp.design.components.navigationbar.LocalAppNavigationBarInsets
 import io.paritytech.polkadotapp.design.components.progress.NovaCircularProgressIndicator
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
@@ -59,6 +62,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.comp
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.ChatSearchRowAction
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.ChatSearchUiState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.RecentChatUiModel
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.BlurMorphIcon
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.rememberSearchPullState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -142,6 +146,13 @@ private fun ChatSearchScreenInternal(
                     onBack = closeSearch,
                     placeholder = stringResource(RCommon.string.chat_search_placeholder),
                     focusRequester = focusRequester,
+                    leadingIconContent = {
+                        BlurMorphIcon(
+                            from = NovaIcons.ArrowLeft,
+                            to = NovaIcons.Search,
+                            progress = { pullToCloseState.morphProgress },
+                        )
+                    },
                 )
 
                 Box(
