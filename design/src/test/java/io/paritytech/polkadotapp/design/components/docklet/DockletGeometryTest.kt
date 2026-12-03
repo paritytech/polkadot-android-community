@@ -133,14 +133,31 @@ class DockletGeometryTest {
     }
 
     @Test
-    fun `highlight shrinks to the slot pitch so it does not cover the neighbour when the screen is 360 dp wide`() {
+    fun `highlight keeps 80 dp when the screen is 378 dp wide`() {
+        assertDp(80f, DockletGeometry.highlightWidth(gestureDock(screenWidth = 378f).width))
+    }
+
+    @Test
+    fun `highlight shrinks below 80 dp when the screen is 377 dp wide`() {
+        assertDp(79f, DockletGeometry.highlightWidth(gestureDock(screenWidth = 377f).width))
+    }
+
+    @Test
+    fun `highlight is 62 dp and clears the neighbouring icon when the screen is 360 dp wide`() {
         val dock = gestureDock(screenWidth = 360f)
         val centres = DockletGeometry.slotCentres(dock.width)
         val half = DockletGeometry.highlightWidth(dock.width) / 2
+        val iconHalf = DockletGeometry.SlotIconSize / 2
 
-        assertDp(49f, DockletGeometry.highlightWidth(dock.width))
-        assertTrue(centres[0] + half <= centres[1] - half)
-        assertTrue(centres[2] + half <= centres[3] - half)
+        assertDp(62f, DockletGeometry.highlightWidth(dock.width))
+        assertTrue(centres[0] + half <= centres[1] - iconHalf)
+        assertTrue(centres[1] - half >= centres[0] + iconHalf)
+        assertTrue(centres[2] + half <= centres[3] - iconHalf)
+    }
+
+    @Test
+    fun `highlight never gets narrower than the icon plus clearance when the screen is 300 dp wide`() {
+        assertDp(36f, DockletGeometry.highlightWidth(gestureDock(screenWidth = 300f).width))
     }
 
     @Test

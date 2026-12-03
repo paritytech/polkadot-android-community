@@ -10,6 +10,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import io.paritytech.polkadotapp.common.R
+import io.paritytech.polkadotapp.common.presentation.calls.ringingCallTitleRes
 import io.paritytech.polkadotapp.common.presentation.compose.withCurrencyTickerStyle
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
@@ -165,14 +166,7 @@ private fun LastMessageUiModel.Call.callPreviewBody(): ChatPreviewBody {
     val isVideo = purpose == ChatMessageUiModel.Call.Purpose.VIDEO_CALL
     val isOutgoing = !isIncoming
     val label = when (val s = state) {
-        ChatMessageUiModel.Call.State.Ringing -> stringResource(
-            when {
-                isOutgoing && isVideo -> R.string.chat_message_call_outgoing_video
-                isOutgoing -> R.string.chat_message_call_outgoing_voice
-                isVideo -> R.string.chat_message_call_incoming_video
-                else -> R.string.chat_message_call_incoming_voice
-            }
-        )
+        ChatMessageUiModel.Call.State.Ringing -> stringResource(ringingCallTitleRes(isOutgoing = isOutgoing, isVideo = isVideo))
 
         ChatMessageUiModel.Call.State.Ongoing -> stringResource(
             if (isVideo) R.string.chat_message_call_ongoing_video else R.string.chat_message_call_ongoing_voice

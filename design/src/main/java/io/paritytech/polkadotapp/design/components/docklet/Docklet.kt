@@ -52,7 +52,6 @@ import io.paritytech.polkadotapp.design.utils.blurEffect
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
-private val SlotIconSize = 28.dp
 private val HighlightMillis = DockletMotion.HighlightDuration.inWholeMilliseconds.toInt()
 
 @Immutable
@@ -204,7 +203,7 @@ private fun SlotItem(
             Box(
                 modifier = Modifier
                     .padding(horizontal = PolkadotTheme.spacings.small)
-                    .size(SlotIconSize),
+                    .size(DockletGeometry.SlotIconSize),
             ) {
                 NovaIcon(
                     modifier = Modifier.fillMaxSize(),
