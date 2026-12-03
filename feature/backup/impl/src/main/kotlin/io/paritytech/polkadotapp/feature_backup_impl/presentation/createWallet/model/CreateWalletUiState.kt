@@ -17,11 +17,14 @@ enum class PasskeyFailureReason {
     CANCELLED,
     TRANSIENT,
     NO_SCREEN_LOCK,
+    PASSWORD_MANAGER_LOCKED,
     UNAVAILABLE,
 }
 
 sealed interface PasskeyFailedAction {
     data class Retry(val action: PasskeyRetryAction) : PasskeyFailedAction
+
+    data object OpenChrome : PasskeyFailedAction
 
     data object ContinueWithPhrase : PasskeyFailedAction
 }

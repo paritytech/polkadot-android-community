@@ -20,6 +20,9 @@ sealed interface CreateWalletState {
         // Resuming with a lock set starts creation again, so this is a CanCreatePasskey too.
         data object NoScreenLock : PasskeyFailed, CanCreatePasskey
 
+        // Only a return from Chrome retries: the FIDO2 sheet resumes the screen too, and a retry on that would loop.
+        data class PasswordManagerLocked(val isUnlockingInChrome: Boolean) : PasskeyFailed, CanCreatePasskey
+
         data object Unavailable : PasskeyFailed
     }
 
@@ -34,6 +37,7 @@ internal fun CreateWalletState.isBusy(): Boolean {
 internal fun Throwable.toPasskeyFailed(): CreateWalletState.PasskeyFailed = when (this) {
     PasskeyError.Cancelled -> CreateWalletState.PasskeyFailed.Cancelled
     ScreenLockNotSetError -> CreateWalletState.PasskeyFailed.NoScreenLock
+    is PasskeyError.PasswordManagerLocked -> CreateWalletState.PasskeyFailed.PasswordManagerLocked(isUnlockingInChrome = false)
     is PasskeyError.Unavailable -> CreateWalletState.PasskeyFailed.Unavailable
     else -> CreateWalletState.PasskeyFailed.Transient
 }

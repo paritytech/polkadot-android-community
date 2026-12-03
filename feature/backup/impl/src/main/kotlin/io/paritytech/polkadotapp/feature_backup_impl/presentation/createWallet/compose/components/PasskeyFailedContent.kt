@@ -28,6 +28,7 @@ private class PasskeyFailureStatus(
 fun PasskeyFailedContent(
     state: CreateWalletUiState.PasskeyFailed,
     onRetry: (PasskeyRetryAction) -> Unit,
+    onOpenChrome: () -> Unit,
     onUsePhrase: () -> Unit,
     onBackClick: () -> Unit,
 ) {
@@ -41,7 +42,12 @@ fun PasskeyFailedContent(
             description = stringResource(failureStatus.descriptionRes)
         )
 
-        PasskeyFailedButtons(mainAction = state.mainAction, onRetry = onRetry, onUsePhrase = onUsePhrase)
+        PasskeyFailedButtons(
+            mainAction = state.mainAction,
+            onRetry = onRetry,
+            onOpenChrome = onOpenChrome,
+            onUsePhrase = onUsePhrase
+        )
     }
 }
 
@@ -49,23 +55,42 @@ fun PasskeyFailedContent(
 private fun PasskeyFailedButtons(
     mainAction: PasskeyFailedAction,
     onRetry: (PasskeyRetryAction) -> Unit,
+    onOpenChrome: () -> Unit,
     onUsePhrase: () -> Unit,
 ) {
     when (mainAction) {
-        is PasskeyFailedAction.Retry -> CreateWalletHugButtons {
-            PolkadotTextButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = mainAction.action.createWalletText(),
-                onClick = { onRetry(mainAction.action) }
-            )
-
-            UsePhraseTextButton(onUsePhrase = onUsePhrase)
-        }
+        is PasskeyFailedAction.Retry -> MainActionWithPhrase(
+            text = mainAction.action.createWalletText(),
+            onClick = { onRetry(mainAction.action) },
+            onUsePhrase = onUsePhrase
+        )
+        PasskeyFailedAction.OpenChrome -> MainActionWithPhrase(
+            text = stringResource(RCommon.string.create_wallet_open_chrome_action),
+            onClick = onOpenChrome,
+            onUsePhrase = onUsePhrase
+        )
         PasskeyFailedAction.ContinueWithPhrase -> PolkadotTextButton(
             modifier = Modifier.fillMaxWidth(),
             text = stringResource(RCommon.string.create_wallet_use_phrase_action),
             onClick = onUsePhrase
         )
+    }
+}
+
+@Composable
+private fun MainActionWithPhrase(
+    text: String,
+    onClick: () -> Unit,
+    onUsePhrase: () -> Unit,
+) {
+    CreateWalletHugButtons {
+        PolkadotTextButton(
+            modifier = Modifier.fillMaxWidth(),
+            text = text,
+            onClick = onClick
+        )
+
+        UsePhraseTextButton(onUsePhrase = onUsePhrase)
     }
 }
 
@@ -84,6 +109,11 @@ private fun PasskeyFailureReason.toFailureStatus(): PasskeyFailureStatus = when 
         illustration = NovaIcons.DottedLock,
         titleRes = RCommon.string.create_wallet_no_screen_lock_title,
         descriptionRes = RCommon.string.create_wallet_no_screen_lock_description
+    )
+    PasskeyFailureReason.PASSWORD_MANAGER_LOCKED -> PasskeyFailureStatus(
+        illustration = NovaIcons.DottedLock,
+        titleRes = RCommon.string.create_wallet_password_manager_locked_title,
+        descriptionRes = RCommon.string.create_wallet_password_manager_locked_description
     )
     PasskeyFailureReason.UNAVAILABLE -> PasskeyFailureStatus(
         illustration = NovaIcons.DottedBlock,
