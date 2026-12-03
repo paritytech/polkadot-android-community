@@ -27,11 +27,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Density
@@ -83,17 +93,28 @@ internal class ChatMediaViewerLink(
     val open: (ChatMessageUiModel.Multimedia, ChatBubbleCorners) -> Unit
 )
 
-// Media flying back from the viewer is cut where the feed cuts its bubbles, so it slides under the toolbar. For media
-// that starts above the feed the cut moves down from its top during the flight, so none of it vanishes at release.
+// Media flying back from the viewer is cut where the feed cuts its bubbles and where the input covers them, so it
+// slides under the toolbar and the input. For media that starts over either one the cut moves in from the media's own
+// edge during the flight, so none of it vanishes at release.
 internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : SharedTransitionScope.OverlayClip {
     var overlayCoordinates: LayoutCoordinates? = null
     var feedCoordinates: LayoutCoordinates? = null
-    private var startEdge: Float? = null
+    var footerCoordinates: LayoutCoordinates? = null
+    var footerLayer: GraphicsLayer? = null
+
+    // Measured in the same frame right before the media is drawn for the overlay, in the media's own coordinates.
+    var footerCut: FooterCut? = null
+        private set
+
+    private var startTopEdge: Float? = null
+    private var startFooterEdge: Float? = null
     private var startProgress: Float? = null
 
     fun reset() {
-        startEdge = null
+        startTopEdge = null
+        startFooterEdge = null
         startProgress = null
+        footerCut = null
     }
 
     override fun getClipPath(
@@ -102,22 +123,40 @@ internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : Sh
         layoutDirection: LayoutDirection,
         density: Density
     ): Path? {
+        footerCut = null
         val overlay = overlayCoordinates?.takeIf { it.isAttached } ?: return null
         val feed = feedCoordinates?.takeIf { it.isAttached } ?: return null
         val progress = landingProgress() ?: return null
-        val feedTop = overlay.localBoundingBoxOf(feed).top
-        val from = startEdge ?: minOf(feedTop, bounds.top).also { startEdge = it }
         val fromProgress = startProgress ?: progress.also { startProgress = it }
         val flight = if (fromProgress < 1f) ((progress - fromProgress) / (1f - fromProgress)).coerceIn(0f, 1f) else 1f
-        val edge = lerp(from, feedTop, flight)
+
+        val feedTop = overlay.localBoundingBoxOf(feed).top
+        val topEdge = lerp(startTopEdge ?: minOf(feedTop, bounds.top).also { startTopEdge = it }, feedTop, flight)
+
+        val footer = footerCoordinates?.takeIf { it.isAttached }
+        val layer = footerLayer
+        if (footer != null && layer != null) {
+            val footerBounds = overlay.localBoundingBoxOf(footer)
+            val from = startFooterEdge ?: maxOf(footerBounds.top, bounds.bottom).also { startFooterEdge = it }
+            footerCut = FooterCut(
+                layer = layer,
+                offset = footerBounds.topLeft - bounds.topLeft,
+                edge = lerp(from, footerBounds.top, flight) - bounds.top
+            )
+        }
 
         return Path().apply {
-            addRect(Rect(0f, edge, overlay.size.width.toFloat(), overlay.size.height.toFloat()))
+            addRect(Rect(0f, topEdge, overlay.size.width.toFloat(), overlay.size.height.toFloat()))
         }
     }
+
+    class FooterCut(val layer: GraphicsLayer, val offset: Offset, val edge: Float)
 }
 
 internal val LocalChatMediaViewer = compositionLocalOf<ChatMediaViewerLink?> { null }
+
+// Separate from the link, which changes with every open and close, so the feed and the input don't recompose with it.
+internal val LocalChatMediaFeedClip = compositionLocalOf<ChatMediaFeedClip?> { null }
 
 internal fun chatMediaMemoryCacheKey(image: Uri): String = "chat_media_preview:$image"
 
@@ -169,7 +208,7 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
                 .fillMaxSize()
                 .onPlaced { feedClip.overlayCoordinates = it }
         ) {
-            CompositionLocalProvider(LocalChatMediaViewer provides link) {
+            CompositionLocalProvider(LocalChatMediaViewer provides link, LocalChatMediaFeedClip provides feedClip) {
                 content()
             }
 
@@ -247,20 +286,59 @@ internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: 
                 )
             }
 
+            val isMorphing = { link.cornerScale() != null && link.morphingMessageId == messageId }
+
             this@chatMediaSharedElement
                 .then(sharedElement)
                 .mediaCornerClip(
                     shape = { link.cornerScale()?.takeIf { link.morphingMessageId == messageId }?.let(corners::toShape) }
                 )
+                .mediaFooterCut(cut = { link.feedClip.footerCut?.takeIf { isMorphing() } })
         }
     }
 }
 
 @Composable
 internal fun Modifier.chatMediaFeedViewport(): Modifier {
-    val feedClip = LocalChatMediaViewer.current?.feedClip
+    val feedClip = LocalChatMediaFeedClip.current
 
     return if (feedClip == null) this else onPlaced { feedClip.feedCoordinates = it }
+}
+
+// Records the input floating over the feed, so media flying back can be erased exactly where the input covers it.
+@Composable
+internal fun Modifier.chatMediaFeedFooter(): Modifier {
+    val feedClip = LocalChatMediaFeedClip.current ?: return this
+    val layer = rememberGraphicsLayer()
+
+    return this
+        .onPlaced {
+            feedClip.footerCoordinates = it
+            feedClip.footerLayer = layer
+        }
+        .drawWithContent {
+            layer.record { this@drawWithContent.drawContent() }
+            drawLayer(layer)
+        }
+}
+
+// The input has gaps the bubbles show through, so instead of a clip the media is erased by as much as the input covers.
+private fun Modifier.mediaFooterCut(cut: () -> ChatMediaFeedClip.FooterCut?): Modifier = drawWithContent {
+    val footerCut = cut()
+    if (footerCut == null) {
+        drawContent()
+    } else {
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(size.toRect(), Paint())
+            drawContent()
+            canvas.saveLayer(size.toRect(), Paint().apply { blendMode = BlendMode.DstOut })
+            clipRect(top = footerCut.edge) {
+                translate(footerCut.offset.x, footerCut.offset.y) { drawLayer(footerCut.layer) }
+            }
+            canvas.restore()
+            canvas.restore()
+        }
+    }
 }
 
 // Applied inside the shared element so the clip is part of what is drawn while the media flies between bubble and viewer.
