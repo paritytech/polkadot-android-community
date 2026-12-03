@@ -140,7 +140,7 @@ private fun ChatSearchScreenInternal(
                     onValueChange = onQueryChanged,
                     onClear = { onQueryChanged("") },
                     onBack = closeSearch,
-                    placeholder = stringResource(RCommon.string.common_search),
+                    placeholder = stringResource(RCommon.string.chat_search_placeholder),
                     focusRequester = focusRequester,
                 )
 

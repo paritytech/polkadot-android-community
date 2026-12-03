@@ -20,7 +20,7 @@ internal fun IdleSearchEntry(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PolkadotTheme.spacings.mediumIncreased, vertical = PolkadotTheme.spacings.small),
-        placeholder = stringResource(RCommon.string.common_search),
+        placeholder = stringResource(RCommon.string.chat_search_placeholder),
         onClick = onClick,
     )
 }
