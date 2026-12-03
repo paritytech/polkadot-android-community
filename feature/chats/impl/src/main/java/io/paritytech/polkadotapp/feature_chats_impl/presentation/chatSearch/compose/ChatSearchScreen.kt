@@ -1,6 +1,9 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +64,8 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import io.paritytech.polkadotapp.common.R as RCommon
+
+private const val RecentsFadeInMillis = 150
 
 @Composable
 fun ChatSearchScreen() {
@@ -167,10 +172,17 @@ private fun ChatSearchBody(
     recentsActions: RecentsActions,
 ) {
     when (val results = state.results) {
-        is SearchState.Initial -> if (state.recents.isEmpty()) {
-            ChatSearchPrompt()
-        } else {
-            RecentsList(recents = state.recents, actions = recentsActions)
+        is SearchState.Initial -> AnimatedVisibility(
+            visible = state.recents != null,
+            enter = fadeIn(tween(RecentsFadeInMillis)),
+        ) {
+            val recents = state.recents ?: return@AnimatedVisibility
+
+            if (recents.isEmpty()) {
+                ChatSearchPrompt()
+            } else {
+                RecentsList(recents = recents, actions = recentsActions)
+            }
         }
 
         is SearchState.Loading -> Box(
