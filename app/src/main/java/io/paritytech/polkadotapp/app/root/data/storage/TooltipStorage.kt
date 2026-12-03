@@ -6,6 +6,7 @@ import javax.inject.Inject
 enum class OneShotTooltip(val preferenceKey: String) {
     Scanner("scanner_tooltip_shown"),
     NetworkStatus("network_status_tooltip_shown"),
+    FullScreenCallPermission("full_screen_call_permission_asked"),
 }
 
 class TooltipStorage @Inject constructor(

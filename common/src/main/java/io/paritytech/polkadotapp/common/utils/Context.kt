@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.common.utils
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -10,12 +11,18 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Size
+import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 
 fun Context.canScheduleExactAlarms(): Boolean {
     return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
         getSystemService<AlarmManager>()?.canScheduleExactAlarms() == true
+}
+
+fun Context.canUseFullScreenIntent(): Boolean {
+    return Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+        getSystemService<NotificationManager>()?.canUseFullScreenIntent() == true
 }
 
 fun Context.openAppSettings() {
@@ -25,6 +32,14 @@ fun Context.openAppSettings() {
     )
 
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    startActivity(intent)
+}
+
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+fun Context.openFullScreenIntentSettings() {
+    val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:$packageName".toUri())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     startActivity(intent)
 }

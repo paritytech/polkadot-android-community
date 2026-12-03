@@ -926,6 +926,9 @@
 
     <string name="notification_channel_name_calls">Calls</string>
     <string name="notification_channel_description_calls">Notifications about incoming calls</string>
+    <string name="full_screen_call_permission_title">Show calls on lock screen</string>
+    <string name="full_screen_call_permission_text">To show the full call screen when your phone is locked, allow full-screen notifications in Settings.</string>
+    <string name="full_screen_call_permission_later">Not now</string>
 
     <string name="notification_channel_name_products">Products</string>
     <string name="notification_channel_description_products">Notifications from products</string>
