@@ -60,7 +60,11 @@ fun CallStatusText(state: CallUiState) {
 @Composable
 private fun callStatusText(state: CallUiState): String = when (state) {
     is CallUiState.Initializing -> stringResource(RCommon.string.call_initializing)
-    is CallUiState.Incoming -> stringResource(RCommon.string.call_incoming)
+    is CallUiState.Incoming -> if (state.initiatedWithVideo) {
+        stringResource(RCommon.string.chat_message_call_incoming_video)
+    } else {
+        stringResource(RCommon.string.chat_message_call_incoming_voice)
+    }
     is CallUiState.Outgoing -> when (state.status) {
         CallUiState.Outgoing.Status.Requesting -> stringResource(RCommon.string.call_requesting)
         CallUiState.Outgoing.Status.Ringing -> stringResource(RCommon.string.call_ringing)

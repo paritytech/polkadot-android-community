@@ -45,8 +45,15 @@ class CallNotificationManager(private val context: Context) {
         )
 
         val callStyle = NotificationCompat.CallStyle.forIncomingCall(person, pendingDeclineIntent, pendingAnswerIntent)
+            .setIsVideo(callParams.withVideo)
+        val contentText = if (callParams.withVideo) {
+            context.getString(RCommon.string.chat_message_call_incoming_video)
+        } else {
+            context.getString(RCommon.string.chat_message_call_incoming_voice)
+        }
         val notification = NotificationCompat.Builder(context, channel.id)
             .setSmallIcon(RCommon.drawable.ic_notification_default)
+            .setContentText(contentText)
             .setOngoing(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_CALL)
