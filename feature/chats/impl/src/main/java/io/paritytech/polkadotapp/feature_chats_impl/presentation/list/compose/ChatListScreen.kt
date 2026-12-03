@@ -20,9 +20,9 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.co
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.ChatListLoading
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.IdleSearchEntry
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.SearchRevealContainer
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.SearchRevealState
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.rememberSearchRevealState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.models.ChatListUiState
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.SearchPullState
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.rememberSearchPullState
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.roundToInt
 
@@ -48,7 +48,7 @@ private fun ChatListScreenInternal(
     onNewRequestsClick: () -> Unit,
     onSearchBarClick: () -> Unit,
 ) {
-    val revealState = rememberSearchRevealState()
+    val revealState = rememberSearchPullState()
     val statusBars = WindowInsets.statusBars
 
     PolkadotSurface {
@@ -66,10 +66,7 @@ private fun ChatListScreenInternal(
                     state = revealState,
                     onPulledOpen = onSearchBarClick,
                     header = {
-                        IdleSearchEntry(
-                            // An opening bar is already on its way into the search screen.
-                            onClick = { if (!revealState.isOpen) onSearchBarClick() },
-                        )
+                        IdleSearchEntry(onClick = { if (!revealState.isFinishing) onSearchBarClick() })
                     },
                     content = {
                         ChatListContent(
@@ -86,15 +83,13 @@ private fun ChatListScreenInternal(
     }
 }
 
-// Makes way for the rising search bar to land where the search screen's own bar sits.
-private fun Modifier.collapseForSearch(revealState: SearchRevealState, statusBars: WindowInsets): Modifier =
+private fun Modifier.collapseForSearch(revealState: SearchPullState, statusBars: WindowInsets): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
-        val collapsePx = ((placeable.height - statusBars.getTop(this)) * revealState.openProgress).roundToInt()
+        val collapsePx = ((placeable.height - statusBars.getTop(this)) * revealState.finishProgress).roundToInt()
 
         layout(placeable.width, placeable.height - collapsePx) {
-            // Gone by halfway, before the rising search bar reaches the title.
-            placeable.placeWithLayer(0, 0) { alpha = (1f - revealState.openProgress * 2f).coerceAtLeast(0f) }
+            placeable.placeWithLayer(0, 0) { alpha = (1f - revealState.finishProgress * 2f).coerceAtLeast(0f) }
         }
     }
 
