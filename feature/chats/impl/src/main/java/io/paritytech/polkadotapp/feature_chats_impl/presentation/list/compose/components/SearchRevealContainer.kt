@@ -43,8 +43,9 @@ internal fun SearchRevealContainer(
         },
     )
 
-    // Search covers the list by now; a list kept rather than recreated comes back with the header hidden.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { state.reset() }
+    // A list kept rather than recreated comes back with the header hidden. Not on stop: a fragment stops as soon as
+    // search is navigated to, and the list must stay faded out while search fades in over it.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { state.reset() }
 
     Box(
         modifier = Modifier
