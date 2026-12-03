@@ -6,6 +6,7 @@ import io.paritytech.polkadotapp.common.data.storage.file.ContentResolver
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.InformationSize
+import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.megabytes
 import io.paritytech.polkadotapp.common.utils.readNBytesCompat
 import io.paritytech.polkadotapp.common.utils.skipNBytesCompat
 import io.paritytech.polkadotapp.feature_chats_impl.data.hop.HopService
@@ -16,6 +17,10 @@ import java.io.File
 import java.io.FileNotFoundException
 import javax.inject.Inject
 
+internal val MAX_ATTACHMENT_SIZE = 128.megabytes
+
+internal const val UPLOADS_DIRECTORY = "uploads"
+
 class AttachmentFileStorage @Inject constructor(
     private val contentResolver: ContentResolver,
     private val fileProvider: FileProvider,
@@ -23,7 +28,7 @@ class AttachmentFileStorage @Inject constructor(
 ) {
     suspend fun copyToLocalStorage(contentUri: Uri, mimeType: String): Uri = withContext(coroutineDispatchers.io) {
         val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
-        val localFile = fileProvider.getFileInScopedStorage("uploads/${System.currentTimeMillis()}.$extension")
+        val localFile = fileProvider.getFileInScopedStorage("$UPLOADS_DIRECTORY/${System.currentTimeMillis()}.$extension")
 
         contentResolver.openInputStream(contentUri)?.use { input ->
             localFile.outputStream().use { output ->
