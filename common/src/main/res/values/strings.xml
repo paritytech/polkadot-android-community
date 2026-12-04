@@ -97,7 +97,7 @@
 
     <string name="create_wallet_toolbar_title">Account recovery</string>
     <string name="create_wallet_intro_title">Only you can recover your account</string>
-    <string name="create_wallet_intro_description">Nobody else can get into it, not even Polkadot. If this phone is lost, a passkey saved to your Google account gets you back in.</string>
+    <string name="create_wallet_intro_description">Nobody else can get into it, not even Polkadot. If this phone is lost, a passkey gets you back in.</string>
     <string name="create_wallet_intro_action">Great, continue</string>
     <string name="create_wallet_waiting_title">Waiting for your phone</string>
     <string name="create_wallet_waiting_description">The passkey prompt is open. It takes a few seconds.</string>
