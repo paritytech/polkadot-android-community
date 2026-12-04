@@ -33,11 +33,13 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepo
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.getByIdOrThrow
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.acceptance.ChatAcceptance
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.resolvePeerUsername
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.RichTextContent
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.TokenContent
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.TokenPlatform
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.OurDeviceKeypairProvider
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.DeviceInfo
+import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -118,6 +120,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
     private val chatRequestRepository: ChatRequestRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val resourcesRepository: ResourcesRepository,
+    private val resolveUsernamesUseCase: ResolveUsernamesUseCase,
     private val verifier: IncomingChatRequestVerifier,
     private val accountRepository: AccountRepository,
     private val ourDeviceKeypairProvider: OurDeviceKeypairProvider,
@@ -332,8 +335,9 @@ class RealIncomingChatRequestProcessor @Inject constructor(
         val consumerInfo = resourcesRepository
             .requireConsumerInfo(chainRegistry.getChain(knownChains.people), peerAccountId)
             .getOrThrow()
+        val peerUsername = resolveUsernamesUseCase.resolvePeerUsername(peerAccountId)
 
-        return createNewIncomingRequestChat(data, consumerInfo.username, (consumerInfo.identifierKey.x25519OrNull() ?: error("Peer account uses an unsupported chat encryption key type")))
+        return createNewIncomingRequestChat(data, peerUsername?.getDisplayUsername(), (consumerInfo.identifierKey.x25519OrNull() ?: error("Peer account uses an unsupported chat encryption key type")))
     }
 
     private suspend fun createNewIncomingRequestChat(

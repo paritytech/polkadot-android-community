@@ -1,28 +1,19 @@
 package io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase
 
-import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.common.domain.model.AccountId
-import io.paritytech.polkadotapp.feature_chain_resources_api.data.repository.ResourcesRepository
+import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.repository.DotNsGatewayRepository
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
+import io.paritytech.polkadotapp.feature_usernames_impl.domain.preferredUsername
 import javax.inject.Inject
 
-// TODO: People Chain is used until dotNS resolve-by-address lands (paritytech/dotns#216, #217)
 class RealResolveUsernamesUseCase @Inject constructor(
-    private val knownChains: KnownChains,
-    private val resourcesRepository: ResourcesRepository
+    private val dotNsGatewayRepository: DotNsGatewayRepository,
 ) : ResolveUsernamesUseCase {
     override suspend fun invoke(accountIds: Collection<AccountId>): Result<Map<AccountId, Username?>> {
-        return resourcesRepository.resolveConsumers(knownChains.people, accountIds)
-            .map { allFound ->
-                val notFoundKeys = accountIds - allFound.keys
-                val notFoundEntries = notFoundKeys.associateWith { null }
-
-                val result = allFound + notFoundEntries
-
-                result.mapValues { (_, consumerInfo) ->
-                    consumerInfo?.username?.let(Username::fromFullValue)
-                }
+        return dotNsGatewayRepository.getAccountNames(accountIds)
+            .map { namesByAccount ->
+                accountIds.associateWith { accountId -> namesByAccount[accountId]?.preferredUsername() }
             }
     }
 }

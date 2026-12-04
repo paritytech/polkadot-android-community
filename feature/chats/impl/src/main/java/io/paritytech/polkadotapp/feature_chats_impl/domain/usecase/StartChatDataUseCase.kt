@@ -16,13 +16,14 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.error.asStartChatError
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ContactOrigins
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.StartChatData
-import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
+import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
 import javax.inject.Inject
 
 class StartChatDataUseCase @Inject constructor(
     knownChains: KnownChains,
     private val chainRegistry: ChainRegistry,
     private val resourcesRepository: ResourcesRepository,
+    private val resolveUsernamesUseCase: ResolveUsernamesUseCase,
     private val accountRepository: AccountRepository,
     private val contactsRepository: ContactsRepository
 ) {
@@ -50,10 +51,11 @@ class StartChatDataUseCase @Inject constructor(
 
     private suspend fun newChat(contactAccountId: AccountId, consumerInfo: ConsumerInfo): StartChatData {
         val walletAccount = accountRepository.getWalletAccount()
+        val username = resolveUsernamesUseCase.resolvePeerUsername(contactAccountId)
 
         return StartChatData.NewChat(
             contactAccountId = contactAccountId,
-            username = Username.fromFullValue(consumerInfo.username),
+            username = username,
             avatar = null,
             chatKey = consumerInfo.identifierKey.x25519OrNull() ?: error("Peer account uses an unsupported chat encryption key type"),
             sharedSecretDerivationDomain = SharedSecretDerivationDomain.CHAT,

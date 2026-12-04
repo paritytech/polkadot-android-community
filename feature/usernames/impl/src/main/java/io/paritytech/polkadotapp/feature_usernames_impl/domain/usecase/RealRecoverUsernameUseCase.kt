@@ -4,36 +4,31 @@ import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_account_api.data.repository.getWalletAccountIdIn
-import io.paritytech.polkadotapp.feature_chain_resources_api.data.repository.ResourcesRepository
-import io.paritytech.polkadotapp.feature_usernames_api.data.LocalFullUsernameStorage
+import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.repository.DotNsGatewayRepository
+import io.paritytech.polkadotapp.feature_dotns_gateway_api.domain.model.DotNsAccountNames
 import io.paritytech.polkadotapp.feature_usernames_api.data.LocalUsernameStorage
-import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.RecoverUsernameUseCase
+import io.paritytech.polkadotapp.feature_usernames_impl.domain.liteUsername
 import javax.inject.Inject
 
 class RealRecoverUsernameUseCase @Inject constructor(
     private val knownChains: KnownChains,
     private val chainRegistry: ChainRegistry,
     private val localUsernameStorage: LocalUsernameStorage,
-    private val localFullUsernameStorage: LocalFullUsernameStorage,
-    private val resourcesRepository: ResourcesRepository,
+    private val dotNsGatewayRepository: DotNsGatewayRepository,
     private val accountRepository: AccountRepository
 ) : RecoverUsernameUseCase {
     override suspend fun invoke(): Result<Boolean> {
-        // TODO: People Chain is used until dotNS resolve-by-address lands (paritytech/dotns#216, #217)
-        val chain = chainRegistry.getChain(knownChains.people)
+        val chain = chainRegistry.getChain(knownChains.assetHub)
         val accountId = accountRepository.getWalletAccountIdIn(chain)
 
-        return resourcesRepository.consumerInfo(chain.id, accountId)
-            .map { consumerInfo ->
-                val usernameFound = consumerInfo != null
-                if (consumerInfo != null) {
-                    localUsernameStorage.saveValue(Username.fromFullValue(consumerInfo.liteUsername))
-                    consumerInfo.fullUsername?.let {
-                        localFullUsernameStorage.saveValue(Username.fromFullValue(it))
-                    }
-                }
-                usernameFound
-            }
+        return dotNsGatewayRepository.getAccountNames(listOf(accountId))
+            .map { namesByAccount -> saveLiteUsername(namesByAccount[accountId]) }
+    }
+
+    private suspend fun saveLiteUsername(names: DotNsAccountNames?): Boolean {
+        val lite = names?.liteUsername() ?: return false
+        localUsernameStorage.saveValue(lite)
+        return true
     }
 }

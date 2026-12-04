@@ -28,7 +28,9 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRoomRepo
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.newOutgoingChatRequest
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.resolvePeerUsernames
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
+import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
 import io.paritytech.polkadotapp.tools_push_notifications_api.PushNotificationsHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -45,6 +47,7 @@ class RealAddContactUseCase @Inject constructor(
     private val chatEngine: ChatEngine,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val resourcesRepository: ResourcesRepository,
+    private val resolveUsernamesUseCase: ResolveUsernamesUseCase,
     private val accountRepository: AccountRepository,
     private val chainRegistry: ChainRegistry,
     private val knownChains: KnownChains,
@@ -83,6 +86,8 @@ class RealAddContactUseCase @Inject constructor(
 
         val peopleChain = chainRegistry.getChain(knownChains.people)
         return resourcesRepository.resolveConsumers(peopleChain.id, accountIds).flatMap { consumerInfoByAccount ->
+            val usernameByAccount = resolveUsernamesUseCase.resolvePeerUsernames(accountIds)
+
             runCatching {
                 val walletAccount = accountRepository.getWalletAccount()
                 val now = currentTimeContext.currentTime()
@@ -93,7 +98,8 @@ class RealAddContactUseCase @Inject constructor(
                         return@forEach
                     }
                     runCatching {
-                        val contact = consumerInfo.toAlreadyEstablishedContact(walletAccount.id, now)
+                        val username = usernameByAccount[accountId]
+                        val contact = consumerInfo.toAlreadyEstablishedContact(username, walletAccount.id, now)
                         contactsRepository.saveContact(contact)
                         chatRoomRepository.createRoomIfNotExists(ChatId.fromContact(contact.accountId))
                     }.onFailure {
@@ -119,10 +125,10 @@ class RealAddContactUseCase @Inject constructor(
 
     override fun observeContactsChanged(): Flow<Unit> = contactsRepository.observeContactsChanged()
 
-    private fun ConsumerInfo.toAlreadyEstablishedContact(ourMetaAccountId: Long, addedAt: Instant): Contact {
+    private fun ConsumerInfo.toAlreadyEstablishedContact(username: Username?, ourMetaAccountId: Long, addedAt: Instant): Contact {
         return Contact(
             accountId = accountId,
-            username = username,
+            username = username?.getDisplayUsername(),
             chatKey = identifierKey.x25519OrNull() ?: error("Peer account uses an unsupported chat encryption key type"),
             ourMetaAccountId = ourMetaAccountId,
             avatarUrl = null,
