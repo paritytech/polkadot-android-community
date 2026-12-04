@@ -6,7 +6,6 @@ import io.paritytech.polkadotapp.chains.util.addressOf
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.requireNotNull
 import io.paritytech.polkadotapp.feature_chain_resources_api.domain.model.ConsumerInfo
-import kotlinx.coroutines.flow.Flow
 import timber.log.Timber
 
 interface ResourcesRepository {
@@ -14,21 +13,6 @@ interface ResourcesRepository {
         chainId: ChainId,
         accountId: AccountId,
     ): Result<ConsumerInfo?>
-
-    suspend fun consumerInfoLocal(
-        chainId: ChainId,
-        accountId: AccountId,
-    ): Result<ConsumerInfo?>
-
-    fun consumerInfoFlow(
-        chainId: ChainId,
-        accountId: AccountId,
-    ): Flow<ConsumerInfo?>
-
-    fun consumerInfoLocalFlow(
-        chainId: ChainId,
-        accountId: AccountId,
-    ): Flow<ConsumerInfo?>
 
     suspend fun resolveConsumers(
         chainId: ChainId,

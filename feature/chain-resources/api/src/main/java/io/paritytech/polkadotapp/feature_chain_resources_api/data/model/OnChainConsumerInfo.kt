@@ -8,6 +8,4 @@ import kotlinx.serialization.Serializable
 @Serializable
 class OnChainConsumerInfo(
     val identifierKey: AccountEcdhKeyScale,
-    val fullUsername: String?,
-    val liteUsername: String
 )

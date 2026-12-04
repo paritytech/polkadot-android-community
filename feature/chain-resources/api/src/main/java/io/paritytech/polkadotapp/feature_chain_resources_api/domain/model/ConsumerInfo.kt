@@ -6,9 +6,4 @@ import io.paritytech.polkadotapp.common.domain.model.AccountId
 class ConsumerInfo(
     val accountId: AccountId,
     val identifierKey: AccountEcdhKey,
-    val fullUsername: String?,
-    val liteUsername: String
-) {
-    val username: String
-        get() = fullUsername ?: liteUsername
-}
+)
