@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.common.R
+import io.paritytech.polkadotapp.design.components.bottomsheet.NovaBottomSheetDefaults
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.spacer.HorizontalSpacer
@@ -40,7 +41,7 @@ private fun ConfirmExitScreenInternal(
             .systemBarsPadding()
             .padding(PolkadotTheme.spacings.small),
         color = PolkadotTheme.colors.bg.surface.nested,
-        shape = PolkadotTheme.shapes.extraLarge
+        shape = NovaBottomSheetDefaults.shape
     ) {
         Column(
             modifier = Modifier
