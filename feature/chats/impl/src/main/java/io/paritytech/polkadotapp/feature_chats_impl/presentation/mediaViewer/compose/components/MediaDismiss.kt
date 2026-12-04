@@ -76,7 +76,7 @@ internal class MediaDismissState(
                 val fitted = fitAspectRatio(aspectRatio, viewport)
                 val scale = 1f - progress * MAX_DRAG_SHRINK
                 val size = Size(fitted.width * scale, fitted.height * scale)
-                val center = fitted.center + drag.value
+                val center = fitted.center
                 Rect(offset = Offset(center.x - size.width / 2f, center.y - size.height / 2f), size = size)
             }
         }
@@ -117,22 +117,16 @@ internal fun rememberMediaDismissState(key: Any, aspectRatio: Float?, fitsMediaA
     return remember(key, fadeDistancePx) { MediaDismissState(fadeDistancePx, aspectRatio, fitsMediaAtRest) }
 }
 
-// While the media is morphing the shared element owns its bounds and would ignore the drag layout, so movement is
-// only applied once it has landed; a release still counts and redirects the running morph.
 @Composable
 internal fun Modifier.mediaDismissDrag(
     state: MediaDismissState,
-    isMorphing: () -> Boolean,
     onDismiss: (Velocity) -> Unit
 ): Modifier {
     val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
-    val currentIsMorphing by rememberUpdatedState(isMorphing)
     val minFlingVelocityPx = with(LocalDensity.current) { MediaDismissState.MIN_FLING_VELOCITY_PER_SECOND.toPx() }
     val draggableState = rememberDraggable2DState { delta ->
-        if (!currentIsMorphing()) {
-            scope.launch { state.drag.snapTo(state.drag.value + delta) }
-        }
+        scope.launch { state.drag.snapTo(state.drag.value + delta) }
     }
 
     return draggable2D(
@@ -151,22 +145,33 @@ internal fun Modifier.mediaDismissDrag(
     )
 }
 
-internal fun Modifier.mediaDismissLayout(state: MediaDismissState): Modifier = layout { measurable, constraints ->
-    val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-    val bounds = state.boundsIn(viewport)
+internal fun Modifier.mediaDismissLayout(state: MediaDismissState): Modifier = this
+    .layout { measurable, constraints ->
+        val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        val bounds = state.boundsIn(viewport)
 
-    if (bounds == null) {
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    } else {
-        val placeable = measurable.measure(
-            Constraints.fixed(bounds.width.roundToInt().coerceAtLeast(1), bounds.height.roundToInt().coerceAtLeast(1))
-        )
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt())
+        if (bounds == null) {
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        } else {
+            val placeable = measurable.measure(
+                Constraints.fixed(bounds.width.roundToInt().coerceAtLeast(1), bounds.height.roundToInt().coerceAtLeast(1))
+            )
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                placeable.place(bounds.left.roundToInt(), bounds.top.roundToInt())
+            }
         }
     }
-}
+    // Placed like a scroll offset, so a shared-element morph that is still running moves with the finger at once
+    // instead of animating towards it.
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            withMotionFrameOfReferencePlacement {
+                placeable.place(state.drag.value.x.roundToInt(), state.drag.value.y.roundToInt())
+            }
+        }
+    }
 
 private val SNAP_BACK_SPRING = spring(
     dampingRatio = 0.8f,
