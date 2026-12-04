@@ -23,10 +23,11 @@ import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 fun ChatListHeader(
+    modifier: Modifier = Modifier,
     onAddContactClick: () -> Unit,
     isLoading: Boolean
 ) {
-    Box {
+    Box(modifier = modifier) {
         PolkadotTopBar(
             modifier = Modifier.testTag(ChatTestTags.CHATS_TITLE),
             title = stringResource(R.string.chats_toolbar_title),

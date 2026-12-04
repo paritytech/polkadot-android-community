@@ -667,7 +667,8 @@
 
     <string name="chat_search_empty_state_title">No results</string>
     <string name="chat_search_empty_state_message">There is no result for “%1$s”. Try a new search</string>
-    <string name="chat_search_prompt_message">Search by username or in messages</string>
+    <string name="chat_search_placeholder">Search contacts and messages</string>
+    <string name="chat_search_prompt_message">Type a name or a word from a message</string>
     <string name="chat_search_section_apps">APPS</string>
     <string name="chat_search_section_chats">CHATS AND CONTACTS</string>
     <string name="chat_search_section_messages">MESSAGES</string>
