@@ -833,11 +833,11 @@
 
     <string name="settings_notifications">Notifications</string>
     <string name="settings_theme">Theme</string>
-    <string name="settings_theme_claim_title">Claim your interface</string>
-    <string name="settings_theme_claim_subtitle">Pick a theme that feels like yours. You stay in control.</string>
-    <string name="settings_theme_preview_message_first">Hey, are you going to Web3Summit? 🎉</string>
-    <string name="settings_theme_preview_message_second">Of course! You?</string>
-    <string name="settings_theme_preview_message_third">Wouldn\'t miss it 👋 See you there!</string>
+    <string name="settings_theme_footer_title">Make yourself at home</string>
+    <string name="settings_theme_footer_subtitle">Pick the theme that feels like you. You can move anytime in Settings.</string>
+    <string name="settings_theme_preview_message_first">Where should we go next? 🌍</string>
+    <string name="settings_theme_preview_message_second">You pick. I\'ll pack.</string>
+    <string name="settings_theme_preview_message_third">I have a few places in mind ✨</string>
     <string name="settings_connected_devices">Connected Devices</string>
     <string name="settings_revoke_payments">Revoke Payments</string>
 
