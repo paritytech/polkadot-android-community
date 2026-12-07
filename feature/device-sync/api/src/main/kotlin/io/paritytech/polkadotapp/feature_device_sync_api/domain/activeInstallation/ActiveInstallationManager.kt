@@ -21,7 +21,9 @@ fun ActiveInstallationManager.isActiveAndNotSending(senderCoordinator: DeviceTra
     return isActive() && !senderCoordinator.state.value.isSending()
 }
 
-fun ActiveInstallationManager.isReplaced(): Boolean = when (status.value) {
+fun ActiveInstallationManager.isReplaced(): Boolean = status.value.isReplaced()
+
+fun InstallationStatus.isReplaced(): Boolean = when (this) {
     is InstallationStatus.Inactive, InstallationStatus.Unreadable -> true
     InstallationStatus.Active, InstallationStatus.Unknown -> false
 }
