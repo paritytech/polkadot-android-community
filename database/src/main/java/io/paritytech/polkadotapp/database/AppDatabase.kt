@@ -91,7 +91,7 @@ import io.paritytech.polkadotapp.database.migrations.Migration63To64
 import io.paritytech.polkadotapp.database.migrations.Migration65To66
 import io.paritytech.polkadotapp.database.migrations.Migration67To68Spec
 import io.paritytech.polkadotapp.database.migrations.Migration70To71Spec
-import io.paritytech.polkadotapp.database.migrations.Migration72To73Spec
+import io.paritytech.polkadotapp.database.migrations.Migration73To74Spec
 import io.paritytech.polkadotapp.database.model.BrowserTabLocal
 import io.paritytech.polkadotapp.database.model.ChatAcceptanceLocal
 import io.paritytech.polkadotapp.database.model.ChatBotStateLocal
@@ -148,7 +148,7 @@ import io.paritytech.polkadotapp.database.model.chain.ChainNodeLocal
 import io.paritytech.polkadotapp.database.model.chain.ChainRuntimeInfoLocal
 
 @Database(
-    version = 73,
+    version = 74,
     entities = [
         ProductFundingOperationLocal::class,
         ChainLocal::class,
@@ -293,7 +293,8 @@ import io.paritytech.polkadotapp.database.model.chain.ChainRuntimeInfoLocal
         AutoMigration(from = 70, to = 71, spec = Migration70To71Spec::class),
         // Add recycler_vouchers.recyclerUnloaded for readiness by anonymity-minutes
         AutoMigration(from = 71, to = 72),
-        AutoMigration(from = 72, to = 73, spec = Migration72To73Spec::class),
+        AutoMigration(from = 72, to = 73),
+        AutoMigration(from = 73, to = 74, spec = Migration73To74Spec::class),
     ]
 )
 @TypeConverters(

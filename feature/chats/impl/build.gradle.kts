@@ -22,6 +22,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
 
     implementation(libs.bundles.androidx.media3)
+    implementation(libs.telephoto.zoomable.image.coil)
 
     implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.fragment.ktx)

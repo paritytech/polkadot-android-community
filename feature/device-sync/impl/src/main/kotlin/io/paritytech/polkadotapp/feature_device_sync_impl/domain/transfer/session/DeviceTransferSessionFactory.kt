@@ -16,6 +16,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.Device
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSessionCreator
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementLifetime
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import kotlinx.coroutines.CoroutineScope
 import java.util.UUID
 import javax.inject.Inject
@@ -45,7 +46,10 @@ class DeviceTransferSessionFactory @Inject constructor(
         parentScope: CoroutineScope,
     ): DeviceTransferSession {
         val scope = parentScope.childScope(supervised = true)
-        val sessionCreator = sessionCreatorFactory.create(accountRepository.getWalletAccount())
+        val sessionCreator = sessionCreatorFactory.create(
+            account = accountRepository.getWalletAccount(),
+            activityReporting = StatementStoreActivityReporting.NotReported,
+        )
 
         val communicationSession = sessionCreator.createSession(
             scope = scope,

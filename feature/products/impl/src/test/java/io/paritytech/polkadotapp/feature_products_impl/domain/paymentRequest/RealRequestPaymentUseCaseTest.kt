@@ -15,6 +15,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.Exte
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.CoinageBalance
 import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.CoinageRecyclingStrategySettings
 import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.RecyclingStrategyType
+import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.PaymentAuthenticationUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.TotalBalanceUseCase
 import io.paritytech.polkadotapp.feature_products_api.model.ProductId
 import io.paritytech.polkadotapp.feature_products_impl.domain.permissions.ProductPermissionGuard
@@ -25,12 +26,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * What a product has to get past before its payment is registered: an id it has not used, a balance that covers
- * the amount, and whichever of the two prompts apply.
+ * the amount, whichever of the two prompts apply, and device authentication between them.
  *
  * The user holds 10 private planks and 20 more that are still gaining privacy. Whether private vouchers alone
  * cover the amount is the planner's answer, stated per test.
@@ -46,6 +48,7 @@ class RealRequestPaymentUseCaseTest {
     private val strategySettings: CoinageRecyclingStrategySettings = mockk()
     private val holder = PaymentRequestContextHolder()
     private val router: ProductsRouter = mockk()
+    private val paymentAuthentication: PaymentAuthenticationUseCase = mockk()
 
     private val useCase = RealRequestPaymentUseCase(
         externalPaymentService = externalPaymentService,
@@ -56,6 +59,7 @@ class RealRequestPaymentUseCaseTest {
         recyclingStrategySettings = strategySettings,
         paymentRequestContextHolder = holder,
         productsRouter = router,
+        paymentAuthenticationUseCase = paymentAuthentication,
     )
 
     private val product = ProductId.fromStoredValue("product.dot")
@@ -63,13 +67,14 @@ class RealRequestPaymentUseCaseTest {
     private val key = ExternalPaymentKey(origin = product.value, id = id.asHex())
     private val destination = byteArrayOf(7).intoAccountId()
 
-    private val shownSteps = mutableListOf<List<PaymentRequestStep>>()
+    private val shownSteps = mutableListOf<Any>()
 
     // ---- prompts ----
 
     @Test
-    fun `a whitelisted product paying from private vouchers is not prompted at all`() = runBlocking<Unit> {
+    fun `no payment sheet is shown when a whitelisted product pays from private vouchers`() = runBlocking<Unit> {
         givenProduct(whitelisted = true, strategy = RecyclingStrategyType.BALANCED, privateVouchersCover = true)
+        givenDeviceAuthentication(passes = true)
         givenNewPaymentRegisters()
 
         val result = useCase.requestPayment(product, id, planks(10), destination)
@@ -82,19 +87,21 @@ class RealRequestPaymentUseCaseTest {
     @Test
     fun `any other product asks the user to confirm the spend`() = runBlocking<Unit> {
         givenProduct(whitelisted = false, strategy = RecyclingStrategyType.MIN_PRIVACY)
+        givenDeviceAuthentication(passes = true)
         givenUserAnswers(approve = true)
         givenNewPaymentRegisters()
 
         val result = useCase.requestPayment(product, id, planks(10), destination)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(listOf(PaymentRequestStep.Confirm)), shownSteps)
+        assertEquals(listOf(PaymentRequestStep.Confirm, DEVICE_AUTHENTICATION), shownSteps)
     }
 
     /** MIN_PRIVACY holds nothing back, so there is no privacy to lose by spending more than the private part. */
     @Test
     fun `no privacy warning under the minimum privacy strategy`() = runBlocking<Unit> {
         givenProduct(whitelisted = true, strategy = RecyclingStrategyType.MIN_PRIVACY)
+        givenDeviceAuthentication(passes = true)
         givenNewPaymentRegisters()
 
         val result = useCase.requestPayment(product, id, planks(25), destination)
@@ -106,12 +113,13 @@ class RealRequestPaymentUseCaseTest {
     @Test
     fun `spending funds still gaining privacy warns even a whitelisted product's user`() = runBlocking<Unit> {
         givenProduct(whitelisted = true, strategy = RecyclingStrategyType.BALANCED, privateVouchersCover = false)
+        givenDeviceAuthentication(passes = true)
         givenUserAnswers(approve = true)
         givenNewPaymentRegisters()
 
         useCase.requestPayment(product, id, planks(11), destination)
 
-        assertEquals(listOf(listOf(PaymentRequestStep.PrivacyWarning)), shownSteps)
+        assertEquals(listOf(DEVICE_AUTHENTICATION, PaymentRequestStep.PrivacyWarning), shownSteps)
     }
 
     /**
@@ -121,25 +129,27 @@ class RealRequestPaymentUseCaseTest {
     @Test
     fun `private coins do not spare the warning`() = runBlocking<Unit> {
         givenProduct(whitelisted = true, strategy = RecyclingStrategyType.BALANCED, privateVouchersCover = false)
+        givenDeviceAuthentication(passes = true)
         givenUserAnswers(approve = true)
         givenNewPaymentRegisters()
 
         useCase.requestPayment(product, id, planks(10), destination)
 
-        assertEquals(listOf(listOf(PaymentRequestStep.PrivacyWarning)), shownSteps)
+        assertEquals(listOf(DEVICE_AUTHENTICATION, PaymentRequestStep.PrivacyWarning), shownSteps)
     }
 
     /** Unlike a wallet send, a product payment may spend privacy-gaining funds under MAX_PRIVACY once warned. */
     @Test
     fun `a product payment under maximum privacy is confirmed, then warned about`() = runBlocking<Unit> {
         givenProduct(whitelisted = false, strategy = RecyclingStrategyType.MAX_PRIVACY, privateVouchersCover = false)
+        givenDeviceAuthentication(passes = true)
         givenUserAnswers(approve = true)
         givenNewPaymentRegisters()
 
         val result = useCase.requestPayment(product, id, planks(30), destination)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(listOf(PaymentRequestStep.Confirm, PaymentRequestStep.PrivacyWarning)), shownSteps)
+        assertEquals(listOf(PaymentRequestStep.Confirm, DEVICE_AUTHENTICATION, PaymentRequestStep.PrivacyWarning), shownSteps)
     }
 
     @Test
@@ -150,6 +160,44 @@ class RealRequestPaymentUseCaseTest {
         val result = useCase.requestPayment(product, id, planks(10), destination)
 
         assertTrue(result.exceptionOrNull() is PaymentRequestError.Rejected)
+        coVerify(exactly = 0) { externalPaymentService.initiatePayment(any(), any(), any()) }
+        coVerify(exactly = 0) { paymentAuthentication.authenticateIfRequired(any()) }
+    }
+
+    @Test
+    fun `the payment is rejected when the payment sheet cannot be shown`() = runBlocking<Unit> {
+        givenProduct(whitelisted = false, strategy = RecyclingStrategyType.BALANCED, privateVouchersCover = true)
+        givenSheetCannotBeShown()
+
+        val result = useCase.requestPayment(product, id, planks(10), destination)
+
+        assertTrue(result.exceptionOrNull() is PaymentRequestError.Rejected)
+        assertNull(holder.get())
+        coVerify(exactly = 0) { externalPaymentService.initiatePayment(any(), any(), any()) }
+    }
+
+    @Test
+    fun `device authentication runs when a whitelisted product skips the payment sheet`() = runBlocking<Unit> {
+        givenProduct(whitelisted = true, strategy = RecyclingStrategyType.BALANCED, privateVouchersCover = true)
+        givenDeviceAuthentication(passes = true)
+        givenNewPaymentRegisters()
+
+        val result = useCase.requestPayment(product, id, planks(10), destination)
+
+        assertTrue(result.isSuccess)
+        coVerify { paymentAuthentication.authenticateIfRequired(planks(10)) }
+    }
+
+    @Test
+    fun `the payment is rejected before the privacy warning when device authentication fails`() = runBlocking<Unit> {
+        givenProduct(whitelisted = false, strategy = RecyclingStrategyType.BALANCED, privateVouchersCover = false)
+        givenUserAnswers(approve = true)
+        givenDeviceAuthentication(passes = false)
+
+        val result = useCase.requestPayment(product, id, planks(10), destination)
+
+        assertTrue(result.exceptionOrNull() is PaymentRequestError.Rejected)
+        assertEquals(listOf(PaymentRequestStep.Confirm, DEVICE_AUTHENTICATION), shownSteps)
         coVerify(exactly = 0) { externalPaymentService.initiatePayment(any(), any(), any()) }
     }
 
@@ -194,6 +242,7 @@ class RealRequestPaymentUseCaseTest {
     @Test
     fun `an id taken while the user was deciding is refused`() = runBlocking<Unit> {
         givenProduct(whitelisted = true, strategy = RecyclingStrategyType.MIN_PRIVACY)
+        givenDeviceAuthentication(passes = true)
         coEvery { externalPaymentService.initiatePayment(key, any(), any()) } returns
             Result.failure(ExternalPaymentError.AlreadyExists(key))
 
@@ -221,9 +270,21 @@ class RealRequestPaymentUseCaseTest {
     private fun givenUserAnswers(approve: Boolean) {
         coEvery { router.openPaymentRequestPrompt() } answers {
             val context = requireNotNull(holder.get())
-            shownSteps += context.steps
+            shownSteps += context.step
 
             if (approve) context.deliverApproved() else context.deliverRejected()
+            true
+        }
+    }
+
+    private fun givenSheetCannotBeShown() {
+        coEvery { router.openPaymentRequestPrompt() } returns false
+    }
+
+    private fun givenDeviceAuthentication(passes: Boolean) {
+        coEvery { paymentAuthentication.authenticateIfRequired(any()) } answers {
+            shownSteps += DEVICE_AUTHENTICATION
+            if (passes) Result.success(Unit) else Result.failure(IllegalStateException("no screen lock"))
         }
     }
 
@@ -238,4 +299,8 @@ class RealRequestPaymentUseCaseTest {
     )
 
     private fun planks(value: Int): Balance = value.toBigInteger().intoBalance()
+
+    private companion object {
+        const val DEVICE_AUTHENTICATION = "device authentication"
+    }
 }

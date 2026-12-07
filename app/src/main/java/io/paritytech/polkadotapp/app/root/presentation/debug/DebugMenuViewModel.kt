@@ -1,11 +1,9 @@
 package io.paritytech.polkadotapp.app.root.presentation.debug
 
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.paritytech.polkadotapp.app.root.domain.debug.ClearBackupUseCase
 import io.paritytech.polkadotapp.app.root.domain.debug.CollectLogsUseCase
 import io.paritytech.polkadotapp.app.root.domain.debug.GetAddressUseCase
 import io.paritytech.polkadotapp.app.root.domain.debug.GetWalletMnemonicUseCase
-import io.paritytech.polkadotapp.app.root.domain.debug.RandomizeAccountUseCase
 import io.paritytech.polkadotapp.app.root.presentation.root.RootRouter
 import io.paritytech.polkadotapp.common.presentation.clipboard.ClipboardService
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
@@ -22,12 +20,10 @@ import javax.inject.Inject
 @HiltViewModel
 class DebugMenuViewModel @Inject constructor(
     private val clipboardService: ClipboardService,
-    private val clearBackupUseCase: ClearBackupUseCase,
     private val collectLogsUseCase: CollectLogsUseCase,
     private val getAddressUseCase: GetAddressUseCase,
     private val getWalletMnemonicUseCase: GetWalletMnemonicUseCase,
     private val router: RootRouter,
-    private val randomizeAccountUseCase: RandomizeAccountUseCase,
     private val dotNsResolver: DotNsResolver,
     private val jwtTokenStore: JWTTokenStore,
     private val coinageDebugSettings: CoinageDebugSettings,
@@ -41,15 +37,6 @@ class DebugMenuViewModel @Inject constructor(
 
     override fun onBackClick() {
         router.back()
-    }
-
-    override fun onClearBackupClick() = launchUnit {
-        state.update { it.copy(isClearingBackup = true) }
-
-        clearBackupUseCase()
-            .onFailure(::showError)
-
-        state.update { it.copy(isClearingBackup = false) }
     }
 
     override fun onShareLogsClick() = launchUnit {
@@ -71,10 +58,6 @@ class DebugMenuViewModel @Inject constructor(
 
     override fun onProductBotsClick() {
         router.openProductBotsManagement()
-    }
-
-    override fun onRandomizeAccountClick() = launchUnit {
-        randomizeAccountUseCase()
     }
 
     override fun onOpenSpaBrowserClick() {
