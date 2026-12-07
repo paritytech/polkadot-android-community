@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.deviceDetails.compose
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,9 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +26,8 @@ import io.paritytech.polkadotapp.design.components.bottomsheet.NovaModalBottomSh
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonShape
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkMoment
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkSheetPicture
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.Trash
@@ -44,7 +42,6 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.deviceDetails.DeviceDetailsContract
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.deviceDetails.models.DeviceDetailsUiState
 import io.paritytech.polkadotapp.common.R as RCommon
-import io.paritytech.polkadotapp.design.R as RDesign
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -243,16 +240,15 @@ private fun RemoveDeviceSheetContent(
         )
 
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.mediumIncreased)
         ) {
-            Image(
-                modifier = Modifier.size(width = 80.dp, height = 68.dp),
-                painter = painterResource(RDesign.drawable.img_link_device_pixel_computer),
-                contentScale = ContentScale.Inside,
-                colorFilter = ColorFilter.tint(PolkadotTheme.colors.fg.primary),
-                contentDescription = null
+            DeviceLinkSheetPicture(
+                modifier = Modifier.weight(1f, fill = false),
+                moment = if (isRemoving) DeviceLinkMoment.Removing else DeviceLinkMoment.Parting
             )
 
             NovaText(
