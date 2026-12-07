@@ -1,27 +1,28 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.linkedDevices.compose
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
+import io.paritytech.polkadotapp.design.components.glass.DEVICE_LINK_ASPECT_RATIO
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkMoment
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkPicture
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.Add
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
@@ -38,7 +39,6 @@ import io.paritytech.polkadotapp.feature_settings_impl.presentation.linkedDevice
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.linkedDevices.models.LinkedDevicesUiState
 import kotlinx.collections.immutable.persistentListOf
 import io.paritytech.polkadotapp.common.R as RCommon
-import io.paritytech.polkadotapp.design.R as RDesign
 
 @Composable
 fun LinkedDevicesScreen(contract: LinkedDevicesContract) {
@@ -123,10 +123,12 @@ private fun LinkNewDeviceContent(onScanQrCodeClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.large)
     ) {
-        Image(
-            modifier = Modifier.size(192.dp),
-            painter = painterResource(RDesign.drawable.img_linked_devices_computer),
-            contentDescription = null
+        DeviceLinkPicture(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(DEVICE_LINK_ASPECT_RATIO),
+            moment = DeviceLinkMoment.Inviting,
+            isTouchable = true
         )
 
         Column(
