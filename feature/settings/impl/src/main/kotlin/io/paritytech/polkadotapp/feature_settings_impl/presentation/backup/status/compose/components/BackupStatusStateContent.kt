@@ -4,17 +4,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
-import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 
 @Composable
 fun BackupStatusStateContent(
-    image: @Composable () -> Unit,
+    image: @Composable ColumnScope.() -> Unit,
     header: String,
     description: String,
     note: String?,
@@ -36,7 +34,7 @@ fun BackupStatusStateContent(
                     .padding(horizontal = 48.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ImageContainer(image)
+                image()
 
                 VerticalSpacer { large }
 
@@ -85,21 +83,4 @@ private fun BackupStatusNote(note: String) {
         color = PolkadotTheme.colors.fg.tertiary,
         textAlign = TextAlign.Center
     )
-}
-
-@Composable
-private fun ImageContainer(
-    content: @Composable () -> Unit
-) {
-    PolkadotSurface(
-        modifier = Modifier.size(104.dp),
-        shape = PolkadotTheme.shapes.full,
-        color = Color(0x1FFFFFFF)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
-    }
 }

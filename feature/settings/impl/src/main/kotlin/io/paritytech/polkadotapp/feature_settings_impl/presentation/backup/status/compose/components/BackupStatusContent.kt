@@ -2,27 +2,23 @@ package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.stat
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
-import io.paritytech.polkadotapp.design.components.icon.NovaIcon
-import io.paritytech.polkadotapp.design.components.icon.NovaIcons
-import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldCheck
-import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldOutlined
-import io.paritytech.polkadotapp.design.components.icon.vectors.WarningFilled
-import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.design.components.glass.PASSKEY_ASPECT_RATIO
+import io.paritytech.polkadotapp.design.components.glass.PasskeyMoment
+import io.paritytech.polkadotapp.design.components.glass.PasskeyPicture
+import io.paritytech.polkadotapp.design.utils.fitAspectRatio
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusKind
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.BackupStatusUiState
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.models.PasskeyCheckUiState
 import io.paritytech.polkadotapp.common.R as RCommon
 
-private val STATUS_ICON_SIZE = 56.dp
+private val PictureWidth = 224.dp
 
 @Composable
 fun BackupStatusContent(
@@ -31,7 +27,16 @@ fun BackupStatusContent(
     onSecretPhraseAction: () -> Unit,
 ) {
     BackupStatusStateContent(
-        image = { StatusIcon(state.status) },
+        image = {
+            PasskeyPicture(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .widthIn(max = PictureWidth)
+                    .fitAspectRatio(PASSKEY_ASPECT_RATIO),
+                moment = state.status.moment(),
+                isTouchable = true
+            )
+        },
         header = stringResource(state.status.headerRes()),
         description = stringResource(state.status.descriptionRes()),
         note = statusNote(state),
@@ -75,15 +80,6 @@ private fun CheckPasskeyButton(isChecking: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatusIcon(status: BackupStatusKind) {
-    NovaIcon(
-        modifier = Modifier.size(STATUS_ICON_SIZE),
-        imageVector = status.icon(),
-        tint = status.iconTint()
-    )
-}
-
-@Composable
 private fun statusNote(state: BackupStatusUiState): String? {
     val lastCheckedText = (state.passkeyCheck as? PasskeyCheckUiState.Available)?.lastCheckedText
 
@@ -102,17 +98,11 @@ private fun recoveryPhraseButtonStyle(status: BackupStatusKind): PolkadotButtonS
     else -> PolkadotButtonStyle.secondary()
 }
 
-@Composable
-private fun BackupStatusKind.iconTint(): Color = when (this) {
-    BackupStatusKind.PASSKEY_MISSING -> PolkadotTheme.colors.fg.warning
-    else -> PolkadotTheme.colors.fg.primary
-}
-
-private fun BackupStatusKind.icon(): ImageVector = when (this) {
-    BackupStatusKind.BACKED_UP_WITH_PASSKEY -> NovaIcons.ShieldCheck
-    BackupStatusKind.BACKED_UP_WITH_PHRASE -> NovaIcons.ShieldCheck
-    BackupStatusKind.PASSKEY_MISSING -> NovaIcons.WarningFilled
-    BackupStatusKind.IMPORTED_PHRASE -> NovaIcons.ShieldOutlined
+private fun BackupStatusKind.moment(): PasskeyMoment = when (this) {
+    BackupStatusKind.BACKED_UP_WITH_PASSKEY -> PasskeyMoment.Key
+    BackupStatusKind.BACKED_UP_WITH_PHRASE -> PasskeyMoment.Beads
+    BackupStatusKind.PASSKEY_MISSING -> PasskeyMoment.Apart
+    BackupStatusKind.IMPORTED_PHRASE -> PasskeyMoment.Beads
 }
 
 @StringRes
