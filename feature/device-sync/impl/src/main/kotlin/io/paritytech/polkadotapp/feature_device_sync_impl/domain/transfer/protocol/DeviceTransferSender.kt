@@ -34,6 +34,7 @@ class DeviceTransferSender(
         const val FILE_PEER_LOG_ID = "device-transfer-receiver"
         val RESPONSE_TIMEOUT = 30.seconds
         val NO_FILE_REQUEST_TIMEOUT = 15.minutes
+        val ABORT_SEND_TIMEOUT = 5.seconds
     }
 
     private val cancelRequest = CompletableDeferred<Unit>()
@@ -79,7 +80,11 @@ class DeviceTransferSender(
                 failWhenNoFileRequests(fileRequests)
             },
             { receiverEnd.await() },
-            { awaitCancelRequest(transport) },
+            {
+                cancelRequest.await()
+                fileServing.cancel()
+                abort(transport)
+            },
         )
 
         ackListening.cancel()
@@ -140,9 +145,9 @@ class DeviceTransferSender(
         }
     }
 
-    private suspend fun awaitCancelRequest(transport: DataTransport): DeviceTransferSenderOutcome {
-        cancelRequest.await()
+    private suspend fun abort(transport: DataTransport): DeviceTransferSenderOutcome {
         transport.sendControl(DeviceTransferControlScale.Abort(AbortReasonScale.USER_CANCELLED))
+        withTimeoutOrNull(ABORT_SEND_TIMEOUT) { transport.awaitSendBufferEmpty() }
         return DeviceTransferSenderOutcome.Cancelled
     }
 
