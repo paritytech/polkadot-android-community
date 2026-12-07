@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_chats_impl.domain.usecase
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.mapError
+import io.paritytech.polkadotapp.common.utils.requireNotNull
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_account_api.domain.model.SharedSecretDerivationDomain
@@ -27,13 +28,10 @@ class StartChatDataUseCase @Inject constructor(
 
         return getChatPeerContactDataUseCase.getPeer(contactAccountId)
             .mapError(Throwable::asStartChatError)
+            .requireNotNull { StartChatError.PeerNotRegistered }
             .flatMap { peer ->
-                if (peer == null) {
-                    Result.failure(StartChatError.PeerNotRegistered)
-                } else {
-                    runCancellableCatching { newChat(peer) }
-                        .mapError(Throwable::asStartChatError)
-                }
+                runCancellableCatching { newChat(peer) }
+                    .mapError(Throwable::asStartChatError)
             }
     }
 

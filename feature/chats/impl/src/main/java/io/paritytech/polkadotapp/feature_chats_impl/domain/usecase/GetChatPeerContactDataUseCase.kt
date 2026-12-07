@@ -4,6 +4,7 @@ import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.x25519OrNull
 import io.paritytech.polkadotapp.common.utils.mapValuesNotNull
+import io.paritytech.polkadotapp.common.utils.requireNotNull
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatPeerContactData
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.repository.DotNsGatewayRepository
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.domain.model.DotNsAccountNames
@@ -17,8 +18,8 @@ interface GetChatPeerContactDataUseCase {
 }
 
 suspend fun GetChatPeerContactDataUseCase.requirePeer(accountId: AccountId): Result<ChatPeerContactData> {
-    return getPeer(accountId).mapCatching { peer ->
-        peer ?: error("Expected a username and an X25519 lite chat key in DotNsGateway.AccountNames for 0x${accountId.value.toHexString()}, found none")
+    return getPeer(accountId).requireNotNull {
+        IllegalStateException("Expected a username and an X25519 lite chat key in DotNsGateway.AccountNames for 0x${accountId.value.toHexString()}, found none")
     }
 }
 
