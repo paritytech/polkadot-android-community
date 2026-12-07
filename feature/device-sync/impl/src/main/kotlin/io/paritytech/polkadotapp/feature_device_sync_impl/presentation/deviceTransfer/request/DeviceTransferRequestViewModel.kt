@@ -7,8 +7,10 @@ import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequest
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.deviceTransfer.request.DeviceTransferRequestInteractor
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.DeviceTransferRouter
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferPhoneModel
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.request.models.DeviceTransferRequestUiState
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.DeviceTransferSenderPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 @HiltViewModel
 class DeviceTransferRequestViewModel @Inject constructor(
     private val interactor: DeviceTransferRequestInteractor,
+    private val router: DeviceTransferRouter,
     private val appNotifier: AppNotifier,
     private val contextManager: ContextManager,
 ) : BaseViewModel(), DeviceTransferRequestContract {
@@ -93,6 +96,9 @@ class DeviceTransferRequestViewModel @Inject constructor(
 
         closedRequestId.value = request.requestId
         interactor.confirm(request)
+        router.openDeviceTransferSender(
+            DeviceTransferSenderPayload(deviceModel = request.deviceModel, operatingSystem = request.operatingSystem),
+        )
     }
 
     private fun showRequestWithdrawn() {

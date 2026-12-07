@@ -3,7 +3,9 @@ package io.paritytech.polkadotapp.app.root.navigation.deviceTransfer
 import io.paritytech.polkadotapp.app.R
 import io.paritytech.polkadotapp.app.root.navigation.BaseNavigator
 import io.paritytech.polkadotapp.app.root.navigation.NavigationHolder
+import io.paritytech.polkadotapp.common.utils.toPayloadBundle
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.DeviceTransferRouter
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.DeviceTransferSenderPayload
 import javax.inject.Inject
 
 class DeviceTransferNavigator @Inject constructor(
@@ -15,5 +17,9 @@ class DeviceTransferNavigator @Inject constructor(
 
     override fun openDeviceTransferReceiver() {
         performNavigation(R.id.action_global_to_deviceTransferReceiverFragment)
+    }
+
+    override fun openDeviceTransferSender(payload: DeviceTransferSenderPayload) {
+        performNavigation(R.id.action_global_to_deviceTransferSenderFragment, args = payload.toPayloadBundle())
     }
 }
