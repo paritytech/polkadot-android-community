@@ -49,6 +49,8 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.designsystem.themes.PolkadotAppTheme
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.ChainHealthBar
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.ChainHealthBarDefaults
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.request.DeviceTransferRequestViewModel
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.request.compose.DeviceTransferRequestSheets
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -71,6 +73,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
     lateinit var paymentAssetBrandProvider: PaymentAssetBrandProvider
 
     private val viewModel by viewModels<RootViewModel>()
+    private val deviceTransferRequestViewModel by viewModels<DeviceTransferRequestViewModel>()
 
     private val navHostFragment: NavHostFragment by lazy(LazyThreadSafetyMode.NONE) {
         supportFragmentManager.findFragmentById(R.id.rootNavHost) as NavHostFragment
@@ -103,6 +106,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
 
         setupChatExtensionOverlay()
         setupPaymentsSetupNotice()
+        setupDeviceTransferRequestSheets()
         setupChainHealthBar()
     }
 
@@ -263,6 +267,21 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
                     isVisible = isVisible,
                     onDismissClick = viewModel::dismissPaymentsSetupNotice,
                 )
+            }
+        }
+        addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun setupDeviceTransferRequestSheets() {
+        val composeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val isOnboarded by viewModel.isOnboarded.collectAsStateWithLifecycle(initialValue = false)
+                if (isOnboarded) {
+                    PolkadotTheme {
+                        DeviceTransferRequestSheets(contract = deviceTransferRequestViewModel)
+                    }
+                }
             }
         }
         addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

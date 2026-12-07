@@ -463,6 +463,15 @@
     <string name="device_transfer_make_active_action">Make this phone active</string>
     <string name="device_transfer_make_active_title">Make this phone active?</string>
     <string name="device_transfer_make_active_body">We couldn’t verify which phone is active. If another phone is active:</string>
+    <string name="device_transfer_request_title">Transfer data to a new phone?</string>
+    <string name="device_transfer_request_body">After the transfer, this phone will be deactivated.</string>
+    <string name="device_transfer_device_new_phone">%1$s · new phone</string>
+    <string name="device_transfer_request_action_transfer">Transfer</string>
+    <string name="device_transfer_request_action_decline">Decline</string>
+    <string name="device_transfer_request_withdrawn">Transfer request was cancelled</string>
+    <string name="device_transfer_pending_title">You have pending payments</string>
+    <string name="device_transfer_pending_body">Some payments are still being sent or claimed. If you transfer now, they may be lost. Check your chats to track their statuses.</string>
+    <string name="device_transfer_pending_action_anyway">Transfer anyway</string>
 
     <string name="sign_transaction_failed_title">Failed to load transaction</string>
     <string name="sign_transaction_title">%s requests signature</string>
