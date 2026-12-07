@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkMoment
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.Check
@@ -29,7 +30,7 @@ internal fun ConnectingContent(
     PairRequestDialogColumn(verticalArrangement = Arrangement.spacedBy(48.dp)) {
         PairRequestDialogTitle(stringResource(RCommon.string.pair_request_connecting_title))
 
-        PairRequestDeviceHeader(device = device)
+        PairRequestDeviceHeader(device = device, moment = step.moment)
 
         Column(verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.mediumIncreased)) {
             ProgressCard(currentStep = step)
@@ -93,4 +94,11 @@ private val ConnectingStep.titleRes: Int
         ConnectingStep.VERIFYING -> RCommon.string.pair_request_progress_verifying
         ConnectingStep.REGISTERING -> RCommon.string.pair_request_progress_registering
         ConnectingStep.SYNCING -> RCommon.string.pair_request_progress_syncing
+    }
+
+private val ConnectingStep.moment: DeviceLinkMoment
+    get() = when (this) {
+        ConnectingStep.VERIFYING -> DeviceLinkMoment.Verifying
+        ConnectingStep.REGISTERING -> DeviceLinkMoment.Registering
+        ConnectingStep.SYNCING -> DeviceLinkMoment.Syncing
     }
