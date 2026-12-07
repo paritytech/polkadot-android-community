@@ -105,8 +105,8 @@ class DeviceTransferSenderViewModel @Inject constructor(
             DeviceTransferState.Idle -> router.openMain()
 
             DeviceTransferState.Completed -> {
-                interactor.awaitHandOver()
-                router.openMain()
+                val isHandedOver = interactor.awaitHandOver()
+                if (!isHandedOver) router.openMain()
             }
 
             is DeviceTransferState.Failed -> when (transferState.reason) {

@@ -24,9 +24,10 @@ class DeviceTransferSenderInteractor @Inject constructor(
         senderCoordinator.cancel()
     }
 
-    suspend fun awaitHandOver() {
-        withTimeoutOrNull(HAND_OVER_TIMEOUT) {
+    suspend fun awaitHandOver(): Boolean {
+        val replacedStatus = withTimeoutOrNull(HAND_OVER_TIMEOUT) {
             activeInstallationManager.status.first { it != InstallationStatus.Unknown && it != InstallationStatus.Active }
         }
+        return replacedStatus != null
     }
 }
