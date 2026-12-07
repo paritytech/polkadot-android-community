@@ -11,29 +11,23 @@ import androidx.compose.ui.res.stringResource
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonColors
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
-import io.paritytech.polkadotapp.design.components.icon.NovaIcons
-import io.paritytech.polkadotapp.design.components.icon.vectors.DottedPasskey
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-fun WaitingForPasskeyContent(onBackClick: () -> Unit) {
-    CreateWalletScaffold(onBackClick = onBackClick) {
-        PasskeyHeader(
-            illustration = NovaIcons.DottedPasskey,
-            isIllustrationPulsing = true,
-            title = stringResource(RCommon.string.create_wallet_waiting_title),
-            description = stringResource(RCommon.string.create_wallet_waiting_description)
-        )
+fun WaitingForPasskeyContent() {
+    PasskeyHeader(
+        title = stringResource(RCommon.string.create_wallet_waiting_title),
+        description = stringResource(RCommon.string.create_wallet_waiting_description)
+    )
 
-        PolkadotTextButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(RCommon.string.create_wallet_waiting_action),
-            style = rememberWaitingButtonStyle(),
-            enabled = false,
-            onClick = {}
-        )
-    }
+    PolkadotTextButton(
+        modifier = Modifier.fillMaxWidth(),
+        text = stringResource(RCommon.string.create_wallet_waiting_action),
+        style = rememberWaitingButtonStyle(),
+        enabled = false,
+        onClick = {}
+    )
 }
 
 // The mockup keeps the primary fill while waiting and only dims the label, unlike the DS disabled style.
