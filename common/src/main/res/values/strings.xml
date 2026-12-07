@@ -472,6 +472,7 @@
     <string name="device_transfer_pending_title">You have pending payments</string>
     <string name="device_transfer_pending_body">Some payments are still being sent or claimed. If you transfer now, they may be lost. Check your chats to track their statuses.</string>
     <string name="device_transfer_pending_action_anyway">Transfer anyway</string>
+    <string name="device_transfer_sender_failed">Transfer didn’t complete</string>
 
     <string name="sign_transaction_failed_title">Failed to load transaction</string>
     <string name="sign_transaction_title">%s requests signature</string>
