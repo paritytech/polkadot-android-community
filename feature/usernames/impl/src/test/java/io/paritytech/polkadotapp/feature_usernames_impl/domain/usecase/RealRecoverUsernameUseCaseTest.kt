@@ -45,7 +45,7 @@ class RealRecoverUsernameUseCaseTest {
 
     @Test
     fun `saves the lite name read from dotNS`() = runTest {
-        stubNames(mapOf(ALICE to DotNsAccountNames(liteLabel = "alice.42", fullLabel = "alice")))
+        stubNames(mapOf(ALICE to DotNsAccountNames(liteLabel = "alice.42", fullLabel = "alice", liteChatKey = null)))
 
         val found = useCase().getOrThrow()
 

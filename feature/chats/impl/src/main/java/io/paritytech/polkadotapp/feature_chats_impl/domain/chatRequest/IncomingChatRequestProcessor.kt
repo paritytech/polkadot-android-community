@@ -1,20 +1,15 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest
 
-import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
-import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.common.data.os.OperatingSystem
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.CurrentTimeContext
 import io.paritytech.polkadotapp.common.domain.model.X25519PublicKey
 import io.paritytech.polkadotapp.common.domain.model.scale.toDomain
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
-import io.paritytech.polkadotapp.common.domain.model.x25519OrNull
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_account_api.domain.model.SharedSecretDerivationDomain
-import io.paritytech.polkadotapp.feature_chain_resources_api.data.repository.ResourcesRepository
-import io.paritytech.polkadotapp.feature_chain_resources_api.data.repository.requireConsumerInfo
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
@@ -30,7 +25,9 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatAcceptan
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRequestRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRoomRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.PeerChatKeyRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.getByIdOrThrow
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.requireChatKey
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.acceptance.ChatAcceptance
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.resolvePeerUsername
@@ -119,14 +116,12 @@ class RealIncomingChatRequestProcessor @Inject constructor(
     private val contactsRepository: ContactsRepository,
     private val chatRequestRepository: ChatRequestRepository,
     private val chatRoomRepository: ChatRoomRepository,
-    private val resourcesRepository: ResourcesRepository,
+    private val peerChatKeyRepository: PeerChatKeyRepository,
     private val resolveUsernamesUseCase: ResolveUsernamesUseCase,
     private val verifier: IncomingChatRequestVerifier,
     private val accountRepository: AccountRepository,
     private val ourDeviceKeypairProvider: OurDeviceKeypairProvider,
     private val chatEngine: dagger.Lazy<ChatEngine>,
-    private val chainRegistry: ChainRegistry,
-    private val knownChains: KnownChains,
     private val currentTimeContext: CurrentTimeContext,
     private val chatAcceptanceRepository: ChatAcceptanceRepository,
     private val deleteRoomUseCase: DeleteRoomUseCase,
@@ -332,12 +327,10 @@ class RealIncomingChatRequestProcessor @Inject constructor(
         data: IncomingChatRequestData
     ): IncomingRequestProcessingResult {
         val peerAccountId = data.request.peerIdentityAccountId()
-        val consumerInfo = resourcesRepository
-            .requireConsumerInfo(chainRegistry.getChain(knownChains.people), peerAccountId)
-            .getOrThrow()
+        val peerChatKey = peerChatKeyRepository.requireChatKey(peerAccountId).getOrThrow()
         val peerUsername = resolveUsernamesUseCase.resolvePeerUsername(peerAccountId)
 
-        return createNewIncomingRequestChat(data, peerUsername?.getDisplayUsername(), (consumerInfo.identifierKey.x25519OrNull() ?: error("Peer account uses an unsupported chat encryption key type")))
+        return createNewIncomingRequestChat(data, peerUsername?.getDisplayUsername(), peerChatKey)
     }
 
     private suspend fun createNewIncomingRequestChat(

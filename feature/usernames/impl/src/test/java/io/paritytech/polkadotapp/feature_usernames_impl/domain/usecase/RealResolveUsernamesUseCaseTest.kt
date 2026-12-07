@@ -17,7 +17,7 @@ class RealResolveUsernamesUseCaseTest {
 
     @Test
     fun `full name wins over lite name`() = runTest {
-        stubNames(mapOf(ALICE to DotNsAccountNames(liteLabel = "alice.42", fullLabel = "alice")))
+        stubNames(mapOf(ALICE to DotNsAccountNames(liteLabel = "alice.42", fullLabel = "alice", liteChatKey = null)))
 
         val result = useCase(listOf(ALICE)).getOrThrow()
 
@@ -26,7 +26,7 @@ class RealResolveUsernamesUseCaseTest {
 
     @Test
     fun `lite name is used when there is no full name`() = runTest {
-        stubNames(mapOf(ALICE to DotNsAccountNames(liteLabel = "alice.42", fullLabel = null)))
+        stubNames(mapOf(ALICE to DotNsAccountNames(liteLabel = "alice.42", fullLabel = null, liteChatKey = null)))
 
         val result = useCase(listOf(ALICE)).getOrThrow()
 

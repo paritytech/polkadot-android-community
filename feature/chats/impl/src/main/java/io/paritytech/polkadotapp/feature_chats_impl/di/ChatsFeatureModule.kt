@@ -10,6 +10,8 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomC
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatOriginCustomConfiguration
 import io.paritytech.polkadotapp.feature_chats_api.presentation.ChatStarter
 import io.paritytech.polkadotapp.feature_chats_impl.RealChatStarter
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.PeerChatKeyRepository
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RealPeerChatKeyRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatSearch.ChatSearchInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatSearch.RealChatSearchInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.AddContactInteractor
@@ -47,6 +49,9 @@ interface ChatsFeatureModule {
 
     @Binds
     fun bindContactChatSigners(impl: RealContactChatSigners): ContactChatSigners
+
+    @Binds
+    fun bindPeerChatKeyRepository(impl: RealPeerChatKeyRepository): PeerChatKeyRepository
 
     @Multibinds
     fun customChatHeaderRenderers(): Map<String, CustomChatHeaderRenderer>
