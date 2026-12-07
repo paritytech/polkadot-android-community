@@ -116,7 +116,7 @@ class RealAddContactUseCase @Inject constructor(
     private fun ChatPeerContactData.toAlreadyEstablishedContact(ourMetaAccountId: Long, addedAt: Instant): Contact {
         return Contact(
             accountId = accountId,
-            username = username?.getDisplayUsername(),
+            username = username.getDisplayUsername(),
             chatKey = chatKey,
             ourMetaAccountId = ourMetaAccountId,
             avatarUrl = null,

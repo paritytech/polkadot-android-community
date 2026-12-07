@@ -18,7 +18,7 @@ interface GetChatPeerContactDataUseCase {
 
 suspend fun GetChatPeerContactDataUseCase.requirePeer(accountId: AccountId): Result<ChatPeerContactData> {
     return getPeer(accountId).mapCatching { peer ->
-        peer ?: error("Expected an X25519 lite chat key in DotNsGateway.AccountNames for 0x${accountId.value.toHexString()}, found none")
+        peer ?: error("Expected a username and an X25519 lite chat key in DotNsGateway.AccountNames for 0x${accountId.value.toHexString()}, found none")
     }
 }
 
@@ -37,8 +37,9 @@ class RealGetChatPeerContactDataUseCase @Inject constructor(
     }
 
     private fun DotNsAccountNames.toChatPeerContactData(accountId: AccountId): ChatPeerContactData? {
+        val username = preferredUsername() ?: return null
         val chatKey = liteChatKey?.x25519OrNull() ?: return null
 
-        return ChatPeerContactData(accountId = accountId, username = preferredUsername(), chatKey = chatKey)
+        return ChatPeerContactData(accountId = accountId, username = username, chatKey = chatKey)
     }
 }

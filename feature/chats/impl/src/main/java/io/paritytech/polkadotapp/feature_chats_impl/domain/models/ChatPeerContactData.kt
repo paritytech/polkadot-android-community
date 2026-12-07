@@ -6,6 +6,6 @@ import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 
 class ChatPeerContactData(
     val accountId: AccountId,
-    val username: Username?,
+    val username: Username,
     val chatKey: X25519PublicKey,
 )

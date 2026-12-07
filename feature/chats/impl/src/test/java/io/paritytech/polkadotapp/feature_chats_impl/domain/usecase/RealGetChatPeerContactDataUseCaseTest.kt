@@ -46,6 +46,14 @@ class RealGetChatPeerContactDataUseCaseTest {
     }
 
     @Test
+    fun `peer without a username is not chattable`() = runTest {
+        val names = DotNsAccountNames(liteLabel = null, fullLabel = null, liteChatKey = AccountEcdhKey.X25519(ALICE_KEY))
+        coEvery { dotNsGatewayRepository.getAccountName(ALICE) } returns Result.success(names)
+
+        assertNull(useCase.getPeer(ALICE).getOrThrow())
+    }
+
+    @Test
     fun `requirePeer fails when the account has no DotNS record`() = runTest {
         coEvery { dotNsGatewayRepository.getAccountName(ALICE) } returns Result.success(null)
 

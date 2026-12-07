@@ -326,7 +326,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
         val peerAccountId = data.request.peerIdentityAccountId()
         val peer = getChatPeerContactDataUseCase.requirePeer(peerAccountId).getOrThrow()
 
-        return createNewIncomingRequestChat(data, peer.username?.getDisplayUsername(), peer.chatKey)
+        return createNewIncomingRequestChat(data, peer.username.getDisplayUsername(), peer.chatKey)
     }
 
     private suspend fun createNewIncomingRequestChat(
