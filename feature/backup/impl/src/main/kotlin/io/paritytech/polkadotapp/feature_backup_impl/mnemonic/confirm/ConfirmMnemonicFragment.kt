@@ -15,7 +15,7 @@ class ConfirmMnemonicFragment : BaseComposeFragment<ConfirmMnemonicViewModel>() 
 
     @Composable
     override fun Screen() {
-        SensitiveScreenEffect()
+        SensitiveScreenEffect(hideFromCapture = true)
         ConfirmMnemonicScreen(viewModel)
     }
 

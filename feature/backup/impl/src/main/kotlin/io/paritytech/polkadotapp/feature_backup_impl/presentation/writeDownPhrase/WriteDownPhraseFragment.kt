@@ -13,7 +13,7 @@ class WriteDownPhraseFragment : BaseComposeFragment<WriteDownPhraseViewModel>() 
 
     @Composable
     override fun Screen() {
-        SensitiveScreenEffect()
+        SensitiveScreenEffect(hideFromCapture = true)
         WriteDownPhraseScreen(viewModel)
     }
 }

@@ -13,6 +13,7 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.C
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletViewModel
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.CreateWalletIntro
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.PasskeyFailedContent
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.compose.components.WaitingForPasskeyContent
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.toUiState
 
@@ -26,6 +27,7 @@ fun CreateWalletScreen(viewModel: CreateWalletViewModel) {
         state = state,
         onCreatePasskey = viewModel::onCreatePasskey,
         onRetry = viewModel::onRetry,
+        onOpenChrome = viewModel::onOpenChrome,
         onUsePhrase = viewModel::onUsePhrase,
         onBackClick = viewModel::onBackClick,
     )
@@ -36,18 +38,21 @@ private fun CreateWalletScreenInternal(
     state: CreateWalletUiState,
     onCreatePasskey: () -> Unit,
     onRetry: (PasskeyRetryAction) -> Unit,
+    onOpenChrome: () -> Unit,
     onUsePhrase: () -> Unit,
     onBackClick: () -> Unit,
 ) {
     when (state) {
-        is CreateWalletUiState.Intro -> CreateWalletIntro(
-            state = state,
+        CreateWalletUiState.Intro -> CreateWalletIntro(
             onCreatePasskey = onCreatePasskey,
+            onUsePhrase = onUsePhrase,
             onBackClick = onBackClick,
         )
+        CreateWalletUiState.WaitingForPasskey -> WaitingForPasskeyContent(onBackClick = onBackClick)
         is CreateWalletUiState.PasskeyFailed -> PasskeyFailedContent(
             state = state,
             onRetry = onRetry,
+            onOpenChrome = onOpenChrome,
             onUsePhrase = onUsePhrase,
             onBackClick = onBackClick,
         )
@@ -61,6 +66,7 @@ private class CreateWalletPreviewStates : PreviewParameterProvider<CreateWalletS
         CreateWalletState.PasskeyFailed.Cancelled,
         CreateWalletState.PasskeyFailed.Transient,
         CreateWalletState.PasskeyFailed.NoScreenLock,
+        CreateWalletState.PasskeyFailed.PasswordManagerLocked(isUnlockingInChrome = false),
         CreateWalletState.PasskeyFailed.Unavailable,
     )
 }
@@ -75,6 +81,7 @@ private fun CreateWalletScreenPreview(
             state = state.toUiState(),
             onCreatePasskey = {},
             onRetry = {},
+            onOpenChrome = {},
             onUsePhrase = {},
             onBackClick = {},
         )

@@ -10,6 +10,8 @@ interface BackupRouter : ReturnableRouter {
 
     fun openScreenLockSettings()
 
+    fun openChrome()
+
     fun openConfirmMnemonic(payload: ConfirmMnemonicPayload)
 
     fun returnCreatedWallet()

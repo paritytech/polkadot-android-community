@@ -28,10 +28,6 @@ class UsernameNavigator @Inject constructor(
         performNavigation(R.id.action_claim_username_to_recoverOptionsBottomSheet)
     }
 
-    override fun openRecoverOptionsFromClaimUnavailable() {
-        performNavigation(R.id.action_claim_unavailable_to_recoverOptionsBottomSheet)
-    }
-
     override fun openRegistrationQueue() {
         performNavigationToGraph(
             actionId = R.id.action_global_to_registration_queue,

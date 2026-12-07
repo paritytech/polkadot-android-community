@@ -9,6 +9,7 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.Passkey
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureIdleStateOnce
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.ensureState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CanCreatePasskey
+import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CanUsePhrase
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.CreatingPasskey
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.Finishing
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.CreateWalletState.Intro
@@ -41,14 +42,17 @@ class CreateWalletViewModel @Inject constructor(
         PasskeyRetryAction.SET_SCREEN_LOCK -> onOpenScreenLockSettings()
     }
 
+    fun onOpenChrome() = walletState.ensureState<_, PasskeyFailed.PasswordManagerLocked> {
+        walletState.value = PasskeyFailed.PasswordManagerLocked(isUnlockingInChrome = true)
+        router.openChrome()
+    }
+
     fun onScreenResumed() {
-        if (walletState.value == PasskeyFailed.NoScreenLock && interactor.isScreenLockSet()) {
-            onCreatePasskey()
-        }
+        if (shouldRetryOnResume(walletState.value)) onCreatePasskey()
     }
 
     // The failure stays, so Back from the phrase screen shows it again.
-    fun onUsePhrase() = walletState.ensureState<_, PasskeyFailed> { router.openWriteDownPhrase() }
+    fun onUsePhrase() = walletState.ensureState<_, CanUsePhrase> { router.openWriteDownPhrase() }
 
     fun onBackClick() {
         if (walletState.value.isBusy()) return
@@ -58,6 +62,12 @@ class CreateWalletViewModel @Inject constructor(
 
     private fun onOpenScreenLockSettings() = walletState.ensureState<_, PasskeyFailed.NoScreenLock> {
         router.openScreenLockSettings()
+    }
+
+    private fun shouldRetryOnResume(state: CreateWalletState): Boolean = when (state) {
+        PasskeyFailed.NoScreenLock -> interactor.isScreenLockSet()
+        is PasskeyFailed.PasswordManagerLocked -> state.isUnlockingInChrome
+        else -> false
     }
 
     private suspend fun createPasskeyWallet() {

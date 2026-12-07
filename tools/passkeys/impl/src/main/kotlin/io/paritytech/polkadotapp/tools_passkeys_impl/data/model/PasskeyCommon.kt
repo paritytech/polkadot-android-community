@@ -18,6 +18,15 @@ enum class PasskeyCredentialType {
 }
 
 @Serializable
+enum class PasskeyAuthenticatorAttachment {
+    @SerialName("platform")
+    PLATFORM,
+
+    @SerialName("cross-platform")
+    CROSS_PLATFORM,
+}
+
+@Serializable
 enum class PasskeyRequirement {
     @SerialName("required")
     REQUIRED,

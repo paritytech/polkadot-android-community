@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_usernames_impl.presentation.claim
 
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.AccountOnboardingStatus
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.error.UsernameFlowError
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.interactor.UsernamesClaimInteractor
@@ -18,10 +19,13 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
+import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 
 private const val USERNAME = "alicent"
@@ -49,7 +53,7 @@ class ClaimUsernameViewModelTest {
     fun `availability failure surfaces an inline error instead of a dead button`() = runTest(mainDispatcher) {
         // The reported bug: the failure was swallowed with Timber.d, the state stayed NEUTRAL,
         // and the claim button sat disabled with nothing drawn on the field.
-        whenever(interactor.checkUsernameAvailable(any()))
+        whenever(availabilityCheck())
             .thenReturn(Result.failure(UsernameFlowError.VerificationUnavailable))
 
         val viewModel = createViewModel()
@@ -67,7 +71,7 @@ class ClaimUsernameViewModelTest {
     fun `a failed pre-claim recheck does not report the username as taken`() = runTest(mainDispatcher) {
         // Item A: the re-check used .getOrDefault(false), so a network blip rendered as "Taken".
         whenever(interactor.areAccountsInitialized()).thenReturn(true)
-        whenever(interactor.checkUsernameAvailable(any()))
+        whenever(availabilityCheck())
             .thenReturn(Result.failure(UsernameFlowError.NoConnection))
 
         val viewModel = createViewModel()
@@ -82,6 +86,29 @@ class ClaimUsernameViewModelTest {
         )
         assertEquals(ClaimUsernameProgress.NONE, viewModel.state.value.progress)
         verify(interactor, never()).claimUsername(any(), any())
+    }
+
+    @Test
+    fun `the typed-username check reports into the screen's staleness report`() = runTest(mainDispatcher) {
+        givenUsernameAvailable()
+
+        val viewModel = createViewModel()
+        viewModel.onUsernameChanged(USERNAME)
+        advanceUntilIdle()
+
+        assertSame(viewModel.stalenessReport, capturedCollectors(checks = 1).single())
+    }
+
+    @Test
+    fun `the pre-claim recheck stays out of the screen's staleness report`() = runTest(mainDispatcher) {
+        givenAccounts(initialized = true)
+        givenClaimSucceeds()
+
+        val viewModel = createViewModel()
+        claimWith(viewModel)
+
+        val expected = listOf(viewModel.stalenessReport, StalenessReportCollector.NoOp)
+        assertEquals(expected, capturedCollectors(checks = 2))
     }
 
     @Test
@@ -106,7 +133,7 @@ class ClaimUsernameViewModelTest {
 
     @Test
     fun `backing out shows no error at all`() = runTest(mainDispatcher) {
-        whenever(interactor.checkUsernameAvailable(any()))
+        whenever(availabilityCheck())
             .thenReturn(Result.failure(UsernameFlowError.Cancelled))
 
         val viewModel = createViewModel()
@@ -203,7 +230,7 @@ class ClaimUsernameViewModelTest {
     }
 
     private suspend fun givenUsernameAvailable() {
-        whenever(interactor.checkUsernameAvailable(any()))
+        whenever(availabilityCheck())
             .thenReturn(Result.success(UsernameAvailabilityState.Available(emptyList())))
     }
 
@@ -219,10 +246,21 @@ class ClaimUsernameViewModelTest {
 
     private suspend fun givenClaimFails(error: UsernameFlowError) {
         whenever(interactor.areAccountsInitialized()).thenReturn(true)
-        whenever(interactor.checkUsernameAvailable(any()))
+        whenever(availabilityCheck())
             .thenReturn(Result.success(UsernameAvailabilityState.Available(emptyList())))
         whenever(interactor.claimUsername(any(), any())).thenReturn(ClaimUsernameOutcome.Failed(error))
     }
+
+    private suspend fun capturedCollectors(checks: Int): List<StalenessReportCollector> {
+        val captor = ArgumentCaptor.forClass(StalenessReportCollector::class.java)
+        val verifiedInteractor = verify(interactor, times(checks))
+        with(captor.capture()) { verifiedInteractor.checkUsernameAvailable(any()) }
+
+        return captor.allValues
+    }
+
+    private suspend fun availabilityCheck(): Result<UsernameAvailabilityState> =
+        with(any<StalenessReportCollector>()) { interactor.checkUsernameAvailable(any()) }
 
     private fun createViewModel() = ClaimUsernameViewModel(
         router = router,

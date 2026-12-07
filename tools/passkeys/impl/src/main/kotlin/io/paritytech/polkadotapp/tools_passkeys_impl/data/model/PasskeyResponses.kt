@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 class PasskeyRegistrationResponse(
     val id: String,
     val response: PasskeyAttestationResponse,
+    val authenticatorAttachment: PasskeyAuthenticatorAttachment?,
     val clientExtensionResults: PasskeyExtensionOutputs,
 )
 

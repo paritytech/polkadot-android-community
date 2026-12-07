@@ -19,6 +19,7 @@ import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyCreationO
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyRegistrationResponse
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyRelyingParty
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.PasskeyRequestOptions
+import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.RegisteredAuthenticator
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.presence
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.prfAssertion
 import io.paritytech.polkadotapp.tools_passkeys_impl.data.model.prfPasskey
@@ -93,7 +94,7 @@ internal class RealPasskeysService @Inject constructor(
     private suspend fun checkExistence(options: PasskeyRequestOptions, id: PasskeyId): Result<Boolean> {
         return when (prfPasskeyExistenceCheck()) {
             PasskeyExistenceCheck.SILENT -> checkSilently(options, id)
-            PasskeyExistenceCheck.CONFIRMATION_REQUIRED -> checkWithConfirmation(options)
+            PasskeyExistenceCheck.CONFIRMATION_REQUIRED -> checkWithConfirmation(options, id)
         }
     }
 
@@ -104,17 +105,22 @@ internal class RealPasskeysService @Inject constructor(
             .flatMap { response -> preparedPasskeyExists(response, id) }
     }
 
-    private suspend fun checkWithConfirmation(options: PasskeyRequestOptions): Result<Boolean> {
+    // The sheet may still offer other passkeys of the RP ID, so the one the user picked must be the requested one.
+    private suspend fun checkWithConfirmation(options: PasskeyRequestOptions, id: PasskeyId): Result<Boolean> {
         return assertWithCredentialManager(options)
-            .map { true }
+            .map { response -> id.isCredential(response.id) }
             .flatRecover(::absentWhenNotFound)
     }
 
     private fun registeredPrfPasskey(response: PasskeyRegistrationResponse): Result<PrfPasskey> {
-        return attestationReader.aaguidHex(response.response)
-            .mapError { PasskeyError.Unavailable(it) }
-            .flatMap(::requireGooglePasswordManager)
+        return requirePlatformAuthenticator(response.authenticatorAttachment)
+            .flatMap { registeredAuthenticator(response) }
+            .flatMap(::requireSyncedGooglePasswordManagerPasskey)
             .flatMap { prfPasskey(response.id, response.clientExtensionResults) }
+    }
+
+    private fun registeredAuthenticator(response: PasskeyRegistrationResponse): Result<RegisteredAuthenticator?> {
+        return attestationReader.registeredAuthenticator(response.response).mapError { PasskeyError.Unavailable(it) }
     }
 
     private fun assertedPrfPasskey(response: PasskeyAuthenticationResponse): Result<PrfPasskey> {

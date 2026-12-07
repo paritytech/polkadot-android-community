@@ -6,7 +6,7 @@ import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.ActivityResultExecutor
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.screenLockSettingsIntent
-import io.paritytech.polkadotapp.tools_authentication_api.domain.AuthenticationCancelledException
+import io.paritytech.polkadotapp.tools_authentication_api.domain.AuthenticationFailedException
 import io.paritytech.polkadotapp.tools_authentication_api.domain.DeviceLockStatus
 
 class BiometricExecutor(
@@ -20,7 +20,7 @@ class BiometricExecutor(
         return if (deviceLockStatus.isDeviceSecure()) {
             Result.success(Unit)
         } else {
-            Result.failure(AuthenticationCancelledException("Cannot use the app without device lock set"))
+            Result.failure(AuthenticationFailedException("Cannot use the app without device lock set"))
         }
     }
 }

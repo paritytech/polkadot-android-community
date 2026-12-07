@@ -1,10 +1,13 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,9 +20,11 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.co
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.ChatListLoading
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.IdleSearchEntry
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.SearchRevealContainer
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.rememberSearchRevealState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.models.ChatListUiState
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.SearchPullState
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.rememberSearchPullState
 import kotlinx.collections.immutable.persistentListOf
+import kotlin.math.roundToInt
 
 @Composable
 fun ChatListScreen() {
@@ -43,13 +48,15 @@ private fun ChatListScreenInternal(
     onNewRequestsClick: () -> Unit,
     onSearchBarClick: () -> Unit,
 ) {
-    val revealState = rememberSearchRevealState()
+    val revealState = rememberSearchPullState()
+    val statusBars = WindowInsets.statusBars
 
     PolkadotSurface {
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
             ChatListHeader(
+                modifier = Modifier.collapseForSearch(revealState, statusBars),
                 onAddContactClick = onAddContactClick,
                 isLoading = loadingState is LoadingState.Loading
             )
@@ -57,7 +64,13 @@ private fun ChatListScreenInternal(
             when (loadingState) {
                 is LoadingState.Loaded -> SearchRevealContainer(
                     state = revealState,
-                    header = { IdleSearchEntry(onClick = onSearchBarClick) },
+                    onPulledOpen = onSearchBarClick,
+                    header = {
+                        IdleSearchEntry(
+                            morphProgress = { revealState.morphProgress },
+                            onClick = { if (!revealState.isFinishing) onSearchBarClick() },
+                        )
+                    },
                     content = {
                         ChatListContent(
                             state = loadingState.data,
@@ -72,6 +85,16 @@ private fun ChatListScreenInternal(
         }
     }
 }
+
+private fun Modifier.collapseForSearch(revealState: SearchPullState, statusBars: WindowInsets): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val collapsePx = ((placeable.height - statusBars.getTop(this)) * revealState.finishProgress).roundToInt()
+
+        layout(placeable.width, placeable.height - collapsePx) {
+            placeable.placeWithLayer(0, 0) { alpha = (1f - revealState.finishProgress * 2f).coerceAtLeast(0f) }
+        }
+    }
 
 @Preview(backgroundColor = 0xFF000000, showBackground = true)
 @Composable

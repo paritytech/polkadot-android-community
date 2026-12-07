@@ -16,6 +16,7 @@ import io.paritytech.polkadotapp.feature_sso_impl.domain.session.model.SsoSessio
 import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.CommunicationEncryption
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSessionCreator
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -96,7 +97,7 @@ class SsoSessionManager @Inject constructor(
 
     suspend fun init() {
         val account = getLocalAccountForSessions()
-        communicationSessionCreator = communicationSessionCreatorFactory.create(account)
+        communicationSessionCreator = communicationSessionCreatorFactory.create(account, StatementStoreActivityReporting.NotReported)
 
         subscribeToSessionsUpdates(account)
     }

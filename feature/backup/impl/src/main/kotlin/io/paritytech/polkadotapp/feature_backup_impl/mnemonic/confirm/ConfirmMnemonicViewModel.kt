@@ -18,6 +18,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import javax.inject.Inject
 
 @HiltViewModel
@@ -41,10 +42,12 @@ class ConfirmMnemonicViewModel @Inject constructor(
         router.back()
     }
 
+    // A second tap can land before the chip leaves the word bank.
     fun onAdd(word: Word) {
-        if (inProgress.value) return
+        if (inProgress.value || word in confirmationState.value.addedWords) return
 
-        confirmationState.update { it.copy(addedWords = (it.addedWords + word).toImmutableList()) }
+        val updatedState = confirmationState.updateAndGet { it.copy(addedWords = (it.addedWords + word).toImmutableList()) }
+        if (updatedState.isComplete) onContinue()
     }
 
     fun onRemove(word: Word) {
