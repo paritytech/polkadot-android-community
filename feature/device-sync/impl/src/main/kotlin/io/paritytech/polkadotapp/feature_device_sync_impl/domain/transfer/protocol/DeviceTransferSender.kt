@@ -67,13 +67,23 @@ class DeviceTransferSender(
         .mapLatest { runOverConnection(transport) }
         .first()
 
-    private suspend fun runOverConnection(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome = raceFirst(
-        { awaitReceiverEnd(transport) },
-        { awaitCancelRequest(transport) },
-        { awaitReconnectLimit(transport) },
-        { serveFiles(transport) },
-        { sendFromResume(transport) },
-    )
+    private suspend fun runOverConnection(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
+        val outcome = raceFirst(
+            { awaitReceiverEnd(transport) },
+            { awaitCancelRequest() },
+            { awaitReconnectLimit() },
+            { serveFiles(transport) },
+            { sendFromResume(transport) },
+        )
+
+        when (outcome) {
+            DeviceTransferSenderOutcome.Cancelled -> sendAbort(transport, DeviceTransferAbortReason.USER_CANCELLED)
+            DeviceTransferSenderOutcome.ReceiverNotAcking -> sendAbort(transport, DeviceTransferAbortReason.INTERNAL_ERROR)
+            DeviceTransferSenderOutcome.Completed, is DeviceTransferSenderOutcome.AbortedByReceiver -> Unit
+        }
+
+        return outcome
+    }
 
     private suspend fun awaitReceiverEnd(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
         return transport.subscribeControls()
@@ -173,21 +183,21 @@ class DeviceTransferSender(
         awaitCancellation()
     }
 
-    private suspend fun awaitCancelRequest(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
+    private suspend fun awaitCancelRequest(): DeviceTransferSenderOutcome {
         cancelRequest.await()
-        sendAbort(transport, DeviceTransferAbortReason.USER_CANCELLED)
         return DeviceTransferSenderOutcome.Cancelled
     }
 
-    private suspend fun awaitReconnectLimit(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
+    private suspend fun awaitReconnectLimit(): DeviceTransferSenderOutcome {
         reconnectLimitReached.await()
-        sendAbort(transport, DeviceTransferAbortReason.INTERNAL_ERROR)
         return DeviceTransferSenderOutcome.ReceiverNotAcking
     }
 
     private suspend fun sendAbort(transport: ReconnectableDataTransport, reason: DeviceTransferAbortReason) {
-        withTimeoutOrNull(ABORT_SEND_TIMEOUT) { transport.sendControl(DeviceTransferControl.Abort(reason)) }
-            ?: Timber.w("DeviceTransferSender: abort $reason not sent within $ABORT_SEND_TIMEOUT")
+        withTimeoutOrNull(ABORT_SEND_TIMEOUT) {
+            transport.sendControl(DeviceTransferControl.Abort(reason))
+            transport.awaitSendBufferEmpty()
+        } ?: Timber.w("DeviceTransferSender: abort $reason not delivered within $ABORT_SEND_TIMEOUT")
     }
 
     private fun DeviceTransferControl.toSenderOutcome(): DeviceTransferSenderOutcome? = when (this) {
