@@ -17,9 +17,5 @@ val RuntimeMetadata.dotNsGateway: DotNsGatewayApi
     get() = DotNsGatewayApi(dotNsGateway())
 
 context(withRuntime: WithRuntime)
-val DotNsGatewayApi.liteLabelOwner: QueryableStorageEntry1<String, AccountId>
-    get() = storage1("LiteLabelOwner")
-
-context(withRuntime: WithRuntime)
 val DotNsGatewayApi.accountNames: QueryableStorageEntry1<AccountId, OnChainAccountNameRecord>
     get() = storage1("AccountNames")

@@ -20,7 +20,9 @@ import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.RealUsernameR
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.UsernameRepository
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.UsernameApi
 import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.AccountSigningContextRepository
+import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.ConsumerRegistrationFormatRepository
 import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.RealAccountSigningContextRepository
+import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.RealConsumerRegistrationFormatRepository
 import io.paritytech.polkadotapp.feature_usernames_impl.data.storage.QueuedClaimStorage
 import io.paritytech.polkadotapp.feature_usernames_impl.data.storage.queuedClaimStorage
 import io.paritytech.polkadotapp.feature_usernames_impl.data.storage.usernameStorage
@@ -104,6 +106,11 @@ interface UsernamesFeatureApiModule {
 
     @Binds
     fun bindAccountSigningContextRepository(impl: RealAccountSigningContextRepository): AccountSigningContextRepository
+
+    @Binds
+    fun bindConsumerRegistrationFormatRepository(
+        impl: RealConsumerRegistrationFormatRepository
+    ): ConsumerRegistrationFormatRepository
 
     @Binds
     @Singleton

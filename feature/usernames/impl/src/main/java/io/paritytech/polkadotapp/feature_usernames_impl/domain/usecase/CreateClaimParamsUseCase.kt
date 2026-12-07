@@ -20,7 +20,10 @@ import io.paritytech.polkadotapp.feature_account_api.domain.usecase.SharedSecret
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.repository.DotNsGatewayRepository
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.AccountSigningContextRepository
+import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.ConsumerRegistrationFormat
+import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.ConsumerRegistrationFormatRepository
 import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.LiteConsumerRegistrationMessage
+import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.UsernameConsumerRegistrationMessage
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.UsernamesChainProvider
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.ClaimUsernameParams
 import javax.inject.Inject
@@ -37,7 +40,8 @@ class RealCreateClaimParamsUseCase @Inject constructor(
     private val bandersnatchSecretsStorage: BandersnatchSecretsStorage,
     private val currentTimeContext: CurrentTimeContext,
     private val dotNsGatewayRepository: DotNsGatewayRepository,
-    private val accountSigningContextRepository: AccountSigningContextRepository
+    private val accountSigningContextRepository: AccountSigningContextRepository,
+    private val consumerRegistrationFormatRepository: ConsumerRegistrationFormatRepository,
 ) : CreateClaimParamsUseCase {
     companion object {
         private const val MESSAGE_PREFIX = "pop:people-lite:register using"
@@ -51,7 +55,7 @@ class RealCreateClaimParamsUseCase @Inject constructor(
 
             combineResults(
                 getCandidateSignature(contexts.peopleLite),
-                getResourcesSignature(attester, contexts.peopleLite),
+                getResourcesSignature(username, attester, contexts.peopleLite),
                 getMembershipSignature(),
                 getDotNsSignature(username, attester, reservedUsername, signedAt, contexts.dotNsGateway),
                 ::ClaimSignatures
@@ -125,17 +129,34 @@ class RealCreateClaimParamsUseCase @Inject constructor(
     }
 
     private suspend fun getResourcesSignature(
+        username: Username,
         attester: String,
         signingContext: MessageSigningContext
     ): Result<ByteArray> {
-        val payload = LiteConsumerRegistrationMessage.signingPayload(
-            account = getAccountId(),
-            verifier = attester.hexToDataByteArray(),
-            identifierKey = getChatPublicKey()
-        )
+        return consumerRegistrationFormatRepository.getFormat().flatMap { format ->
+            val payload = getConsumerRegistrationPayload(format, username, attester)
 
-        return bytesSigner.signRawBytesByWallet(payload, usernamesChainProvider.chainId, signingContext)
-            .map { it.signature }
+            bytesSigner.signRawBytesByWallet(payload, usernamesChainProvider.chainId, signingContext)
+                .map { it.signature }
+        }
+    }
+
+    private suspend fun getConsumerRegistrationPayload(
+        format: ConsumerRegistrationFormat,
+        username: Username,
+        attester: String
+    ): ByteArray {
+        val account = getAccountId()
+        val verifier = attester.hexToDataByteArray()
+        val identifierKey = getChatPublicKey()
+
+        return when (format) {
+            ConsumerRegistrationFormat.WITH_USERNAME ->
+                UsernameConsumerRegistrationMessage.signingPayload(account, verifier, identifierKey, username)
+
+            ConsumerRegistrationFormat.WITHOUT_USERNAME ->
+                LiteConsumerRegistrationMessage.signingPayload(account, verifier, identifierKey)
+        }
     }
 
     private suspend fun getCandidateSignature(signingContext: MessageSigningContext): Result<ByteArray> {
