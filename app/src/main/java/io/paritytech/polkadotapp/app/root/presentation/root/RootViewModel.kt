@@ -37,6 +37,7 @@ import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.SyncPr
 import io.paritytech.polkadotapp.feature_splash_api.presentation.SplashPassedObserver
 import io.paritytech.polkadotapp.feature_sso_impl.domain.SsoService
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlotAllocator
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationState
 import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.runWhileThisInstallation
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ObserveAccountOnboardingStatusUseCase
@@ -71,6 +72,7 @@ class RootViewModel @Inject constructor(
     private val fundingProductsWarmUp: FundingProductsWarmUp,
     private val jwtAuthWarmUpService: JwtAuthWarmUpService,
     private val activeInstallationStateProvider: ActiveInstallationStateProvider,
+    private val rootRouter: RootRouter,
     private val chatBotStateController: ChatBotStateController,
     private val mediaShareHandler: MediaShareHandler,
     appThemeSelector: AppThemeSelector,
@@ -126,6 +128,16 @@ class RootViewModel @Inject constructor(
             launch { checkDevReset() }
         }
         watchSsoEvents(servicesScope)
+        launch { leaveWhenThisPhoneIsReplaced() }
+    }
+
+    private suspend fun leaveWhenThisPhoneIsReplaced() {
+        var wasActive = false
+        activeInstallationStateProvider.observeState().collect { state ->
+            if (wasActive && state == ActiveInstallationState.NOT_THIS_INSTALLATION) rootRouter.openDeviceTransferReceiver()
+            wasActive = state == ActiveInstallationState.THIS_INSTALLATION ||
+                state == ActiveInstallationState.HANDING_OVER_TO_ANOTHER_INSTALLATION
+        }
     }
 
     private fun CoroutineScope.startActiveInstallationServices() {

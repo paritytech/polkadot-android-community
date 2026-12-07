@@ -8,6 +8,8 @@ interface RootRouter : ReturnableRouter {
 
     fun openMain()
 
+    fun openDeviceTransferReceiver()
+
     fun openActiveProduct()
 
     fun openDebugMenu()
