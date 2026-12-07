@@ -37,8 +37,10 @@ class SyncFileRequester(
     private val noResponseTimeout: Duration,
     private val scope: CoroutineScope,
 ) {
+    private class ExpectedFile(val totalSize: InformationSize, val fileHash: ByteArray)
+
     private class InFlightFile(val writer: SyncFileWriter) {
-        var totalSize: InformationSize? = null
+        var expected: ExpectedFile? = null
         var outcome: SiblingFileOutcome? = null
     }
 
@@ -221,17 +223,17 @@ class SyncFileRequester(
         val file = request.file(header.fileIndex)?.takeIf { it.outcome == null } ?: return
 
         markResponse(request)
-        val totalSize = header.totalSize.toLong().bytes
-        file.totalSize = totalSize
+        val expected = ExpectedFile(totalSize = header.totalSize.toLong().bytes, fileHash = header.fileHash)
+        file.expected = expected
         request.onBytes(file.writer.storedBytes())
 
-        if (file.writer.storedBytes() >= totalSize) completeFile(request, file, totalSize)
+        if (file.writer.storedBytes() >= expected.totalSize) completeFile(request, file, expected)
     }
 
     private fun handleChunk(chunk: FileChunkScale) {
         val request = inFlight[chunk.requestId] ?: return
         val file = request.file(chunk.fileIndex)?.takeIf { it.outcome == null } ?: return
-        val totalSize = file.totalSize ?: return
+        val expected = file.expected ?: return
 
         try {
             file.writer.write(chunk.data, offset = chunk.offset.toLong().bytes)
@@ -244,7 +246,7 @@ class SyncFileRequester(
 
         request.onBytes(chunk.data.size.bytes)
 
-        if (file.writer.storedBytes() >= totalSize) completeFile(request, file, totalSize)
+        if (file.writer.storedBytes() >= expected.totalSize) completeFile(request, file, expected)
     }
 
     private fun handleUnavailable(unavailable: FileUnavailableScale) {
@@ -254,10 +256,13 @@ class SyncFileRequester(
         resolveFile(request, file, SiblingFileOutcome.Unavailable(unavailable.reason.toOutcomeReason()))
     }
 
-    private fun completeFile(request: InFlightRequest, file: InFlightFile, totalSize: InformationSize) {
+    private fun completeFile(request: InFlightRequest, file: InFlightFile, expected: ExpectedFile) {
         try {
-            file.writer.finish(totalSize)
+            file.writer.finish(expected.totalSize, expected.fileHash)
             resolveFile(request, file, SiblingFileOutcome.Completed)
+        } catch (e: SyncFileWriterException.HashMismatch) {
+            Timber.e(e, "SyncFileRequester: a file from $peerLogId does not match its hash")
+            resolveFile(request, file, SiblingFileOutcome.HashMismatch)
         } catch (e: IOException) {
             Timber.e(e, "SyncFileRequester: failed to finish a file from $peerLogId")
             resolveFile(request, file, SiblingFileOutcome.SizeMismatch)

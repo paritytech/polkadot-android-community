@@ -5,6 +5,7 @@ import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.kilobytes
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import io.paritytech.polkadotapp.common.utils.sha256
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileAvailabilityScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileChunkScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileHeaderScale
@@ -112,15 +113,32 @@ class SyncFileProvider(
         when (val location = locator.locate(item.file)) {
             is SyncFileLocation.Unavailable -> sendUnavailable(location.reason, fileIndex, requestId)
 
-            is SyncFileLocation.Stored -> {
-                sender.send(SyncFileMessageScale.Header(FileHeaderScale(requestId, fileIndex, location.size.toWire())))
-
-                val isComplete = streamChunks(location, item.offset.toLong().bytes, fileIndex, requestId)
-                if (!isComplete && !isCancelled(requestId)) {
-                    sendUnavailable(FileUnavailableReasonScale.NOT_STORED, fileIndex, requestId)
-                }
-            }
+            is SyncFileLocation.Stored -> fileHashOf(location)
+                .logFailure("SyncFileProvider: failed to hash file $fileIndex of request $requestId from $peerLogId")
+                .fold(
+                    onSuccess = { fileHash -> serveStored(location, fileHash, item.offset.toLong().bytes, fileIndex, requestId) },
+                    onFailure = { sendUnavailable(FileUnavailableReasonScale.NOT_STORED, fileIndex, requestId) }
+                )
         }
+    }
+
+    private suspend fun serveStored(
+        file: SyncFileLocation.Stored,
+        fileHash: ByteArray,
+        from: InformationSize,
+        fileIndex: UInt,
+        requestId: UInt,
+    ) {
+        sender.send(SyncFileMessageScale.Header(FileHeaderScale(requestId, fileIndex, file.size.toWire(), fileHash)))
+
+        val isComplete = streamChunks(file, from, fileIndex, requestId)
+        if (!isComplete && !isCancelled(requestId)) {
+            sendUnavailable(FileUnavailableReasonScale.NOT_STORED, fileIndex, requestId)
+        }
+    }
+
+    private fun fileHashOf(file: SyncFileLocation.Stored): Result<ByteArray> = runCatching {
+        checkNotNull(file.open()) { "The stored file could not be opened" }.use { it.sha256() }
     }
 
     private suspend fun streamChunks(
