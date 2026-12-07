@@ -110,11 +110,16 @@ class DeviceTransferSender(
             }
         }
 
+        markAllChangesSent()
         transport.sendControl(DeviceTransferControlScale.SenderCompleted)
     }
 
     private fun addSentChanges(count: Int) {
         mutableProgress.update { progress -> progress?.copy(appliedChanges = progress.appliedChanges + count) }
+    }
+
+    private fun markAllChangesSent() {
+        mutableProgress.update { progress -> progress?.copy(appliedChanges = maxOf(progress.appliedChanges, progress.totalChanges)) }
     }
 
     private suspend fun awaitAck(updateId: UInt, acks: ReceiveChannel<UInt>) {
