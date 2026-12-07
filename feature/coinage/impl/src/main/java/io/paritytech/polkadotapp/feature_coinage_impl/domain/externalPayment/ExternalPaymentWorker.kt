@@ -25,7 +25,8 @@ import io.paritytech.polkadotapp.common.data.worker.stateMachine.toWorkerResult
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.coinageLogD
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.externalPayment.repository.ExternalPaymentRepository
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
-import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.isActive
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.isActiveAndNotSending
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferSenderCoordinator
 import io.paritytech.polkadotapp.feature_tokens_api.di.DigitalDollarChainAssetProvider
 import io.paritytech.polkadotapp.feature_tokens_api.domain.ChainAssetProvider
 import java.util.concurrent.TimeUnit
@@ -40,6 +41,7 @@ class ExternalPaymentWorker @AssistedInject constructor(
     private val chainConnectionRefCounter: ChainConnectionRefCounter,
     @param:DigitalDollarChainAssetProvider private val chainAssetProvider: ChainAssetProvider,
     private val activeInstallationManager: ActiveInstallationManager,
+    private val deviceTransferSenderCoordinator: DeviceTransferSenderCoordinator,
 ) : CoroutineWorker(appContext, parameters) {
     companion object {
         private const val WORK_ID = "ExternalPayment"
@@ -64,8 +66,8 @@ class ExternalPaymentWorker @AssistedInject constructor(
     private val notificationManager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     override suspend fun doWork(): Result {
-        if (!activeInstallationManager.isActive()) {
-            coinageLogD("External payment worker skipped: this installation is not active")
+        if (!activeInstallationManager.isActiveAndNotSending(deviceTransferSenderCoordinator)) {
+            coinageLogD("External payment worker skipped: this installation is not active or is sending its data")
             return Result.success()
         }
 

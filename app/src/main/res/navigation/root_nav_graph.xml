@@ -50,6 +50,11 @@
         android:label="DeviceTransferReceiverFragment" />
 
     <fragment
+        android:id="@+id/deviceTransferSenderFragment"
+        android:name="io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.DeviceTransferSenderFragment"
+        android:label="DeviceTransferSenderFragment" />
+
+    <fragment
         android:id="@+id/installationCheckFragment"
         android:name="io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.installationCheck.InstallationCheckFragment"
         android:label="InstallationCheckFragment" />
@@ -141,6 +146,12 @@
     <action
         android:id="@+id/action_global_to_deviceTransferReceiverFragment"
         app:destination="@id/deviceTransferReceiverFragment"
+        app:popUpTo="@id/root_nav_graph"
+        app:popUpToInclusive="true" />
+
+    <action
+        android:id="@+id/action_global_to_deviceTransferSenderFragment"
+        app:destination="@id/deviceTransferSenderFragment"
         app:popUpTo="@id/root_nav_graph"
         app:popUpToInclusive="true" />
 

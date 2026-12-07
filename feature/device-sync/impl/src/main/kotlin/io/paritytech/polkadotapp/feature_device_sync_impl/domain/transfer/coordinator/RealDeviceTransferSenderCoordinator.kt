@@ -13,6 +13,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTr
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.connection.DeviceTransferConnectionResult
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.connection.DeviceTransferConnector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProgress
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProtocolFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSender
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSenderOutcome
@@ -29,6 +30,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -112,10 +114,13 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
         }
     }
 
-    private suspend fun sendOver(session: DeviceTransferSession): DeviceTransferState {
+    private suspend fun sendOver(session: DeviceTransferSession): DeviceTransferState = coroutineScope {
         val sender = protocolFactory.createSender().also { activeSender = it }
-        var outcome: DeviceTransferSenderOutcome? = null
+        val progressMirroring = launch {
+            sender.progress.filterNotNull().collect { progress -> mutableState.value = progress.toState() }
+        }
 
+        var outcome: DeviceTransferSenderOutcome? = null
         val result = connector.connect(session, onConnectionLost = ::markConnectionLost) { transport ->
             activeTransport = transport
             coroutineScope {
@@ -123,7 +128,7 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
                     transport.awaitOpen()
                     mutableState.update { state ->
                         if (state == DeviceTransferState.Connecting || state == DeviceTransferState.Reconnecting) {
-                            DeviceTransferState.Transferring
+                            sender.progress.value?.toState() ?: DeviceTransferState.Transferring
                         } else {
                             state
                         }
@@ -134,7 +139,9 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
             }
         }
 
-        return when (result) {
+        progressMirroring.cancel()
+
+        when (result) {
             DeviceTransferConnectionResult.FINISHED -> outcome.toState()
             DeviceTransferConnectionResult.TIMED_OUT -> DeviceTransferState.Failed(DeviceTransferFailure.TIMED_OUT)
             DeviceTransferConnectionResult.REJECTED -> DeviceTransferState.Failed(DeviceTransferFailure.FAILED)
@@ -159,8 +166,12 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
     }
 
     private fun markConnectionLost() {
-        mutableState.compareAndSet(DeviceTransferState.Transferring, DeviceTransferState.Reconnecting)
+        mutableState.update { state ->
+            if (state == DeviceTransferState.Transferring || state is DeviceTransferState.Syncing) DeviceTransferState.Reconnecting else state
+        }
     }
+
+    private fun DeviceTransferProgress.Syncing.toState(): DeviceTransferState = DeviceTransferState.Syncing(appliedChanges, totalChanges)
 
     private fun DeviceTransferRequest.isFresh(): Boolean {
         return timeProvider.now() <= createdAt + DeviceTransferConstants.STATEMENT_LIFETIME

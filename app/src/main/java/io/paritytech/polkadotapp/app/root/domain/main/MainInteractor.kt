@@ -12,7 +12,8 @@ import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.common.presentation.tabs.BottomTab
 import io.paritytech.polkadotapp.feature_chats_api.domain.ChatMessageSender
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
-import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.runWhileActive
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.runWhileActiveAndNotSending
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferSenderCoordinator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -23,6 +24,7 @@ class MainInteractor @Inject constructor(
     private val observeTabWarningsUseCase: ObserveTabWarningsUseCase,
     private val tooltipStorage: TooltipStorage,
     private val activeInstallationManager: ActiveInstallationManager,
+    private val deviceTransferSenderCoordinator: DeviceTransferSenderCoordinator,
 ) {
     context(scope: ComputationalScope)
     fun initialize() {
@@ -33,7 +35,7 @@ class MainInteractor @Inject constructor(
         }
 
         scope.launch {
-            activeInstallationManager.runWhileActive {
+            activeInstallationManager.runWhileActiveAndNotSending(deviceTransferSenderCoordinator) {
                 with(ComputationalScope(this)) { messageSender.startExtensions() }
             }
         }
