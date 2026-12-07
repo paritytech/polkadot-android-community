@@ -10,8 +10,6 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomC
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatOriginCustomConfiguration
 import io.paritytech.polkadotapp.feature_chats_api.presentation.ChatStarter
 import io.paritytech.polkadotapp.feature_chats_impl.RealChatStarter
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.PeerChatKeyRepository
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RealPeerChatKeyRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatSearch.ChatSearchInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatSearch.RealChatSearchInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.AddContactInteractor
@@ -20,6 +18,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealAddCo
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealChatListInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.ContactChatSigners
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.RealContactChatSigners
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.GetChatPeerContactDataUseCase
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.RealGetChatPeerContactDataUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.RealWaitForChatExistsUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.WaitForChatExistsUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.search.scan.ContactAddressScanContentParser
@@ -51,7 +51,7 @@ interface ChatsFeatureModule {
     fun bindContactChatSigners(impl: RealContactChatSigners): ContactChatSigners
 
     @Binds
-    fun bindPeerChatKeyRepository(impl: RealPeerChatKeyRepository): PeerChatKeyRepository
+    fun bindGetChatPeerContactDataUseCase(impl: RealGetChatPeerContactDataUseCase): GetChatPeerContactDataUseCase
 
     @Multibinds
     fun customChatHeaderRenderers(): Map<String, CustomChatHeaderRenderer>

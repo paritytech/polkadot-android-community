@@ -25,18 +25,16 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatAcceptan
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRequestRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRoomRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.PeerChatKeyRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.getByIdOrThrow
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.requireChatKey
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.acceptance.ChatAcceptance
-import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.resolvePeerUsername
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.GetChatPeerContactDataUseCase
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.requirePeer
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.RichTextContent
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.TokenContent
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.TokenPlatform
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.OurDeviceKeypairProvider
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.DeviceInfo
-import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -116,8 +114,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
     private val contactsRepository: ContactsRepository,
     private val chatRequestRepository: ChatRequestRepository,
     private val chatRoomRepository: ChatRoomRepository,
-    private val peerChatKeyRepository: PeerChatKeyRepository,
-    private val resolveUsernamesUseCase: ResolveUsernamesUseCase,
+    private val getChatPeerContactDataUseCase: GetChatPeerContactDataUseCase,
     private val verifier: IncomingChatRequestVerifier,
     private val accountRepository: AccountRepository,
     private val ourDeviceKeypairProvider: OurDeviceKeypairProvider,
@@ -327,10 +324,9 @@ class RealIncomingChatRequestProcessor @Inject constructor(
         data: IncomingChatRequestData
     ): IncomingRequestProcessingResult {
         val peerAccountId = data.request.peerIdentityAccountId()
-        val peerChatKey = peerChatKeyRepository.requireChatKey(peerAccountId).getOrThrow()
-        val peerUsername = resolveUsernamesUseCase.resolvePeerUsername(peerAccountId)
+        val peer = getChatPeerContactDataUseCase.requirePeer(peerAccountId).getOrThrow()
 
-        return createNewIncomingRequestChat(data, peerUsername?.getDisplayUsername(), peerChatKey)
+        return createNewIncomingRequestChat(data, peer.username?.getDisplayUsername(), peer.chatKey)
     }
 
     private suspend fun createNewIncomingRequestChat(

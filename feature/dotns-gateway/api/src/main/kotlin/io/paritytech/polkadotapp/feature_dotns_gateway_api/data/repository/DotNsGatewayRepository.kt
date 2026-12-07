@@ -12,6 +12,8 @@ interface DotNsGatewayRepository {
 
     fun observeAccountNames(accountId: AccountId): Flow<DotNsAccountNames?>
 
+    suspend fun getAccountName(accountId: AccountId): Result<DotNsAccountNames?>
+
     suspend fun getAccountNames(accountIds: Collection<AccountId>): Result<Map<AccountId, DotNsAccountNames>>
 
     suspend fun getBaseNameAvailability(baseLabel: String, accountId: AccountId): Result<DotNsBaseNameAvailability>

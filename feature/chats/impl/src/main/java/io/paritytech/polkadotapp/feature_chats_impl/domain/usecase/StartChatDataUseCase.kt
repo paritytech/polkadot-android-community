@@ -1,7 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.usecase
 
 import io.paritytech.polkadotapp.common.domain.model.AccountId
-import io.paritytech.polkadotapp.common.domain.model.X25519PublicKey
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
@@ -11,15 +10,12 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.error.StartChatError
 import io.paritytech.polkadotapp.feature_chats_api.domain.error.asStartChatError
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ContactOrigins
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.PeerChatKeyRepository
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.getChatKey
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatPeerContactData
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.StartChatData
-import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
 import javax.inject.Inject
 
 class StartChatDataUseCase @Inject constructor(
-    private val peerChatKeyRepository: PeerChatKeyRepository,
-    private val resolveUsernamesUseCase: ResolveUsernamesUseCase,
+    private val getChatPeerContactDataUseCase: GetChatPeerContactDataUseCase,
     private val accountRepository: AccountRepository,
     private val contactsRepository: ContactsRepository
 ) {
@@ -29,27 +25,26 @@ class StartChatDataUseCase @Inject constructor(
             return Result.success(StartChatData.ExistingChat(contactAccountId))
         }
 
-        return peerChatKeyRepository.getChatKey(contactAccountId)
+        return getChatPeerContactDataUseCase.getPeer(contactAccountId)
             .mapError(Throwable::asStartChatError)
-            .flatMap { chatKey ->
-                if (chatKey == null) {
+            .flatMap { peer ->
+                if (peer == null) {
                     Result.failure(StartChatError.PeerNotRegistered)
                 } else {
-                    runCancellableCatching { newChat(contactAccountId, chatKey) }
+                    runCancellableCatching { newChat(peer) }
                         .mapError(Throwable::asStartChatError)
                 }
             }
     }
 
-    private suspend fun newChat(contactAccountId: AccountId, chatKey: X25519PublicKey): StartChatData {
+    private suspend fun newChat(peer: ChatPeerContactData): StartChatData {
         val walletAccount = accountRepository.getWalletAccount()
-        val username = resolveUsernamesUseCase.resolvePeerUsername(contactAccountId)
 
         return StartChatData.NewChat(
-            contactAccountId = contactAccountId,
-            username = username,
+            contactAccountId = peer.accountId,
+            username = peer.username,
             avatar = null,
-            chatKey = chatKey,
+            chatKey = peer.chatKey,
             sharedSecretDerivationDomain = SharedSecretDerivationDomain.CHAT,
             ourMetaAccountId = walletAccount.id,
             origin = ContactOrigins.CONTACT_CHAT

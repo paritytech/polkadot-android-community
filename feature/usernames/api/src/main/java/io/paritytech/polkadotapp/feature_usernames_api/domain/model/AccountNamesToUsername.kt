@@ -1,7 +1,6 @@
-package io.paritytech.polkadotapp.feature_usernames_impl.domain
+package io.paritytech.polkadotapp.feature_usernames_api.domain.model
 
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.domain.model.DotNsAccountNames
-import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 
 fun DotNsAccountNames.liteUsername(): Username? = liteLabel?.let(Username::fromFullValue)
 

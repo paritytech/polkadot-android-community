@@ -7,8 +7,8 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.IdentityProof
 import io.paritytech.polkadotapp.feature_chats_impl.data.chatRequest.model.VersionedRequestContent
 import io.paritytech.polkadotapp.feature_chats_impl.data.chatRequest.model.toDomain
 import io.paritytech.polkadotapp.feature_chats_impl.data.chatRequest.signerAccountId
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.PeerChatKeyRepository
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.requireChatKey
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.GetChatPeerContactDataUseCase
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.requirePeer
 import javax.inject.Inject
 
 interface IncomingChatRequestVerifier {
@@ -19,7 +19,7 @@ interface IncomingChatRequestVerifier {
 
 class RealIncomingChatRequestVerifier @Inject constructor(
     private val identityProofCodec: IdentityProofCodec,
-    private val peerChatKeyRepository: PeerChatKeyRepository,
+    private val getChatPeerContactDataUseCase: GetChatPeerContactDataUseCase,
 ) : IncomingChatRequestVerifier {
     override suspend fun verify(request: IncomingChatRequestStatement.Request): Result<Unit> {
         return when (val content = request.content) {
@@ -45,6 +45,7 @@ class RealIncomingChatRequestVerifier @Inject constructor(
     }
 
     private suspend fun peerChatPubKeyOf(proof: IdentityProof): Result<X25519PublicKey> {
-        return peerChatKeyRepository.requireChatKey(proof.identityAccountId)
+        return getChatPeerContactDataUseCase.requirePeer(proof.identityAccountId)
+            .map { peer -> peer.chatKey }
     }
 }

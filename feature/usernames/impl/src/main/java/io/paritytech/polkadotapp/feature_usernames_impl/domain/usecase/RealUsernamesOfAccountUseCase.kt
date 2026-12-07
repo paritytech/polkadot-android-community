@@ -9,9 +9,9 @@ import io.paritytech.polkadotapp.feature_dotns_gateway_api.domain.model.DotNsAcc
 import io.paritytech.polkadotapp.feature_usernames_api.data.LocalUsernameStorage
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.StoredUsername
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
+import io.paritytech.polkadotapp.feature_usernames_api.domain.model.fullUsername
+import io.paritytech.polkadotapp.feature_usernames_api.domain.model.liteUsername
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.UsernameOfAccountUseCase
-import io.paritytech.polkadotapp.feature_usernames_impl.domain.fullUsername
-import io.paritytech.polkadotapp.feature_usernames_impl.domain.liteUsername
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll

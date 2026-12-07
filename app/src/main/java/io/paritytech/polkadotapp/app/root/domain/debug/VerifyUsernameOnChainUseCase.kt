@@ -19,7 +19,7 @@ class VerifyUsernameOnChainUseCase @Inject constructor(
         val chain = chainRegistry.getChain(knownChains.assetHub)
         accountRepository.getWalletAccountIdIn(chain)
     }.flatMap { accountId ->
-        dotNsGatewayRepository.getAccountNames(listOf(accountId))
-            .map { namesByAccount -> namesByAccount[accountId]?.liteLabel != null }
+        dotNsGatewayRepository.getAccountName(accountId)
+            .map { names -> names?.liteLabel != null }
     }
 }

@@ -45,7 +45,7 @@ class RealRecoverUsernameUseCaseTest {
 
     @Test
     fun `saves the lite name read from dotNS`() = runTest {
-        stubNames(mapOf(ALICE to DotNsAccountNames(liteLabel = "alice.42", fullLabel = "alice", liteChatKey = null)))
+        stubNames(DotNsAccountNames(liteLabel = "alice.42", fullLabel = "alice", liteChatKey = null))
 
         val found = useCase().getOrThrow()
 
@@ -55,7 +55,7 @@ class RealRecoverUsernameUseCaseTest {
 
     @Test
     fun `reports nothing found when the account has no lite name`() = runTest {
-        stubNames(emptyMap())
+        stubNames(null)
 
         val found = useCase().getOrThrow()
 
@@ -63,8 +63,8 @@ class RealRecoverUsernameUseCaseTest {
         coVerify(exactly = 0) { localUsernameStorage.saveValue(any()) }
     }
 
-    private fun stubNames(namesByAccount: Map<AccountId, DotNsAccountNames>) {
-        coEvery { dotNsGatewayRepository.getAccountNames(listOf(ALICE)) } returns Result.success(namesByAccount)
+    private fun stubNames(names: DotNsAccountNames?) {
+        coEvery { dotNsGatewayRepository.getAccountName(ALICE) } returns Result.success(names)
     }
 
     private companion object {

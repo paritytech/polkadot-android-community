@@ -3,7 +3,6 @@ package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.CurrentTimeContext
-import io.paritytech.polkadotapp.common.domain.model.X25519PublicKey
 import io.paritytech.polkadotapp.common.domain.model.requireX25519PublicKey
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
@@ -22,12 +21,11 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ContactOrigins
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRequestRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRoomRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.PeerChatKeyRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.newOutgoingChatRequest
-import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.resolvePeerUsernames
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatPeerContactData
+import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.GetChatPeerContactDataUseCase
 import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
-import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
 import io.paritytech.polkadotapp.tools_push_notifications_api.PushNotificationsHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -43,8 +41,7 @@ class RealAddContactUseCase @Inject constructor(
     private val pushNotificationsHelper: PushNotificationsHelper,
     private val chatEngine: ChatEngine,
     private val coroutineDispatchers: CoroutineDispatchers,
-    private val peerChatKeyRepository: PeerChatKeyRepository,
-    private val resolveUsernamesUseCase: ResolveUsernamesUseCase,
+    private val getChatPeerContactDataUseCase: GetChatPeerContactDataUseCase,
     private val accountRepository: AccountRepository,
     private val currentTimeContext: CurrentTimeContext,
 ) : AddContactUseCase {
@@ -79,21 +76,18 @@ class RealAddContactUseCase @Inject constructor(
     override suspend fun addAlreadyEstablishedContactsById(accountIds: List<AccountId>): Result<Unit> {
         if (accountIds.isEmpty()) return Result.success(Unit)
 
-        return peerChatKeyRepository.getChatKeys(accountIds).flatMap { chatKeyByAccount ->
-            val usernameByAccount = resolveUsernamesUseCase.resolvePeerUsernames(accountIds)
-
+        return getChatPeerContactDataUseCase.getPeers(accountIds).flatMap { peerByAccount ->
             runCatching {
                 val walletAccount = accountRepository.getWalletAccount()
                 val now = currentTimeContext.currentTime()
 
                 accountIds.forEach { accountId ->
-                    val chatKey = chatKeyByAccount[accountId] ?: run {
+                    val peer = peerByAccount[accountId] ?: run {
                         Timber.w("addAlreadyEstablishedContactsById: no chat key for 0x%s", accountId.value.toHexString())
                         return@forEach
                     }
                     runCatching {
-                        val username = usernameByAccount[accountId]
-                        val contact = alreadyEstablishedContact(accountId, chatKey, username, walletAccount.id, now)
+                        val contact = peer.toAlreadyEstablishedContact(walletAccount.id, now)
                         contactsRepository.saveContact(contact)
                         chatRoomRepository.createRoomIfNotExists(ChatId.fromContact(contact.accountId))
                     }.onFailure {
@@ -119,13 +113,7 @@ class RealAddContactUseCase @Inject constructor(
 
     override fun observeContactsChanged(): Flow<Unit> = contactsRepository.observeContactsChanged()
 
-    private fun alreadyEstablishedContact(
-        accountId: AccountId,
-        chatKey: X25519PublicKey,
-        username: Username?,
-        ourMetaAccountId: Long,
-        addedAt: Instant
-    ): Contact {
+    private fun ChatPeerContactData.toAlreadyEstablishedContact(ourMetaAccountId: Long, addedAt: Instant): Contact {
         return Contact(
             accountId = accountId,
             username = username?.getDisplayUsername(),

@@ -7,8 +7,8 @@ import io.paritytech.polkadotapp.feature_account_api.data.repository.getWalletAc
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.repository.DotNsGatewayRepository
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.domain.model.DotNsAccountNames
 import io.paritytech.polkadotapp.feature_usernames_api.data.LocalUsernameStorage
+import io.paritytech.polkadotapp.feature_usernames_api.domain.model.liteUsername
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.RecoverUsernameUseCase
-import io.paritytech.polkadotapp.feature_usernames_impl.domain.liteUsername
 import javax.inject.Inject
 
 class RealRecoverUsernameUseCase @Inject constructor(
@@ -22,8 +22,8 @@ class RealRecoverUsernameUseCase @Inject constructor(
         val chain = chainRegistry.getChain(knownChains.assetHub)
         val accountId = accountRepository.getWalletAccountIdIn(chain)
 
-        return dotNsGatewayRepository.getAccountNames(listOf(accountId))
-            .map { namesByAccount -> saveLiteUsername(namesByAccount[accountId]) }
+        return dotNsGatewayRepository.getAccountName(accountId)
+            .map { names -> saveLiteUsername(names) }
     }
 
     private suspend fun saveLiteUsername(names: DotNsAccountNames?): Boolean {

@@ -55,6 +55,12 @@ class RealDotNsGatewayRepository @Inject constructor(
         return remoteStorageSource.observeAccountNames(accountId)
     }
 
+    override suspend fun getAccountName(accountId: AccountId): Result<DotNsAccountNames?> {
+        return remoteStorageSource.queryCatching(knownChains.assetHub) {
+            metadata.dotNsGateway.accountNames.query(accountId)?.toDomain()
+        }
+    }
+
     override suspend fun getAccountNames(accountIds: Collection<AccountId>): Result<Map<AccountId, DotNsAccountNames>> {
         return remoteStorageSource.queryCatching(knownChains.assetHub) {
             metadata.dotNsGateway.accountNames.entries(accountIds)
