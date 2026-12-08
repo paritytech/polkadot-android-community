@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -103,15 +102,14 @@ private fun ModeSelector(
     val position = remember { Animatable(selectedIndex.toFloat()) }
     var isDragging by remember { mutableStateOf(false) }
 
-    val interactionSources = remember { List(modes.size) { MutableInteractionSource() }.toImmutableList() }
     val options = remember(appearances) {
         appearances
             .map {
                 GlassSwitchOption(
                     icon = it.icon,
                     label = it.label,
-                    color = it.colors.selected.fillTop,
-                    colorOnLight = it.colors.selected.fillBottom
+                    color = it.colors.onDark,
+                    colorOnLight = it.colors.onLight
                 )
             }
             .toImmutableList()
@@ -209,7 +207,6 @@ private fun ModeSelector(
                     ModeTouchTarget(
                         appearance = appearances[index],
                         isSelected = mode == selectedMode,
-                        interactionSource = interactionSources[index],
                         onClick = {
                             if (mode != selectedMode) {
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
