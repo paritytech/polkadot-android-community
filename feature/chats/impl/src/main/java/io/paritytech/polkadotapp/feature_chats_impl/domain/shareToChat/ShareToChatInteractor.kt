@@ -4,7 +4,6 @@ import android.net.Uri
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.inBackground
-import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.OpenChatRequest
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.contactOrNull
@@ -74,7 +73,7 @@ class RealShareToChatInteractor @Inject constructor(
     }
 
     override suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Unit> {
-        return runCancellableCatching { sharedMediaStorage.claim(sessionId, media) }
+        return sharedMediaStorage.claim(sessionId, media)
             .flatMap { localUri ->
                 sendAttachmentMessage(
                     chatId = chatId,

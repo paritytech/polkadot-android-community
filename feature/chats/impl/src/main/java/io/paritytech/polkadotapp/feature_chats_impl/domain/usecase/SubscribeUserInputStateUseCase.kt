@@ -91,7 +91,6 @@ class SubscribeUserInputStateUseCase @Inject constructor(
     }
 }
 
-/** What keeps the user from messaging this contact, or null when nothing does. */
 internal fun ContactWithChatRequest.blockingInputState(): ChatUserInputState? {
     val request = pendingChatRequest
 

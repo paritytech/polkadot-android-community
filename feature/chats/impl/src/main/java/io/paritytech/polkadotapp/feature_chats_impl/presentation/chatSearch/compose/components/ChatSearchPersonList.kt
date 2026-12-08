@@ -18,7 +18,6 @@ import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import kotlinx.collections.immutable.ImmutableList
 
-/** A titled list of [ChatSearchPersonRow]s, each drawn by [row], with dividers between them. */
 @Composable
 internal fun <T> ChatSearchPersonList(
     title: String,

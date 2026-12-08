@@ -24,7 +24,7 @@ class SendAttachmentMessageUseCase @Inject constructor(
     private val fileUploadStarter: FileUploadStarter,
     private val identitySigningConsent: IdentitySigningConsentUseCase,
 ) {
-    /** [localUri] must point into the app's own storage: the upload reads it long after any picker grant is gone. */
+    // localUri must point into the app's own storage: the upload reads it long after any picker grant is gone.
     suspend operator fun invoke(
         chatId: ChatId,
         localUri: Uri,

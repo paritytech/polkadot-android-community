@@ -1,28 +1,17 @@
 package io.paritytech.polkadotapp.feature_chats_impl.share
 
 import android.content.ContentResolver
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.IntentCompat
-import dagger.hilt.android.qualifiers.ApplicationContext
+import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ShareSessionId
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.ShareToChatPayload
 import javax.inject.Inject
 
-private const val AUTHORITY_SEPARATOR = ";"
-
 class MediaShareReader @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+    private val ownContentAuthorities: OwnContentAuthorities,
 ) {
-    private val ownAuthorities: Set<String> by lazy(LazyThreadSafetyMode.NONE) {
-        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PROVIDERS)
-            .providers.orEmpty()
-            .flatMap { it.authority.orEmpty().split(AUTHORITY_SEPARATOR) }
-            .toSet()
-    }
-
     fun canRead(intent: Intent): Boolean {
         return intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
     }
@@ -30,7 +19,10 @@ class MediaShareReader @Inject constructor(
     fun read(intent: Intent): ShareToChatPayload {
         return ShareToChatPayload(
             sessionId = ShareSessionId.new().value,
-            sources = intent.sharedStreams().filter { it.isThirdPartyContent(ownAuthorities) },
+            sources = runCatching { intent.sharedStreams() }
+                .logFailure("MediaShareReader.read")
+                .getOrElse { emptyList() }
+                .filter(ownContentAuthorities::isThirdPartyContent),
             declaredMimeType = intent.type,
         )
     }
@@ -39,7 +31,7 @@ class MediaShareReader @Inject constructor(
         val streams = when (action) {
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(this, Intent.EXTRA_STREAM, Uri::class.java)
                 .orEmpty()
-                .filterNotNull()
+                .filterIsInstance<Uri>()
 
             else -> listOfNotNull(IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java))
         }

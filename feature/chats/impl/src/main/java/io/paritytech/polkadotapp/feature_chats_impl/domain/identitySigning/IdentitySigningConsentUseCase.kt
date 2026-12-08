@@ -62,7 +62,6 @@ class IdentitySigningConsentUseCase @Inject constructor(
         consentRepository.clear(contactAccountId)
     }
 
-    /** [reopenIfDeclined] for the contact behind [chatId], if any; a failure only gets logged. */
     suspend fun reopenIfDeclined(chatId: ChatId) {
         val contactChat = chatId.contactOrNull() ?: return
 

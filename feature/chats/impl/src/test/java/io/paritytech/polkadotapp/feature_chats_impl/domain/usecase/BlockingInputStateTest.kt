@@ -12,31 +12,31 @@ import org.mockito.Mockito.mock
 
 class BlockingInputStateTest {
     @Test
-    fun `nothing blocks an established contact`() {
+    fun `nothing blocks when the contact is established`() {
         assertNull(contactWithRequest().blockingInputState())
     }
 
     @Test
-    fun `an outgoing chat request waits for approval`() {
+    fun `input waits for approval when the chat request is outgoing`() {
         val state = contactWithRequest(pendingChatRequest = chatRequest(ChatRequest.Direction.OUTGOING)).blockingInputState()
 
         assertEquals(ChatUserInputState.WaitChatRequestApproval, state)
     }
 
     @Test
-    fun `an incoming chat request has to be accepted`() {
+    fun `request has to be accepted when it is incoming`() {
         val state = contactWithRequest(pendingChatRequest = chatRequest(ChatRequest.Direction.INCOMING)).blockingInputState()
 
         assertEquals(ChatUserInputState.AcceptChatRequest, state)
     }
 
     @Test
-    fun `a blocked contact has to be unblocked`() {
+    fun `contact has to be unblocked when it is blocked`() {
         assertEquals(ChatUserInputState.UnblockUser, contactWithRequest(isBlocked = true).blockingInputState())
     }
 
     @Test
-    fun `a contact who left the chat blocks messaging`() {
+    fun `messaging is blocked when the contact left the chat`() {
         assertEquals(ChatUserInputState.PeerLeft, contactWithRequest(isPeerLeft = true).blockingInputState())
     }
 

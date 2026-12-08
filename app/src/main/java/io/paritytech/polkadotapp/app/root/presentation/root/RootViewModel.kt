@@ -176,6 +176,10 @@ class RootViewModel @Inject constructor(
     private val _showDeeplinkOutcome = OneShotEventChannel<DeeplinkProcessingOutcome>()
     val showDeeplinkOutcome = _showDeeplinkOutcome.receiveAsFlow()
 
+    fun onRestoredPastSplash() {
+        splashPassedObserver.setSplashPassed()
+    }
+
     fun handleDeepLink(uri: Uri) = launch {
         splashPassedObserver.awaitSplashPassed()
         val outcome = deeplinkHandler.handle(uri)

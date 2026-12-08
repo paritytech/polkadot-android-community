@@ -6,22 +6,22 @@ import org.junit.Test
 
 class SharedMediaMimeTypeTest {
     @Test
-    fun `provider type wins over the declared type`() {
+    fun `provider type is used when it differs from the declared type`() {
         assertEquals("video/mp4", resolve(providerType = "video/mp4", declaredType = "image/jpeg"))
     }
 
     @Test
-    fun `generic binary provider type falls back to a concrete declared type`() {
+    fun `declared type is used when the provider reports generic binary`() {
         assertEquals("image/png", resolve(providerType = "application/octet-stream", declaredType = "image/png"))
     }
 
     @Test
-    fun `wildcard declared type falls back to the extension`() {
+    fun `extension type is used when the declared type is a wildcard`() {
         assertEquals("image/heic", resolve(providerType = null, declaredType = "image/*", extensionType = "image/heic"))
     }
 
     @Test
-    fun `mixed batch wildcard alone resolves to nothing`() {
+    fun `nothing resolves when only a mixed batch wildcard is known`() {
         assertNull(resolve(providerType = null, declaredType = "*/*"))
     }
 
@@ -31,7 +31,7 @@ class SharedMediaMimeTypeTest {
     }
 
     @Test
-    fun `audio is not shareable`() {
+    fun `nothing resolves when the provider type is audio`() {
         assertNull(resolve(providerType = "audio/mpeg", declaredType = null))
     }
 

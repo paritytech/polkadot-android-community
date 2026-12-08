@@ -18,6 +18,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.mod
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.models.SharedMediaStatus
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.whenever
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -93,7 +94,7 @@ class ShareToChatViewModelTest {
     }
 
     @Test
-    fun `items sent before the process was recreated are not sent again`() = runBlocking<Unit> {
+    fun `items are not sent again when they were sent before the process was recreated`() = runBlocking<Unit> {
         val staged = listOf(firstMedia, secondMedia)
         val savedStateHandle = savedStateHandle(staged)
         createViewModel(staged = staged, sendResults = failingOnce(secondSource), savedStateHandle = savedStateHandle)
@@ -118,7 +119,7 @@ class ShareToChatViewModelTest {
 
         viewModel.onSendClick()
 
-        awaitState { !it.isSending && it.mediaStatuses().first() == SharedMediaStatus.SENT }
+        awaitState { it.mediaStatuses().first() == SharedMediaStatus.SENT }
         assertEquals(listOf(firstSource), interactor.sentSources)
         verifyChatOpened()
     }
@@ -132,6 +133,35 @@ class ShareToChatViewModelTest {
 
         awaitAllSent()
         assertEquals(listOf(SESSION_ID), interactor.discardedSessions)
+    }
+
+    @Test
+    fun `back does nothing when it is pressed while the sent share is cleaned up`() = runBlocking<Unit> {
+        createViewModel(staged = listOf(firstMedia))
+        openConfirmation()
+        val discardHeld = CompletableDeferred<Unit>()
+        interactor.discardGate = discardHeld
+        viewModel.onSendClick()
+        awaitState { it.mediaStatuses().all { status -> status == SharedMediaStatus.SENT } }
+
+        viewModel.onBackClick()
+        discardHeld.complete(Unit)
+
+        verify(router, never()).back()
+        verifyChatOpened()
+        assertEquals(listOf(SESSION_ID), interactor.discardedSessions)
+    }
+
+    @Test
+    fun `back closes the screen when the chat did not open after sending`() = runBlocking<Unit> {
+        createViewModel(staged = listOf(firstMedia))
+        openConfirmation()
+        viewModel.onSendClick()
+        awaitState { !it.isSending && it.mediaStatuses().all { status -> status == SharedMediaStatus.SENT } }
+
+        viewModel.onBackClick()
+
+        verifyClosed()
     }
 
     @Test
@@ -167,7 +197,7 @@ class ShareToChatViewModelTest {
     }
 
     private suspend fun awaitAllSent(): ShareToChatUiState {
-        return awaitState { state -> !state.isSending && state.mediaStatuses().all { it == SharedMediaStatus.SENT } }
+        return awaitState { state -> state.mediaStatuses().all { it == SharedMediaStatus.SENT } }
     }
 
     private suspend fun awaitState(predicate: (ShareToChatUiState) -> Boolean): ShareToChatUiState {
@@ -237,6 +267,7 @@ private class FakeShareToChatInteractor(
 ) : ShareToChatInteractor {
     val sentSources = mutableListOf<Uri>()
     val discardedSessions = mutableListOf<ShareSessionId>()
+    var discardGate: CompletableDeferred<Unit>? = null
 
     context(_: ComputationalScope)
     override fun subscribeEligibleChats(): Flow<List<Chat>> = flowOf(chats)
@@ -254,5 +285,6 @@ private class FakeShareToChatInteractor(
 
     override suspend fun discard(sessionId: ShareSessionId) {
         discardedSessions += sessionId
+        discardGate?.await()
     }
 }

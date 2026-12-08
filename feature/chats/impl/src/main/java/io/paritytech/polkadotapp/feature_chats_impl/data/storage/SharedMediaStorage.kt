@@ -7,12 +7,14 @@ import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.InformationSize
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
+import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ShareSessionId
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.SharedMedia
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.isImageMimeType
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.resolveShareableMimeType
+import io.paritytech.polkadotapp.feature_chats_impl.share.OwnContentAuthorities
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -30,6 +32,7 @@ class SharedMediaStorage @Inject constructor(
     private val contentResolver: ContentResolver,
     private val fileProvider: FileProvider,
     private val coroutineDispatchers: CoroutineDispatchers,
+    private val ownContentAuthorities: OwnContentAuthorities,
 ) {
     suspend fun stage(
         sessionId: ShareSessionId,
@@ -37,6 +40,10 @@ class SharedMediaStorage @Inject constructor(
         source: Uri,
         declaredMimeType: String?,
     ): SharedMedia = withContext(coroutineDispatchers.io) {
+        if (!ownContentAuthorities.isThirdPartyContent(source)) {
+            return@withContext SharedMedia.Rejected(source, SharedMedia.RejectionReason.Unsupported)
+        }
+
         val mimeType = resolveShareableMimeType(
             providerType = contentResolver.queryMimeType(source),
             declaredType = declaredMimeType,
@@ -54,10 +61,7 @@ class SharedMediaStorage @Inject constructor(
 
         val copiedSize = runCancellableCatching { copyUpToLimit(source, target) }
             .logFailure("SharedMediaStorage.stage")
-            .getOrElse {
-                target.delete()
-                return@withContext SharedMedia.Rejected(source, SharedMedia.RejectionReason.Unreadable)
-            }
+            .getOrElse { return@withContext SharedMedia.Rejected(source, SharedMedia.RejectionReason.Unreadable) }
         val stagedUri = fileProvider.uriOf(target)
 
         when {
@@ -81,19 +85,22 @@ class SharedMediaStorage @Inject constructor(
         }
     }
 
-    /**
-     * Moves a staged item out of its session, so discarding the session leaves it for the upload. A send that failed
-     * after the move finds the item already in place when it is retried.
-     */
-    suspend fun claim(sessionId: ShareSessionId, media: SharedMedia.Ready): Uri = withContext(coroutineDispatchers.io) {
-        val extension = media.mimeType.fileExtension()
-        val staged = stagedFile(sessionId, media.position, media.mimeType)
-        val claimed = fileProvider.getFileInScopedStorage("$UPLOADS_DIRECTORY/share-${sessionId.value}-${media.position}.$extension")
+    // Moving the item out of its session leaves it to the upload when the session is discarded, and a send retried
+    // after a failure finds it already moved.
+    suspend fun claim(sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Uri> = withContext(coroutineDispatchers.io) {
+        runCancellableCatching {
+            val extension = media.mimeType.fileExtension()
+            val staged = stagedFile(sessionId, media.position, media.mimeType)
+            val claimed = fileProvider.getFileInScopedStorage("$UPLOADS_DIRECTORY/share-${sessionId.directoryName()}-${media.position}.$extension")
 
-        if (staged.exists() && !staged.renameTo(claimed)) throw IOException("Cannot claim staged item: $staged")
-        if (!claimed.exists()) throw FileNotFoundException("Staged item is gone: $staged")
-
-        fileProvider.uriOf(claimed)
+            staged to claimed
+        }.flatMap { (staged, claimed) ->
+            when {
+                staged.exists() && !staged.renameTo(claimed) -> Result.failure(IOException("Cannot claim staged item: $staged"))
+                !claimed.exists() -> Result.failure(FileNotFoundException("Staged item is gone: $staged"))
+                else -> runCancellableCatching { fileProvider.uriOf(claimed) }
+            }
+        }
     }
 
     // A session the process died in never reaches discard(), so the next share clears it.
@@ -121,31 +128,42 @@ class SharedMediaStorage @Inject constructor(
 
         val input = contentResolver.openInputStream(source) ?: throw FileNotFoundException("Cannot open shared item: $source")
 
-        input.use {
-            target.outputStream().use { output ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        try {
+            input.use {
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
 
-                while (copiedBytes <= limitBytes) {
-                    currentCoroutineContext().ensureActive()
+                    while (copiedBytes <= limitBytes) {
+                        currentCoroutineContext().ensureActive()
 
-                    val read = input.read(buffer)
-                    if (read < 0) break
+                        val read = input.read(buffer)
+                        if (read < 0) break
 
-                    output.write(buffer, 0, read)
-                    copiedBytes += read
+                        output.write(buffer, 0, read)
+                        copiedBytes += read
+                    }
                 }
             }
+        } catch (error: Throwable) {
+            target.delete()
+            throw error
         }
 
         return copiedBytes.bytes
     }
 
     private fun stagedFile(sessionId: ShareSessionId, position: Int, mimeType: String): File {
-        return fileProvider.getFileInScopedStorage("$SHARE_DIRECTORY/${sessionId.value}/$position.${mimeType.fileExtension()}")
+        return fileProvider.getFileInScopedStorage("$SHARE_DIRECTORY/${sessionId.directoryName()}/$position.${mimeType.fileExtension()}")
     }
 
     private fun sessionDirectory(sessionId: ShareSessionId): File {
-        return fileProvider.getFileInScopedStorage("$SHARE_DIRECTORY/${sessionId.value}")
+        return fileProvider.getFileInScopedStorage("$SHARE_DIRECTORY/${sessionId.directoryName()}")
+    }
+
+    // The payload is not guaranteed to come from MediaShareReader, so an id we did not generate must never become a path.
+    private fun ShareSessionId.directoryName(): String {
+        require(isWellFormed) { "Not a share session id: $value" }
+        return value
     }
 
     private fun sharesDirectory(): File {
@@ -160,7 +178,9 @@ class SharedMediaStorage @Inject constructor(
     private fun Uri.isDecodable(mimeType: String): Boolean {
         if (!isImageMimeType(mimeType)) return true
 
-        val imageSize = runCatching { contentResolver.getImageSize(this) }.getOrNull() ?: return false
+        val imageSize = runCatching { contentResolver.getImageSize(this) }
+            .logFailure("SharedMediaStorage.isDecodable")
+            .getOrNull() ?: return false
         return imageSize.width > 0 && imageSize.height > 0
     }
 

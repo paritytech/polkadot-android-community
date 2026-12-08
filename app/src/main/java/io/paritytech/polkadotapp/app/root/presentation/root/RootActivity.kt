@@ -95,6 +95,11 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         navigationHolder.attach(navController)
         contextManager.attachActivity(this)
 
+        // Splash takes itself off the back stack, so a restored process never runs it again to report that it passed.
+        if (savedInstanceState != null && navController.currentDestination?.id != R.id.splashFragment) {
+            viewModel.onRestoredPastSplash()
+        }
+
         intent?.let { processIntent(it, isRestored = savedInstanceState != null) }
 
         handleDeeplinkOutcome()

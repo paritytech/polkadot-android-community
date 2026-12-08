@@ -51,7 +51,7 @@ class ShareToChatViewModel @Inject constructor(
     private val eligibleChats: StateFlow<List<Chat>?> = interactor.subscribeEligibleChats()
         .stateInBackground(initialValue = null)
 
-    // Eager and held for the screen's lifetime: staging copies files, so it must run exactly once per share.
+    // Eager and held for the screen's lifetime, so a resubscribing screen does not copy every file again.
     private val stagedMedia: StateFlow<List<SharedMedia>> = interactor.stageMedia(
         sessionId = sessionId,
         sources = payload.sources,
@@ -140,14 +140,15 @@ class ShareToChatViewModel @Inject constructor(
 
         launchUnit {
             sendUnsentMedia(chatId)
-            isSending.value = false
 
             val anyFailed = ShareSendOutcome.FAILED in sendOutcomes.value[chatId].orEmpty().values
             if (anyFailed) {
+                isSending.value = false
                 isConfirmationVisible.value = true
             } else {
                 interactor.discard(sessionId)
                 router.openChatFeed(ChatFeedPayload.existingChat(chatId))
+                isSending.value = false
             }
         }
     }
