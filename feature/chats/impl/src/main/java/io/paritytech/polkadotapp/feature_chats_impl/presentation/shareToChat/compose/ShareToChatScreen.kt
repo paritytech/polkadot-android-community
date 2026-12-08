@@ -88,7 +88,7 @@ private fun ShareToChatScreenInternal(
                 onValueChange = onQueryChanged,
                 onClear = { onQueryChanged("") },
                 onBack = onBackClick,
-                placeholder = stringResource(RCommon.string.common_search),
+                placeholder = stringResource(RCommon.string.share_to_chat_search_placeholder),
             )
 
             when (val recipients = state.recipients) {

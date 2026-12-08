@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.feature_chats_impl.share
 
-import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
@@ -43,14 +42,4 @@ class MediaShareReader @Inject constructor(
         val clip = clipData ?: return emptyList()
         return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
     }
-}
-
-internal fun Uri.isThirdPartyContent(ownAuthorities: Set<String>): Boolean {
-    return isThirdPartyContent(scheme = scheme, authority = authority, ownAuthorities = ownAuthorities)
-}
-
-// A `0@` or `0%40` user prefix still resolves to our own provider, so it is dropped the way ContentResolver drops it.
-internal fun isThirdPartyContent(scheme: String?, authority: String?, ownAuthorities: Set<String>): Boolean {
-    val providerAuthority = authority?.substringAfterLast('@') ?: return false
-    return scheme == ContentResolver.SCHEME_CONTENT && providerAuthority !in ownAuthorities
 }

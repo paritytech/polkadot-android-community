@@ -681,6 +681,9 @@
     <string name="share_to_chat_no_chats_title">No chats to send to yet</string>
     <string name="share_to_chat_no_chats_message">Photos and videos can go to a chat once its chat request is accepted.</string>
     <string name="share_to_chat_confirmation_title">Send to</string>
+    <string name="share_to_chat_search_placeholder">Search chats</string>
+    <string name="share_to_chat_media_sent">Sent</string>
+    <string name="share_to_chat_media_not_sent">Not sent</string>
     <string name="share_to_chat_notice_recipient_unavailable">You can\'t send photos or videos to this chat right now.</string>
     <plurals name="share_to_chat_notice_unsupported">
         <item quantity="one">%d item isn\'t a photo or video and won\'t be sent.</item>

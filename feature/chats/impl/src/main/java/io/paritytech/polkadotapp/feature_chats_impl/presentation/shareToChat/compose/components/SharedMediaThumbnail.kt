@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
@@ -18,8 +19,9 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.multimedia.ImagePreview
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.models.SharedMediaStatus
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.models.SharedMediaUiModel
+import io.paritytech.polkadotapp.common.R as RCommon
 
-internal val SharedMediaThumbnailSize = 72.dp
+private val SharedMediaThumbnailSize = 72.dp
 private val StatusIconSize = 24.dp
 private val ProgressSize = 24.dp
 
@@ -43,6 +45,7 @@ internal fun SharedMediaThumbnail(media: SharedMediaUiModel) {
                         .align(Alignment.Center)
                         .size(StatusIconSize),
                     imageVector = NovaIcons.VideoPlay,
+                    contentDescription = stringResource(RCommon.string.chat_attachment_name_video),
                     tint = PolkadotTheme.colors.fg.staticWhite,
                 )
             }
@@ -69,6 +72,7 @@ private fun SharedMediaStatusOverlay(status: SharedMediaStatus) {
             NovaIcon(
                 modifier = Modifier.size(StatusIconSize),
                 imageVector = NovaIcons.CheckCircleFilled,
+                contentDescription = stringResource(RCommon.string.share_to_chat_media_sent),
                 tint = PolkadotTheme.colors.fg.success,
             )
         }
@@ -78,6 +82,7 @@ private fun SharedMediaStatusOverlay(status: SharedMediaStatus) {
             NovaIcon(
                 modifier = Modifier.size(StatusIconSize),
                 imageVector = NovaIcons.WarningFilled,
+                contentDescription = stringResource(RCommon.string.share_to_chat_media_not_sent),
                 tint = PolkadotTheme.colors.fg.error,
             )
         }

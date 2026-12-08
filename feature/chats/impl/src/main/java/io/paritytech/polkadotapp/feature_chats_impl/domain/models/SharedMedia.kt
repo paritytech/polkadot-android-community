@@ -37,8 +37,7 @@ private const val VIDEO_MIME_PREFIX = "video/"
 private const val GENERIC_BINARY_MIME_TYPE = "application/octet-stream"
 private const val WILDCARD_MIME_SUFFIX = "/*"
 
-// The provider knows the item best, but some report a generic binary type; the intent's type then applies to every
-// item of a batch, so it only helps when it names a concrete type.
+// The intent's type covers the whole batch, so it is only trusted when it names a concrete type.
 fun resolveShareableMimeType(
     providerType: String?,
     declaredType: String?,

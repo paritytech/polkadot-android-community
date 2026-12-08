@@ -25,9 +25,9 @@ import javax.inject.Inject
 
 private const val SHARE_DIRECTORY = "$UPLOADS_DIRECTORY/share"
 private const val FALLBACK_EXTENSION = "bin"
+private const val CLAIMED_SHARE_PREFIX = "share-"
 
-// Shared items are copied right away: the sender's read grant can end before the user picks a chat. The copies sit
-// next to the attachment uploads, so sending one moves it into place instead of copying it a second time.
+// Items are copied at once because the sender's read grant can end before the user picks a chat.
 class SharedMediaStorage @Inject constructor(
     private val contentResolver: ContentResolver,
     private val fileProvider: FileProvider,
@@ -85,13 +85,12 @@ class SharedMediaStorage @Inject constructor(
         }
     }
 
-    // Moving the item out of its session leaves it to the upload when the session is discarded, and a send retried
-    // after a failure finds it already moved.
+    // A claimed item lives outside its session, so discard() leaves it to the upload and a retried send still finds it.
     suspend fun claim(sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Uri> = withContext(coroutineDispatchers.io) {
         runCancellableCatching {
             val extension = media.mimeType.fileExtension()
             val staged = stagedFile(sessionId, media.position, media.mimeType)
-            val claimed = fileProvider.getFileInScopedStorage("$UPLOADS_DIRECTORY/share-${sessionId.directoryName()}-${media.position}.$extension")
+            val claimed = fileProvider.getFileInScopedStorage("$UPLOADS_DIRECTORY/$CLAIMED_SHARE_PREFIX${sessionId.directoryName()}-${media.position}.$extension")
 
             staged to claimed
         }.flatMap { (staged, claimed) ->

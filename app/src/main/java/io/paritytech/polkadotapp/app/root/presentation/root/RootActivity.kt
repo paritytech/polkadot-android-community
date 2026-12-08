@@ -279,7 +279,6 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
 
     private fun processIntent(intent: Intent, isRestored: Boolean) {
         if (mediaShareReader.canRead(intent)) {
-            // A recreated activity and a launch from Recents both replay the original share; it was consumed already.
             val isReplayed = isRestored || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
             if (!isReplayed) viewModel.handleMediaShare(mediaShareReader.read(intent))
             return
