@@ -53,9 +53,12 @@ class MediaShareReader @Inject constructor(
     }
 }
 
-// Another app could point a share at our own provider or at a raw file path, and so get our private files sent into a
-// chat. Only content another app serves is read.
 internal fun Uri.isThirdPartyContent(ownAuthorities: Set<String>): Boolean {
-    val authority = authority ?: return false
-    return scheme == ContentResolver.SCHEME_CONTENT && authority !in ownAuthorities
+    return isThirdPartyContent(scheme = scheme, authority = authority, ownAuthorities = ownAuthorities)
+}
+
+// A `0@` or `0%40` user prefix still resolves to our own provider, so it is dropped the way ContentResolver drops it.
+internal fun isThirdPartyContent(scheme: String?, authority: String?, ownAuthorities: Set<String>): Boolean {
+    val providerAuthority = authority?.substringAfterLast('@') ?: return false
+    return scheme == ContentResolver.SCHEME_CONTENT && providerAuthority !in ownAuthorities
 }
