@@ -11,10 +11,12 @@ import io.paritytech.polkadotapp.common.utils.flowOf
 import io.paritytech.polkadotapp.common.utils.inBackground
 import io.paritytech.polkadotapp.common.utils.launchUnit
 import io.paritytech.polkadotapp.common.utils.shareInBackground
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatFeedPayload
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageUiModel
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.toOpenChatRequest
 import io.paritytech.polkadotapp.feature_chats_impl.domain.mediaViewer.ChatMediaViewerInteractor
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.MediaType
 import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.MessageOriginDisplayResolver
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.error.SaveToGalleryFailedPresentationError
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.toUi
@@ -36,7 +38,7 @@ class ChatMediaViewerViewModel @Inject constructor(
     private val sharingManager: SharingManager,
     private val timeFormatter: TimeFormatter,
     private val timeProvider: TimeProvider
-) : BaseViewModel(), ChatMediaViewerContract {
+) : BaseViewModel() {
     private val openChatRequest = savedStateHandle.getPayload<ChatFeedPayload>().toOpenChatRequest()
 
     private val originDisplayResolver = flowOf { interactor.getMessageOriginDisplayResolver(openChatRequest) }
@@ -46,7 +48,7 @@ class ChatMediaViewerViewModel @Inject constructor(
     private val controlsVisible = MutableStateFlow(true)
     private val isSaving = MutableStateFlow(false)
 
-    override val state = combine(viewedMessage, controlsVisible, originDisplayResolver) { message, controlsVisible, resolver ->
+    val state = combine(viewedMessage, controlsVisible, originDisplayResolver) { message, controlsVisible, resolver ->
         message?.toUiState(controlsVisible, resolver)
     }
         .inBackground()
@@ -56,47 +58,50 @@ class ChatMediaViewerViewModel @Inject constructor(
             initialValue = null
         )
 
-    override fun onMediaClick(message: ChatMessageUiModel.Multimedia) {
+    fun onMediaClick(message: ChatMessageUiModel.Multimedia) {
         if (message.isOpenable()) {
             controlsVisible.value = true
             viewedMessage.value = message
         }
     }
 
-    override fun onViewerClick() {
+    fun onViewerClick() {
         controlsVisible.update { !it }
     }
 
-    override fun onControlsVisibilityChange(visible: Boolean) {
+    fun onControlsVisibilityChange(visible: Boolean) {
         controlsVisible.value = visible
     }
 
-    override fun onSaveClick() = launchUnit {
+    fun onSaveClick() = launchUnit {
         val message = viewedMessage.value ?: return@launchUnit
         val media = message.uri ?: return@launchUnit
         if (!isSaving.compareAndSet(expect = false, update = true)) return@launchUnit
 
-        interactor.saveToGallery(media, isVideo = message.isVideo())
+        interactor.saveToGallery(media, message.mediaType())
             .onSuccess { showMessage(RCommon.string.chat_media_viewer_saved) }
             .onFailure { showPresentationError(SaveToGalleryFailedPresentationError(it)) }
 
         isSaving.value = false
     }
 
-    override fun onShareClick() {
+    fun onShareClick() {
         val message = viewedMessage.value ?: return
         val media = message.uri ?: return
-        val file = interactor.getShareableFile(media, isVideo = message.isVideo())
+        val file = interactor.getShareableFile(media, message.mediaType())
 
         sharingManager.shareContent(ContentSharing.file(uri = file.uri, mimeType = file.mimeType))
     }
 
-    override fun onCloseClick() {
+    fun onCloseClick() {
         viewedMessage.value = null
     }
 
-    private fun ChatMessageUiModel.Multimedia.isVideo(): Boolean {
-        return type is ChatMessageUiModel.Multimedia.MultimediaType.Video
+    private fun ChatMessageUiModel.Multimedia.mediaType(): MediaType {
+        return when (type) {
+            is ChatMessageUiModel.Multimedia.MultimediaType.Image -> MediaType.IMAGE
+            is ChatMessageUiModel.Multimedia.MultimediaType.Video -> MediaType.VIDEO
+        }
     }
 
     private fun ChatMessageUiModel.Multimedia.toUiState(
@@ -109,12 +114,12 @@ class ChatMediaViewerViewModel @Inject constructor(
             ChatMediaViewerUiState(
                 messageId = id,
                 media = media,
-                kind = if (isVideo()) ChatMediaViewerUiState.Kind.VIDEO else ChatMediaViewerUiState.Kind.IMAGE,
+                mediaType = mediaType(),
                 aspectRatio = (type as? ChatMessageUiModel.Multimedia.MultimediaType.Image)
                     ?.takeIf { it.width > 0 && it.height > 0 }
                     ?.let { it.width.toFloat() / it.height.toFloat() },
                 senderName = sender.name,
-                senderAvatar = sender.avatar.toUi(),
+                senderAvatar = if (origin is ChatMessageOrigin.User) null else sender.avatar.toUi(),
                 sentDate = timeFormatter.formatChatDateSeparator(timestamp, timeProvider.now().toEpochMilliseconds()),
                 sentTime = timeFormatter.formatTime(timestamp),
                 controlsVisible = controlsVisible
