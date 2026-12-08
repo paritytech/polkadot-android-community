@@ -1,16 +1,15 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.main.components.privacyMode
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -18,44 +17,40 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.util.lerp
+import androidx.compose.ui.unit.LayoutDirection
 import io.paritytech.polkadotapp.common.presentation.paymentAsset.LocalPaymentAssetBrand
 import io.paritytech.polkadotapp.common.presentation.paymentAsset.PaymentAssetBrand
+import io.paritytech.polkadotapp.design.components.glass.GlassSwitchOption
+import io.paritytech.polkadotapp.design.components.glass.GlassSwitchPicture
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.RecyclingStrategyType
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
  * The primary operating-mode control of the payment system: how much of what the user receives is held back
  * to gain privacy before it can be spent again.
  *
- * The selected mode is marked by a ring on the track, moved either by tapping a mode or by dragging it, in
- * which case it settles on the nearest one on release. The track carries intermediate units between the three
- * presets: the underlying model is continuous in two parameters, so the positions between presets are the
- * ones a later release opens up.
+ * It is a switch with a place for each of the three modes, showing the mode's icon and name. A glass lens
+ * rests on the selected one (a raised plate where glass cannot be drawn) and is moved either by tapping a
+ * mode or by dragging, in which case it settles on the nearest mode on release. The lens has nowhere to
+ * rest between two modes.
  *
  * Quota is deliberately absent from the copy — it is managed automatically and the user cannot act on it.
  */
@@ -107,30 +102,32 @@ private fun ModeSelector(
     // frame — before the row has been measured and a pixel anchor could be known.
     val position = remember { Animatable(selectedIndex.toFloat()) }
     var isDragging by remember { mutableStateOf(false) }
-    var trackWidth by remember { mutableIntStateOf(0) }
 
     val interactionSources = remember { List(modes.size) { MutableInteractionSource() }.toImmutableList() }
-
-    // How long a crossing's cross-fades run. Written on every pointer sample and read only when a
-    // crossing starts one, so it is deliberately kept out of the snapshot system: an observable value here
-    // would recompose the selector on every sample of every drag without changing anything on screen.
-    val dragFade = remember { DragFade() }
+    val options = remember(appearances) {
+        appearances
+            .map {
+                GlassSwitchOption(
+                    icon = it.icon,
+                    label = it.label,
+                    color = it.colors.selected.fillTop,
+                    colorOnLight = it.colors.selected.fillBottom
+                )
+            }
+            .toImmutableList()
+    }
 
     val haptics = LocalHapticFeedback.current
-    // The mark the ring was last over. Held across drag events so a tick fires on crossing one,
-    // not on every pointer sample.
-    var lastMarkIndex by remember { mutableIntStateOf(0) }
+    val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     val nearestIndex by remember {
         derivedStateOf { position.value.roundToInt().coerceIn(modes.indices) }
     }
 
     // Outside a drag the selected mode is the truth; only while a finger is down does the nearest one lead,
-    // so the circles and the description follow the ring rather than the mode still committed.
+    // so the description follows the lens rather than the mode still committed.
     val highlightedIndex = if (isDragging) nearestIndex else selectedIndex
 
-    // A zero-distance tween still runs its full length and the glow waits on it, so the ring is only animated
-    // home when it is away.
     LaunchedEffect(selectedIndex, isDragging) {
         if (!isDragging && position.value != selectedIndex.toFloat()) {
             position.animateTo(selectedIndex.toFloat(), SELECTION_ANIMATION)
@@ -138,45 +135,18 @@ private fun ModeSelector(
     }
 
     Column {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(MODE_BOX_SIZE)
-                .onSizeChanged { trackWidth = it.width }
-        ) {
-            // The visuals carry no semantics of their own; the touch targets below describe each mode in one
-            // node, so a screen reader reads a mode once rather than as three loose fragments.
-            Box(modifier = Modifier.clearAndSetSemantics { }) {
-                PrivacyModeTrack(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxWidth()
-                        .height(TRACK_HEIGHT)
-                )
-
-                modes.indices.forEach { index ->
-                    ModeCircle(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .offset(centreOffset({ index.toFloat() }, { trackWidth }, modes.lastIndex)),
-                        appearance = appearances[index],
-                        state = when {
-                            !isDragging && !position.isRunning && index == selectedIndex -> CircleState.Settled
-                            index == highlightedIndex -> CircleState.Grown
-                            else -> CircleState.Resting
-                        },
-                        interactionSource = interactionSources[index]
-                    )
-                }
-
-                SelectionRing(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset(centreOffset({ position.value }, { trackWidth }, modes.lastIndex)),
-                    colors = appearances[nearestIndex].colors.selected,
-                    fadeMillis = { if (isDragging) dragFade.millis else TAP_FADE_MILLIS }
-                )
-            }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // The picture carries no semantics of its own; the touch targets below describe each mode in one
+            // node, so a screen reader reads a mode once rather than as loose fragments.
+            GlassSwitchPicture(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clearAndSetSemantics { },
+                position = { position.value },
+                options = options,
+                labelStyle = PolkadotTheme.typography.label.smallEmphasized,
+                surface = PolkadotTheme.colors.bg.surface.container
+            )
 
             // The drag lives on the parent of the touch targets: a tap never crosses the slop, so it reaches
             // the cell below, and once a drag starts the cell's own click is cancelled.
@@ -184,12 +154,15 @@ private fun ModeSelector(
                 modifier = Modifier
                     .matchParentSize()
                     .selectableGroup()
-                    .pointerInput(modes.size) {
+                    .pointerInput(modes.size, isMirrored) {
+                        // The mode the lens was last nearest to, so a tick fires on crossing into another
+                        // and not on every pointer sample.
+                        var crossedInto = 0
+
                         detectHorizontalDragGestures(
                             onDragStart = {
                                 isDragging = true
-                                dragFade.millis = SLOW_DRAG_FADE_MILLIS
-                                lastMarkIndex = markIndexOf(position.value, size.width, TRACK_INSET.toPx(), TICK_STEP.toPx(), modes.lastIndex)
+                                crossedInto = position.value.roundToInt()
                             },
                             onDragCancel = {
                                 scope.launch {
@@ -209,27 +182,21 @@ private fun ModeSelector(
                                     isDragging = false
                                 }
                             },
-                            onHorizontalDrag = { change, dragAmount ->
+                            onHorizontalDrag = { change, _ ->
                                 change.consume()
 
-                                val step = trackStep(size.width, TRACK_INSET.toPx(), modes.lastIndex)
-                                if (step > 0f) {
-                                    val elapsed = change.uptimeMillis - change.previousUptimeMillis
-                                    dragFade.observe(dragAmount, step, elapsed)
-
-                                    val dragged = (change.position.x - TRACK_INSET.toPx()) / step
+                                val place = size.width.toFloat() / modes.size
+                                if (place > 0f) {
+                                    // A mode sits in the middle of its place, so the lens is centered under
+                                    // the finger. The first mode is on the right where reading runs that way.
+                                    val across = change.position.x / place - HALF_PLACE
+                                    val dragged = if (isMirrored) modes.lastIndex - across else across
                                     val clamped = dragged.coerceIn(0f, modes.lastIndex.toFloat())
 
-                                    val mark = markIndexOf(
-                                        clamped,
-                                        size.width,
-                                        TRACK_INSET.toPx(),
-                                        TICK_STEP.toPx(),
-                                        modes.lastIndex
-                                    )
-                                    if (mark != lastMarkIndex) {
-                                        lastMarkIndex = mark
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    val nearest = clamped.roundToInt()
+                                    if (nearest != crossedInto) {
+                                        crossedInto = nearest
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     }
 
                                     scope.launch { position.snapTo(clamped) }
@@ -260,57 +227,8 @@ private fun ModeSelector(
     }
 }
 
-// [position] is a fractional mode index, so the selection tracks a finger continuously.
-private fun centreOffset(
-    position: () -> Float,
-    trackWidth: () -> Int,
-    lastIndex: Int
-): Density.() -> IntOffset = {
-    val inset = TRACK_INSET.toPx()
-    val centre = inset + position() * trackStep(trackWidth(), inset, lastIndex)
-
-    IntOffset(x = (centre - MODE_BOX_SIZE.toPx() / 2f).roundToInt(), y = 0)
-}
-
-private fun trackStep(trackWidth: Int, inset: Float, lastIndex: Int): Float {
-    val span = trackWidth - inset * 2f
-
-    return if (span > 0f && lastIndex > 0) span / lastIndex else 0f
-}
-
-private fun markIndexOf(
-    position: Float,
-    trackWidth: Int,
-    inset: Float,
-    markStep: Float,
-    lastIndex: Int
-): Int {
-    val offsetFromScaleStart = position * trackStep(trackWidth, inset, lastIndex)
-
-    return if (markStep > 0f) floor(offsetFromScaleStart / markStep).toInt() else 0
-}
-
-private class DragFade {
-    var millis: Int = SLOW_DRAG_FADE_MILLIS
-
-    fun observe(dragAmount: Float, step: Float, elapsedMillis: Long) {
-        val speed = abs(dragAmount) / step * MILLIS_IN_SECOND / elapsedMillis.coerceAtLeast(1L)
-        val fraction = (speed / FAST_DRAG_SPEED).coerceIn(0f, 1f)
-
-        // A single pointer sample is jittery; the fade should follow the gesture, not one frame of it.
-        millis = lerp(millis, lerp(SLOW_DRAG_FADE_MILLIS, FAST_DRAG_FADE_MILLIS, fraction), FADE_SMOOTHING)
-    }
-}
-
-private const val SLOW_DRAG_FADE_MILLIS = 280
-private const val FAST_DRAG_FADE_MILLIS = 140
-private const val TAP_FADE_MILLIS = FAST_DRAG_FADE_MILLIS
-
-// Mode widths per second at which the fade reaches its shortest.
-private const val FAST_DRAG_SPEED = 3f
-
-private const val FADE_SMOOTHING = 0.4f
-private const val MILLIS_IN_SECOND = 1000f
+private const val HALF_PLACE = 0.5f
+private val SELECTION_ANIMATION = tween<Float>(durationMillis = 200, easing = FastOutSlowInEasing)
 
 @Preview
 @Composable
