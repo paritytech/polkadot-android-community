@@ -16,10 +16,14 @@ import io.paritytech.polkadotapp.design.components.avatar.NovaContactItem
 import io.paritytech.polkadotapp.design.components.avatar.NovaContactItemType
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
+import io.paritytech.polkadotapp.design.components.empty.EmptyScreenState
+import io.paritytech.polkadotapp.design.components.glass.BLOCKED_ASPECT_RATIO
+import io.paritytech.polkadotapp.design.components.glass.BlockedPicture
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.components.topbar.PolkadotTopBar
 import io.paritytech.polkadotapp.design.components.topbar.TopBarTitleAlignment
 import io.paritytech.polkadotapp.design.components.topbar.rememberTopBarAction
+import io.paritytech.polkadotapp.design.utils.fitAspectRatio
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.blockedUsers.BlockedUsersContract
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.blockedUsers.models.BlockedUserUiModel
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.blockedUsers.models.BlockedUsersUiState
@@ -75,13 +79,27 @@ private fun BlockedUsersContent(
     onUnblockClick: (AccountId) -> Unit,
     onChatClick: (AccountId) -> Unit
 ) {
-    LazyColumn {
-        items(state.blockedUsers, key = { it.accountId.value.contentToString() }) { user ->
-            BlockedUserItem(
-                user = user,
-                onChatClick = { onChatClick(user.accountId) },
-                onUnblockClick = { onUnblockClick(user.accountId) }
+    if (state.blockedUsers.isEmpty()) {
+        EmptyScreenState(
+            modifier = Modifier.fillMaxSize(),
+            title = stringResource(RCommon.string.blocked_users_empty_title),
+            message = stringResource(RCommon.string.blocked_users_empty_message)
+        ) {
+            BlockedPicture(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fitAspectRatio(BLOCKED_ASPECT_RATIO)
             )
+        }
+    } else {
+        LazyColumn {
+            items(state.blockedUsers, key = { it.accountId.value.contentToString() }) { user ->
+                BlockedUserItem(
+                    user = user,
+                    onChatClick = { onChatClick(user.accountId) },
+                    onUnblockClick = { onUnblockClick(user.accountId) }
+                )
+            }
         }
     }
 }
