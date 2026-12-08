@@ -348,7 +348,7 @@
     <string name="pocket_id_share_message">Hey! I’m using the Polkadot app for chat. It’s private and easy to use. Download it at %1$s and add me – my username is %2$s.</string>
 
     <string name="send_payment_toolbar_title">Send Payment</string>
-    <string name="send_payment_search_placeholder">Type username or wallet address</string>
+    <string name="send_payment_search_placeholder">Type username</string>
     <string name="send_payment_to">To:</string>
     <string name="send_payment_open_chat_message">You need to first establish a chat before sending a payment</string>
     <string name="send_payment_send_to_yourself">Send to yourself</string>
@@ -667,7 +667,8 @@
 
     <string name="chat_search_empty_state_title">No results</string>
     <string name="chat_search_empty_state_message">There is no result for “%1$s”. Try a new search</string>
-    <string name="chat_search_prompt_message">Search by username or in messages</string>
+    <string name="chat_search_placeholder">Search contacts and messages</string>
+    <string name="chat_search_prompt_message">Type a name or a word from a message</string>
     <string name="chat_search_section_apps">APPS</string>
     <string name="chat_search_section_chats">CHATS AND CONTACTS</string>
     <string name="chat_search_section_messages">MESSAGES</string>
