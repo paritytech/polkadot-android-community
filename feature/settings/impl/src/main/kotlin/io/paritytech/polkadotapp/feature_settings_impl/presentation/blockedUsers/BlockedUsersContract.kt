@@ -1,11 +1,12 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.blockedUsers
 
 import io.paritytech.polkadotapp.common.domain.model.AccountId
+import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.blockedUsers.models.BlockedUsersUiState
 import kotlinx.coroutines.flow.StateFlow
 
 interface BlockedUsersContract {
-    val state: StateFlow<BlockedUsersUiState>
+    val state: StateFlow<LoadingState<BlockedUsersUiState>>
 
     fun onBackClick()
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.domain.model.AccountId
+import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.design.components.avatar.NovaContactItem
 import io.paritytech.polkadotapp.design.components.avatar.NovaContactItemType
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
@@ -38,7 +39,7 @@ fun BlockedUsersScreen(contract: BlockedUsersContract) {
 
 @Composable
 private fun BlockedUsersScreenInternal(
-    state: BlockedUsersUiState,
+    state: LoadingState<BlockedUsersUiState>,
     onBackClick: () -> Unit,
     onUnblockClick: (AccountId) -> Unit,
     onChatClick: (AccountId) -> Unit
@@ -55,15 +56,32 @@ private fun BlockedUsersScreenInternal(
                 titleAlignment = TopBarTitleAlignment.Center,
             )
 
-            LazyColumn {
-                items(state.blockedUsers, key = { it.accountId.value.contentToString() }) { user ->
-                    BlockedUserItem(
-                        user = user,
-                        onChatClick = { onChatClick(user.accountId) },
-                        onUnblockClick = { onUnblockClick(user.accountId) }
-                    )
-                }
+            when (state) {
+                is LoadingState.Loaded -> BlockedUsersContent(
+                    state = state.data,
+                    onUnblockClick = onUnblockClick,
+                    onChatClick = onChatClick
+                )
+
+                is LoadingState.Error, LoadingState.Loading -> Unit
             }
+        }
+    }
+}
+
+@Composable
+private fun BlockedUsersContent(
+    state: BlockedUsersUiState,
+    onUnblockClick: (AccountId) -> Unit,
+    onChatClick: (AccountId) -> Unit
+) {
+    LazyColumn {
+        items(state.blockedUsers, key = { it.accountId.value.contentToString() }) { user ->
+            BlockedUserItem(
+                user = user,
+                onChatClick = { onChatClick(user.accountId) },
+                onUnblockClick = { onUnblockClick(user.accountId) }
+            )
         }
     }
 }
