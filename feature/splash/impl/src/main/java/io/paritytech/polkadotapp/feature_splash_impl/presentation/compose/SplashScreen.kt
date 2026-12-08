@@ -5,9 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,12 +21,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.paritytech.polkadotapp.design.components.glass.OFFLINE_ASPECT_RATIO
+import io.paritytech.polkadotapp.design.components.glass.OfflinePicture
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_splash_impl.presentation.SplashViewModel
-import io.paritytech.polkadotapp.feature_splash_impl.presentation.compose.components.icons.PolkadotLogo
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
@@ -44,10 +47,10 @@ fun SplashScreen(viewModel: SplashViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Image(
-                        imageVector = PolkadotLogo,
-                        contentDescription = "logo",
-                        colorFilter = ColorFilter.tint(PolkadotTheme.colors.fg.primary)
+                    OfflinePicture(
+                        modifier = Modifier
+                            .width(WaitingPictureWidth)
+                            .aspectRatio(OFFLINE_ASPECT_RATIO)
                     )
 
                     VerticalSpacer { mediumIncreased }
@@ -87,3 +90,4 @@ fun SplashScreen(viewModel: SplashViewModel) {
 
 // 288dp = system splash icon canvas, so the mark keeps its size and place at hand-over
 private val SplashIconCanvasSize = 288.dp
+private val WaitingPictureWidth = 300.dp
