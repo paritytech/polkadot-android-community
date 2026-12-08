@@ -90,7 +90,6 @@ internal class ChatMediaViewerLink(
     val landedMessageId: ChatMessageId?,
     val morphingMessageId: ChatMessageId?,
     val cornerScale: () -> Float?,
-    val feedClip: ChatMediaFeedClip,
     val open: (ChatMessageUiModel.Multimedia, ChatBubbleCorners) -> Unit
 )
 
@@ -104,8 +103,14 @@ internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : Sh
     var footerLayer: GraphicsLayer? = null
 
     // Measured in the same frame right before the media is drawn for the overlay, in the media's own coordinates.
-    var footerCut: FooterCut? = null
+    var footerCutLayer: GraphicsLayer? = null
         private set
+    var footerCutOffset: Offset = Offset.Zero
+        private set
+    var footerCutEdge: Float = 0f
+        private set
+
+    private val overlayClipPath = Path()
 
     private var startTopEdge: Float? = null
     private var startFooterEdge: Float? = null
@@ -115,7 +120,7 @@ internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : Sh
         startTopEdge = null
         startFooterEdge = null
         startProgress = null
-        footerCut = null
+        footerCutLayer = null
     }
 
     override fun getClipPath(
@@ -124,7 +129,7 @@ internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : Sh
         layoutDirection: LayoutDirection,
         density: Density
     ): Path? {
-        footerCut = null
+        footerCutLayer = null
         val overlay = overlayCoordinates?.takeIf { it.isAttached } ?: return null
         val feed = feedCoordinates?.takeIf { it.isAttached } ?: return null
         val progress = landingProgress() ?: return null
@@ -139,19 +144,15 @@ internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : Sh
         if (footer != null && layer != null) {
             val footerBounds = overlay.localBoundingBoxOf(footer)
             val from = startFooterEdge ?: maxOf(footerBounds.top, bounds.bottom).also { startFooterEdge = it }
-            footerCut = FooterCut(
-                layer = layer,
-                offset = footerBounds.topLeft - bounds.topLeft,
-                edge = lerp(from, footerBounds.top, flight) - bounds.top
-            )
+            footerCutLayer = layer
+            footerCutOffset = footerBounds.topLeft - bounds.topLeft
+            footerCutEdge = lerp(from, footerBounds.top, flight) - bounds.top
         }
 
-        return Path().apply {
-            addRect(Rect(0f, topEdge, overlay.size.width.toFloat(), overlay.size.height.toFloat()))
-        }
+        overlayClipPath.rewind()
+        overlayClipPath.addRect(Rect(0f, topEdge, overlay.size.width.toFloat(), overlay.size.height.toFloat()))
+        return overlayClipPath
     }
-
-    class FooterCut(val layer: GraphicsLayer, val offset: Offset, val edge: Float)
 }
 
 internal val LocalChatMediaViewer = compositionLocalOf<ChatMediaViewerLink?> { null }
@@ -195,7 +196,6 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
                 landedMessageId = landedMessageId,
                 morphingMessageId = morphingMedia?.messageId,
                 cornerScale = cornerScale,
-                feedClip = feedClip,
                 open = { message, corners ->
                     feedClip.reset()
                     morphingMedia = MorphingMedia(message.id, corners)
@@ -269,8 +269,9 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
 @Composable
 internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: ChatBubbleCorners): Modifier {
     val link = LocalChatMediaViewer.current
+    val feedClip = LocalChatMediaFeedClip.current
 
-    return if (link == null) {
+    return if (link == null || feedClip == null) {
         this
     } else {
         with(link.sharedTransitionScope) {
@@ -284,7 +285,7 @@ internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: 
                     sharedContentState = rememberSharedContentState(chatMediaSharedKey(messageId)),
                     visible = link.viewedMessageId != messageId,
                     boundsTransform = MEDIA_BOUNDS_TRANSFORM,
-                    clipInOverlayDuringTransition = link.feedClip
+                    clipInOverlayDuringTransition = feedClip
                 )
             }
 
@@ -295,7 +296,7 @@ internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: 
                 .mediaCornerClip(
                     shape = { link.cornerScale()?.takeIf { link.morphingMessageId == messageId }?.let(corners::toShape) }
                 )
-                .mediaFooterCut(cut = { link.feedClip.footerCut?.takeIf { isMorphing() } })
+                .mediaFooterCut(feedClip = feedClip, isCutting = isMorphing)
         }
     }
 }
@@ -329,20 +330,25 @@ internal fun Modifier.chatMediaFeedFooter(): Modifier {
 }
 
 // The input has gaps the bubbles show through, so instead of a clip the media is erased by as much as the input covers.
-private fun Modifier.mediaFooterCut(cut: () -> ChatMediaFeedClip.FooterCut?): Modifier = drawWithContent {
-    val footerCut = cut()
-    if (footerCut == null) {
-        drawContent()
-    } else {
-        drawIntoCanvas { canvas ->
-            canvas.saveLayer(size.toRect(), Paint())
+private fun Modifier.mediaFooterCut(feedClip: ChatMediaFeedClip, isCutting: () -> Boolean): Modifier {
+    val layerPaint = Paint()
+    val erasePaint = Paint().apply { blendMode = BlendMode.DstOut }
+
+    return drawWithContent {
+        val footerLayer = feedClip.footerCutLayer?.takeIf { isCutting() }
+        if (footerLayer == null) {
             drawContent()
-            canvas.saveLayer(size.toRect(), Paint().apply { blendMode = BlendMode.DstOut })
-            clipRect(top = footerCut.edge) {
-                translate(footerCut.offset.x, footerCut.offset.y) { drawLayer(footerCut.layer) }
+        } else {
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(size.toRect(), layerPaint)
+                drawContent()
+                canvas.saveLayer(size.toRect(), erasePaint)
+                clipRect(top = feedClip.footerCutEdge) {
+                    translate(feedClip.footerCutOffset.x, feedClip.footerCutOffset.y) { drawLayer(footerLayer) }
+                }
+                canvas.restore()
+                canvas.restore()
             }
-            canvas.restore()
-            canvas.restore()
         }
     }
 }
