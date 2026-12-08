@@ -62,7 +62,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.comp
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.ChatSearchRowAction
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.ChatSearchUiState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.RecentChatUiModel
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.BlurMorphIcon
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.BlurSwapIcon
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.rememberSearchPullState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -147,10 +147,10 @@ private fun ChatSearchScreenInternal(
                     placeholder = stringResource(RCommon.string.chat_search_placeholder),
                     focusRequester = focusRequester,
                     leadingIconContent = {
-                        BlurMorphIcon(
+                        BlurSwapIcon(
                             from = NovaIcons.ArrowLeft,
                             to = NovaIcons.Search,
-                            progress = { pullToCloseState.morphProgress },
+                            isSwapped = pullToCloseState.isFinishing,
                         )
                     },
                 )

@@ -67,7 +67,7 @@ private fun ChatListScreenInternal(
                     onPulledOpen = onSearchBarClick,
                     header = {
                         IdleSearchEntry(
-                            morphProgress = { revealState.morphProgress },
+                            isOpening = revealState.isFinishing,
                             onClick = { if (!revealState.isFinishing) onSearchBarClick() },
                         )
                     },
