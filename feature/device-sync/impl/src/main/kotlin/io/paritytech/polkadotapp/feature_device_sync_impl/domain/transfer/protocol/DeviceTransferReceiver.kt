@@ -9,13 +9,13 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncU
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 class DeviceTransferReceiver(
     private val applyUpdate: suspend (SyncUpdateScale) -> Unit,
@@ -30,28 +30,23 @@ class DeviceTransferReceiver(
         cancelRequest.complete(Unit)
     }
 
-    suspend fun run(transport: DataTransport): DeviceTransferReceiverOutcome = coroutineScope {
-        val senderEnd = CompletableDeferred<DeviceTransferReceiverOutcome>()
+    suspend fun run(transport: DataTransport): DeviceTransferReceiverOutcome = raceFirst(
+        { applyUpdates(transport) },
+        { awaitSenderEnd(transport) },
+        { awaitCancelRequest(transport) },
+    )
 
-        val updateListening = launch(start = CoroutineStart.UNDISPATCHED) {
-            transport.subscribeSyncMessages().collect { message ->
-                if (message is SyncMessageScale.Update) apply(transport, message.update)
-            }
+    private suspend fun applyUpdates(transport: DataTransport): Nothing {
+        transport.subscribeSyncMessages().collect { message ->
+            if (message is SyncMessageScale.Update) apply(transport, message.update)
         }
-        val controlListening = launch(start = CoroutineStart.UNDISPATCHED) {
-            transport.subscribeControls().collect { control ->
-                handleControl(transport, control)?.let(senderEnd::complete)
-            }
-        }
+        awaitCancellation()
+    }
 
-        val outcome = raceFirst(
-            { senderEnd.await() },
-            { awaitCancelRequest(transport) },
-        )
-
-        updateListening.cancel()
-        controlListening.cancel()
-        outcome
+    private suspend fun awaitSenderEnd(transport: DataTransport): DeviceTransferReceiverOutcome {
+        return transport.subscribeControls()
+            .mapNotNull { control -> handleControl(transport, control) }
+            .first()
     }
 
     private suspend fun apply(transport: DataTransport, update: SyncUpdateScale) {

@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.di
 
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
@@ -20,8 +21,13 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.RealDevi
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.RealDeviceTransferRequestRepository
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.RealDeviceSyncCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.activeInstallation.RealActiveInstallationManager
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferKeyScheduleProvider
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.RealDeviceTransferKeyScheduleProvider
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ChatStateEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ContactEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.DeviceEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.MessageEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeedProvider
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.RealDeviceTransferSeedProvider
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.discovery.RealDeviceTransferRequestListener
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.discovery.RealDeviceTransferRequestPublisher
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.initialization.ActiveInstallationInitializer
@@ -42,9 +48,9 @@ internal interface DeviceSyncModule {
     ): ActiveInstallationRecordRepository
 
     @Binds
-    fun bindDeviceTransferKeyScheduleProvider(
-        impl: RealDeviceTransferKeyScheduleProvider
-    ): DeviceTransferKeyScheduleProvider
+    fun bindDeviceTransferSeedProvider(
+        impl: RealDeviceTransferSeedProvider
+    ): DeviceTransferSeedProvider
 
     @Binds
     fun bindDeviceInfoProvider(impl: RealDeviceInfoProvider): DeviceInfoProvider
@@ -70,4 +76,19 @@ internal interface DeviceSyncModule {
     @Binds
     @IntoSet
     fun bindActiveInstallationInitializer(impl: ActiveInstallationInitializer): AppInitializer
+
+    companion object {
+        @Provides
+        fun provideSyncEntityCollectors(
+            deviceCollector: DeviceEntityCollector,
+            contactCollector: ContactEntityCollector,
+            chatStateCollector: ChatStateEntityCollector,
+            messageCollector: MessageEntityCollector,
+        ): List<@JvmSuppressWildcards SyncEntityCollector> = listOf(
+            deviceCollector,
+            contactCollector,
+            chatStateCollector,
+            messageCollector,
+        )
+    }
 }

@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions
 
+import io.paritytech.polkadotapp.common.data.encryption.MessageEncryption
+import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.InformationSize
 import io.paritytech.polkadotapp.feature_account_api.domain.model.MetaAccount
 import io.paritytech.polkadotapp.feature_account_api.domain.model.SharedSecretDerivationDomain
@@ -9,17 +11,19 @@ import io.paritytech.polkadotapp.feature_statement_store_api.domain.Communicatio
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSessionCreator
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.MessageCompactor
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.StatementStoreMessageProver
-import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.CommunicationSessionId
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.ContactDeviceProvider
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccountParams
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionSharedSecret
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementLifetime
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.StatementSubscriptionTracker
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.UntrackedStatementSubscriptions
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.encryption.MultiDeviceEnvelopeEncryption
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.encryption.toEnvelopeRecipients
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.encryption.toMessageEncryption
 import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.codec.IncomingTopicsProvider
 import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.codec.MultiDeviceOutgoingBodyBuilder
 import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.codec.OutgoingBodyBuilder
@@ -89,28 +93,26 @@ class RealCommunicationSessionCreator(
         replacementPolicy: PendingMessageReplacementPolicy,
         statementLifetime: StatementLifetime,
     ): CommunicationSession {
-        val outgoingTopic = deriveCommunicationTopic(localAccount, remoteAccount, encryption)
-        val envelopeEncryption = buildEnvelopeEncryption(localAccount)
+        val topics = SessionTopics.forEcdhSession(localAccount, remoteAccount, encryption)
+        val envelopeEncryption = buildEnvelopeEncryption(localAccount.accountId)
 
         val outgoingBuilder = SingleRequestOutgoingBodyBuilder(
-            outgoingTopic = outgoingTopic,
+            outgoingTopic = topics.outgoing,
             encryption = encryption,
             channelCreator = channelCreator,
         )
 
-        val topicsProvider = topicsProviderFactory.identityTopicOnly(
-            localAccount = localAccount,
-            remoteAccount = remoteAccount,
+        val topicsProvider = topicsProviderFactory.singleTopic(
+            topic = topics.incoming,
+            senderEncryptionPublicKey = remoteAccount.publicKey,
             encryption = encryption,
         )
 
         return buildSession(
             scope = scope,
-            localAccount = localAccount,
-            remoteAccount = remoteAccount,
+            topics = topics,
             encryption = encryption,
             envelopeEncryption = envelopeEncryption,
-            outgoingTopic = outgoingTopic,
             outgoingBuilder = outgoingBuilder,
             topicsProvider = topicsProvider,
             peerDevices = { contactDeviceProvider.getDevices(remoteAccount.accountId).toEnvelopeRecipients() },
@@ -133,11 +135,11 @@ class RealCommunicationSessionCreator(
         responsePolicy: IncomingRequestResponsePolicy,
         replacementPolicy: PendingMessageReplacementPolicy,
     ): CommunicationSession {
-        val outgoingTopic = deriveCommunicationTopic(localAccount, remoteAccount, perDeviceEncryption)
-        val envelopeEncryption = buildEnvelopeEncryption(localAccount)
+        val topics = SessionTopics.forEcdhSession(localAccount, remoteAccount, perDeviceEncryption)
+        val envelopeEncryption = buildEnvelopeEncryption(localAccount.accountId)
 
         val outgoingBuilder = MultiDeviceOutgoingBodyBuilder(
-            outgoingTopic = outgoingTopic,
+            outgoingTopic = topics.outgoing,
             encryption = perDeviceEncryption,
             envelopeEncryption = envelopeEncryption,
             remoteAccountId = remoteAccount.accountId,
@@ -153,11 +155,9 @@ class RealCommunicationSessionCreator(
 
         return buildSession(
             scope = scope,
-            localAccount = localAccount,
-            remoteAccount = remoteAccount,
+            topics = topics,
             encryption = perDeviceEncryption,
             envelopeEncryption = envelopeEncryption,
-            outgoingTopic = outgoingTopic,
             outgoingBuilder = outgoingBuilder,
             topicsProvider = topicsProvider,
             peerDevices = { contactDeviceProvider.getDevices(remoteAccount.accountId).toEnvelopeRecipients() },
@@ -169,19 +169,60 @@ class RealCommunicationSessionCreator(
         )
     }
 
+    override fun createSharedSecretSession(
+        scope: CoroutineScope,
+        localAccountId: AccountId,
+        remoteAccountId: AccountId,
+        sharedSecret: SessionSharedSecret,
+        maxStatementSize: InformationSize,
+        statementLifetime: StatementLifetime,
+    ): CommunicationSession {
+        val topics = SessionTopics(
+            sharedSecret = sharedSecret,
+            local = SessionAccountParams(localAccountId, pin = null),
+            remote = SessionAccountParams(remoteAccountId, pin = null),
+        )
+        val encryption = sharedSecret.toMessageEncryption()
+
+        val outgoingBuilder = SingleRequestOutgoingBodyBuilder(
+            outgoingTopic = topics.outgoing,
+            encryption = encryption,
+            channelCreator = channelCreator,
+        )
+
+        val topicsProvider = topicsProviderFactory.singleTopic(
+            topic = topics.incoming,
+            senderEncryptionPublicKey = null,
+            encryption = encryption,
+        )
+
+        return buildSession(
+            scope = scope,
+            topics = topics,
+            encryption = encryption,
+            envelopeEncryption = buildEnvelopeEncryption(localAccountId),
+            outgoingBuilder = outgoingBuilder,
+            topicsProvider = topicsProvider,
+            peerDevices = { emptyList() },
+            maxStatementSize = maxStatementSize,
+            compactor = null,
+            responsePolicy = IncomingRequestResponsePolicy.Always,
+            replacementPolicy = PendingMessageReplacementPolicy.AlwaysKeep,
+            statementLifetime = statementLifetime,
+        )
+    }
+
     private fun buildEnvelopeEncryption(
-        localAccount: SessionAccount.Local
+        localAccountId: AccountId
     ): MultiDeviceEnvelopeEncryption = envelopeEncryptionFactory.create(
-        ourStatementAccountId = localAccount.accountId
+        ourStatementAccountId = localAccountId
     )
 
     private fun buildSession(
         scope: CoroutineScope,
-        localAccount: SessionAccount.Local,
-        remoteAccount: SessionAccount.Remote,
-        encryption: CommunicationEncryption,
+        topics: SessionTopics,
+        encryption: MessageEncryption,
         envelopeEncryption: MultiDeviceEnvelopeEncryption,
-        outgoingTopic: CommunicationSessionId,
         outgoingBuilder: OutgoingBodyBuilder,
         topicsProvider: IncomingTopicsProvider,
         peerDevices: suspend () -> List<MultiDeviceEnvelopeEncryption.Recipient>,
@@ -206,7 +247,7 @@ class RealCommunicationSessionCreator(
         )
 
         val transport = RealCommunicationTransport(
-            outgoingTopic = outgoingTopic,
+            outgoingTopic = topics.outgoing,
             outgoingBuilder = outgoingBuilder,
             incomingStream = incomingStream,
             decoder = decoder,
@@ -215,8 +256,7 @@ class RealCommunicationSessionCreator(
         )
 
         return RealCommunicationSession(
-            localAccount = localAccount,
-            remoteAccount = remoteAccount,
+            topics = topics,
             communicationTransport = transport,
             encryption = encryption,
             maxStatementSize = maxStatementSize,

@@ -1,12 +1,12 @@
-package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session
+package io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session
 
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.encodeToByteArray
 import io.paritytech.polkadotapp.common.utils.decodeFromByteArrayCatching
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.DeviceTransferSessionMessageScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.signaling.SyncSignalingEnvelope
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.signaling.SyncSignalingTransport
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.signaling.subscribeNewMessages
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling.SyncSignalingEnvelope
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling.SyncSignalingTransport
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling.subscribeNewMessages
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

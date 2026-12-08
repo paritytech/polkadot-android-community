@@ -6,4 +6,6 @@ interface ActiveInstallationManager {
     val status: StateFlow<InstallationStatus>
 
     suspend fun activateThisInstallation(): Result<Unit>
+
+    suspend fun followActiveInstallation()
 }

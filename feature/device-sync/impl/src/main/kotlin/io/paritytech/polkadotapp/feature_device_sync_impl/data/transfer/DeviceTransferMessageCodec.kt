@@ -2,10 +2,6 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer
 
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.encodeToByteArray
-import io.paritytech.polkadotapp.common.data.encryption.MessageEncryption
-import io.paritytech.polkadotapp.common.data.encryption.chaCha20Poly1305
-import io.paritytech.polkadotapp.common.data.encryption.hkdfSha256
-import io.paritytech.polkadotapp.common.domain.model.AeadKey
 import io.paritytech.polkadotapp.common.utils.decodeFromByteArrayCatching
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequest
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.DeviceTransferMessageScale
@@ -15,23 +11,16 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Instant
 
-class DeviceTransferMessageCipher @Inject constructor() {
-    fun seal(message: DeviceTransferMessage, requestKey: AeadKey): ByteArray {
-        val encoded = BinaryScale.encodeToByteArray<DeviceTransferMessageScale>(message.toScale())
-
-        return encryption(requestKey).encrypt(encoded)
+class DeviceTransferMessageCodec @Inject constructor() {
+    fun encode(message: DeviceTransferMessage): ByteArray {
+        return BinaryScale.encodeToByteArray<DeviceTransferMessageScale>(message.toScale())
     }
 
-    fun open(sealed: ByteArray, requestKey: AeadKey): DeviceTransferMessage? {
-        val encoded = runCatching { encryption(requestKey).decrypt(sealed) }.getOrNull() ?: return null
+    fun decode(encoded: ByteArray): DeviceTransferMessage? {
         val message = BinaryScale.decodeFromByteArrayCatching<DeviceTransferMessageScale>(encoded).getOrNull()
             ?: return null
 
         return runCatching { message.toDomain() }.getOrNull()
-    }
-
-    private fun encryption(requestKey: AeadKey): MessageEncryption {
-        return MessageEncryption.chaCha20Poly1305(hkdfSha256(requestKey.bytes.value))
     }
 
     private fun DeviceTransferMessage.toScale(): DeviceTransferMessageScale = when (this) {

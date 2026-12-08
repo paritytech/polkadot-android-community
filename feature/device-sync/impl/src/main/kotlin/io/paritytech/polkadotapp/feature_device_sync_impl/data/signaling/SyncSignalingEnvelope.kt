@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_device_sync_impl.domain.signaling
+package io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling
 
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.signaling.SignalingMessage
 import kotlinx.serialization.Serializable

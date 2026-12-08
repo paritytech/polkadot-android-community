@@ -6,18 +6,18 @@ import io.paritytech.polkadotapp.feature_account_api.data.storage.accountSecrets
 import io.paritytech.polkadotapp.feature_account_api.data.storage.accountSecrets.requireMetaAccountPassphrase
 import javax.inject.Inject
 
-interface DeviceTransferKeyScheduleProvider {
-    suspend fun get(): Result<DeviceTransferKeySchedule>
+interface DeviceTransferSeedProvider {
+    suspend fun get(): Result<DeviceTransferSeed>
 }
 
-class RealDeviceTransferKeyScheduleProvider @Inject constructor(
+class RealDeviceTransferSeedProvider @Inject constructor(
     private val accountRepository: AccountRepository,
     private val accountSecretsStorage: AccountSecretsStorage,
-) : DeviceTransferKeyScheduleProvider {
-    override suspend fun get(): Result<DeviceTransferKeySchedule> = runCancellableCatching {
+) : DeviceTransferSeedProvider {
+    override suspend fun get(): Result<DeviceTransferSeed> = runCancellableCatching {
         val walletAccount = accountRepository.getWalletAccount()
         val mnemonic = accountSecretsStorage.requireMetaAccountPassphrase(walletAccount.id)
 
-        DeviceTransferKeySchedule.fromEntropy(mnemonic.entropy)
+        DeviceTransferSeed.fromEntropy(mnemonic.entropy)
     }
 }

@@ -7,12 +7,17 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncM
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncUpdateScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
+import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransportState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 class DeviceTransferSender(
@@ -28,36 +33,35 @@ class DeviceTransferSender(
         cancelRequest.complete(Unit)
     }
 
-    suspend fun run(transport: DataTransport): DeviceTransferSenderOutcome = coroutineScope {
-        val acks = Channel<UInt>(Channel.UNLIMITED)
-        val receiverEnd = CompletableDeferred<DeviceTransferSenderOutcome>()
+    suspend fun run(transport: DataTransport): DeviceTransferSenderOutcome = raceFirst(
+        { awaitReceiverEnd(transport) },
+        { awaitCancelRequest(transport) },
+        { sendSnapshot(transport) },
+    )
 
-        val ackListening = launch(start = CoroutineStart.UNDISPATCHED) {
+    private suspend fun awaitReceiverEnd(transport: DataTransport): DeviceTransferSenderOutcome {
+        return transport.subscribeControls()
+            .mapNotNull { control -> control.toSenderOutcome() }
+            .first()
+    }
+
+    private suspend fun sendSnapshot(transport: DataTransport): Nothing = coroutineScope {
+        val acks = Channel<UInt>(Channel.UNLIMITED)
+
+        launch(start = CoroutineStart.UNDISPATCHED) {
             transport.subscribeSyncMessages().collect { message ->
                 if (message is SyncMessageScale.Ack) acks.send(message.ack.id)
             }
         }
-        val controlListening = launch(start = CoroutineStart.UNDISPATCHED) {
-            transport.subscribeControls().collect { control ->
-                control.toSenderOutcome()?.let(receiverEnd::complete)
-            }
-        }
 
-        val outcome = raceFirst(
-            {
-                sendSnapshot(transport, acks)
-                awaitCancellation()
-            },
-            { receiverEnd.await() },
-            { awaitCancelRequest(transport) },
-        )
+        transport.state
+            .filter { it == DataTransportState.Open }
+            .collectLatest { sendUnacknowledged(transport, acks) }
 
-        ackListening.cancel()
-        controlListening.cancel()
-        outcome
+        awaitCancellation()
     }
 
-    private suspend fun sendSnapshot(transport: DataTransport, acks: ReceiveChannel<UInt>) {
+    private suspend fun sendUnacknowledged(transport: DataTransport, acks: ReceiveChannel<UInt>) {
         transport.sendControl(DeviceTransferControlScale.Begin(totalChanges.toUInt()))
 
         for (update in updates) {

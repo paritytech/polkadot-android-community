@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_device_sync_impl.domain.signaling
+package io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling
 
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSession
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.CommunicationSessionEvent

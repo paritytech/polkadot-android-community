@@ -2,9 +2,6 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallati
 
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.encodeToByteArray
-import io.paritytech.polkadotapp.common.data.encryption.MessageEncryption
-import io.paritytech.polkadotapp.common.data.encryption.chaCha20Poly1305
-import io.paritytech.polkadotapp.common.domain.model.AeadKey
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.common.utils.decodeFromByteArrayCatching
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallation
@@ -13,19 +10,15 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.Versi
 import javax.inject.Inject
 import kotlin.time.Instant
 
-class ActiveInstallationRecordCipher @Inject constructor() {
-    fun seal(installation: ActiveInstallation, key: AeadKey): ByteArray {
+class ActiveInstallationRecordCodec @Inject constructor() {
+    fun encode(installation: ActiveInstallation): ByteArray {
         val record = VersionedActiveDeviceScale.V1(installation.toScale())
-        val encoded = BinaryScale.encodeToByteArray<VersionedActiveDeviceScale>(record)
 
-        return MessageEncryption.chaCha20Poly1305(key).encrypt(encoded)
+        return BinaryScale.encodeToByteArray<VersionedActiveDeviceScale>(record)
     }
 
-    fun open(sealed: ByteArray, key: AeadKey): ActiveInstallation? {
-        val encoded = runCatching { MessageEncryption.chaCha20Poly1305(key).decrypt(sealed) }.getOrNull() ?: return null
-        val record = BinaryScale.decodeFromByteArrayCatching<VersionedActiveDeviceScale>(encoded).getOrNull()
-
-        return when (record) {
+    fun decode(encoded: ByteArray): ActiveInstallation? {
+        return when (val record = BinaryScale.decodeFromByteArrayCatching<VersionedActiveDeviceScale>(encoded).getOrNull()) {
             is VersionedActiveDeviceScale.V1 -> record.installation.toDomain()
             null -> null
         }

@@ -7,14 +7,14 @@ import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceT
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestPublisher
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.device.DeviceInfoProvider
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferRequestRepository
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferKeyScheduleProvider
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeedProvider
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Instant
 
 class RealDeviceTransferRequestPublisher @Inject constructor(
-    private val keyScheduleProvider: DeviceTransferKeyScheduleProvider,
+    private val seedProvider: DeviceTransferSeedProvider,
     private val requestRepository: DeviceTransferRequestRepository,
     private val deviceInfoProvider: DeviceInfoProvider,
     private val timeProvider: TimeProvider,
@@ -37,6 +37,6 @@ class RealDeviceTransferRequestPublisher @Inject constructor(
     }
 
     private suspend fun publish(message: DeviceTransferMessage): Result<Unit> {
-        return keyScheduleProvider.get().flatMap { keys -> requestRepository.publishMessage(message, keys) }
+        return seedProvider.get().flatMap { seed -> requestRepository.publishMessage(message, seed.requestTopic, seed.requestKey) }
     }
 }
