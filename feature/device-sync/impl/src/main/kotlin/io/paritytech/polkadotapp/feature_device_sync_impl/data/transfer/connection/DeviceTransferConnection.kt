@@ -2,10 +2,10 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.connect
 
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.childScope
-import io.paritytech.polkadotapp.common.utils.flowOf
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling.SyncPeerChannelSignaling
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferRole
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransportState
@@ -25,12 +25,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -71,13 +69,16 @@ class DeviceTransferConnection(
     override suspend fun send(id: UseCaseId, data: UseCaseData) {
         do {
             val channel = awaitOpenChannel()
-            val isSent = merge(
-                flowOf {
+            val isSent = raceFirst(
+                {
                     channel.dataTransport.send(id, data)
                     true
                 },
-                connection.filter { it !is ConnectionState.Open || it.channel !== channel }.map { false },
-            ).first()
+                {
+                    connection.first { it !is ConnectionState.Open || it.channel !== channel }
+                    false
+                },
+            )
         } while (!isSent)
     }
 
@@ -134,22 +135,20 @@ class DeviceTransferConnection(
         }
     }
 
-    private suspend fun PeerChannel.awaitOpenOrEnd(): Boolean {
-        val opened = flowOf {
+    private suspend fun PeerChannel.awaitOpenOrEnd(): Boolean = raceFirst(
+        {
             dataTransport.awaitOpen()
             true
-        }
+        },
+        {
+            awaitEnd()
+            false
+        },
+    )
 
-        return merge(opened, endSignals().map { false }).first()
-    }
-
-    private suspend fun PeerChannel.awaitEnd() {
-        endSignals().first()
-    }
-
-    private fun PeerChannel.endSignals(): Flow<Unit> = merge(
-        connectionState.filter { it.isTerminal() }.map { },
-        flowOf { signaling.awaitReconnectRequest() },
+    private suspend fun PeerChannel.awaitEnd() = raceFirst<Unit>(
+        { connectionState.first { it.isTerminal() } },
+        { signaling.awaitReconnectRequest() },
     )
 
     private fun ConnectionState.currentChannel(): PeerChannel? = when (this) {
