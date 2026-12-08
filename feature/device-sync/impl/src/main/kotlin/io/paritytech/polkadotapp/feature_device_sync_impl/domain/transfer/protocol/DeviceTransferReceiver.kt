@@ -16,14 +16,18 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.Sy
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.OurDeviceKeypairProvider
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
+import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransportState
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import timber.log.Timber
 
 class DeviceTransferReceiver(
@@ -50,46 +54,56 @@ class DeviceTransferReceiver(
         cancelRequest.complete(Unit)
     }
 
-    suspend fun run(transport: DataTransport): DeviceTransferReceiverOutcome = coroutineScope {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun run(transport: DataTransport): DeviceTransferReceiverOutcome = transport.state
+        .filter { it == DataTransportState.Open }
+        .mapLatest { runOverConnection(transport) }
+        .first()
+
+    private suspend fun runOverConnection(transport: DataTransport): DeviceTransferReceiverOutcome {
         val senderStarted = CompletableDeferred<Unit>()
         val senderCompleted = CompletableDeferred<Unit>()
-        val senderAbort = CompletableDeferred<DeviceTransferReceiverOutcome>()
 
-        val updateListening = launch(start = CoroutineStart.UNDISPATCHED) {
-            transport.subscribeSyncMessages().collect { message ->
-                if (message is SyncMessageScale.Update) {
-                    senderStarted.await()
-                    apply(transport, message.update)
-                }
-            }
-        }
-        val controlListening = launch(start = CoroutineStart.UNDISPATCHED) {
-            transport.subscribeControls().collect { control ->
-                handleControl(control, senderStarted, senderCompleted, senderAbort)
-            }
-        }
-        val fileServing = launch(start = CoroutineStart.UNDISPATCHED) {
-            fileTransferFactory.createForDeviceTransfer(transport, FILE_PEER_LOG_ID, fileChannels).run()
-        }
-
-        transport.awaitOpen()
-
-        val outcome = raceFirst(
-            {
-                transport.sendControl(DeviceTransferControlScale.Resume(checkpointStorage.getCheckpoint(senderInstallationId)))
-                senderCompleted.await()
-                pullFiles()
-                transport.sendControl(DeviceTransferControlScale.ReceiverCompleted)
-                DeviceTransferReceiverOutcome.Completed
-            },
-            { senderAbort.await() },
+        return raceFirst(
+            { applyUpdates(transport, senderStarted) },
+            { handleControls(transport, senderStarted, senderCompleted) },
+            { serveFiles(transport) },
             { awaitCancelRequest(transport) },
+            { complete(transport, senderCompleted) },
         )
+    }
 
-        updateListening.cancel()
-        controlListening.cancel()
-        fileServing.cancel()
-        outcome
+    private suspend fun applyUpdates(transport: DataTransport, senderStarted: CompletableDeferred<Unit>): Nothing {
+        transport.subscribeSyncMessages().collect { message ->
+            if (message is SyncMessageScale.Update) {
+                senderStarted.await()
+                apply(transport, message.update)
+            }
+        }
+        awaitCancellation()
+    }
+
+    private suspend fun handleControls(
+        transport: DataTransport,
+        senderStarted: CompletableDeferred<Unit>,
+        senderCompleted: CompletableDeferred<Unit>,
+    ): DeviceTransferReceiverOutcome {
+        return transport.subscribeControls()
+            .mapNotNull { control -> handleControl(control, senderStarted, senderCompleted) }
+            .first()
+    }
+
+    private suspend fun serveFiles(transport: DataTransport): Nothing {
+        fileTransferFactory.createForDeviceTransfer(transport, FILE_PEER_LOG_ID, fileChannels).run()
+        awaitCancellation()
+    }
+
+    private suspend fun complete(transport: DataTransport, senderCompleted: CompletableDeferred<Unit>): DeviceTransferReceiverOutcome {
+        transport.sendControl(DeviceTransferControlScale.Resume(checkpointStorage.getCheckpoint(senderInstallationId)))
+        senderCompleted.await()
+        pullFiles()
+        transport.sendControl(DeviceTransferControlScale.ReceiverCompleted)
+        return DeviceTransferReceiverOutcome.Completed
     }
 
     private suspend fun apply(transport: DataTransport, update: SyncUpdateScale) {
@@ -116,22 +130,22 @@ class DeviceTransferReceiver(
         control: DeviceTransferControlScale,
         senderStarted: CompletableDeferred<Unit>,
         senderCompleted: CompletableDeferred<Unit>,
-        senderAbort: CompletableDeferred<DeviceTransferReceiverOutcome>,
-    ) {
-        when (control) {
-            is DeviceTransferControlScale.SenderStarted -> {
-                ourDeviceKeypairProvider.importPrivateKey(X25519PrivateKey.fromDerivedBytes(control.deviceEncryptionKey))
-                mutableProgress.value = DeviceTransferProgress.Syncing(appliedChanges = 0, totalChanges = control.totalChanges.toInt())
-                senderStarted.complete(Unit)
-            }
-
-            DeviceTransferControlScale.SenderCompleted -> senderCompleted.complete(Unit)
-
-            is DeviceTransferControlScale.Abort ->
-                senderAbort.complete(DeviceTransferReceiverOutcome.AbortedBySender(control.reason.toDomain()))
-
-            DeviceTransferControlScale.ReceiverCompleted, is DeviceTransferControlScale.Resume -> Unit
+    ): DeviceTransferReceiverOutcome? = when (control) {
+        is DeviceTransferControlScale.SenderStarted -> {
+            ourDeviceKeypairProvider.importPrivateKey(X25519PrivateKey.fromDerivedBytes(control.deviceEncryptionKey))
+            mutableProgress.value = DeviceTransferProgress.Syncing(appliedChanges = 0, totalChanges = control.totalChanges.toInt())
+            senderStarted.complete(Unit)
+            null
         }
+
+        DeviceTransferControlScale.SenderCompleted -> {
+            senderCompleted.complete(Unit)
+            null
+        }
+
+        is DeviceTransferControlScale.Abort -> DeviceTransferReceiverOutcome.AbortedBySender(control.reason.toDomain())
+
+        DeviceTransferControlScale.ReceiverCompleted, is DeviceTransferControlScale.Resume -> null
     }
 
     private suspend fun pullFiles() {

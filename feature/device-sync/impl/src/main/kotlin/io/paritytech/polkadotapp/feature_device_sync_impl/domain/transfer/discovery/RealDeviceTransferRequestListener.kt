@@ -11,7 +11,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTr
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferRequestRepository
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.ReceivedDeviceTransferMessage
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferKeyScheduleProvider
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeedProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -31,7 +31,7 @@ import kotlin.time.Instant
 
 class RealDeviceTransferRequestListener @Inject constructor(
     private val activeInstallationManager: ActiveInstallationManager,
-    private val keyScheduleProvider: DeviceTransferKeyScheduleProvider,
+    private val seedProvider: DeviceTransferSeedProvider,
     private val requestRepository: DeviceTransferRequestRepository,
     private val processedRequestStorage: DeviceTransferProcessedRequestStorage,
     private val timeProvider: TimeProvider,
@@ -52,16 +52,16 @@ class RealDeviceTransferRequestListener @Inject constructor(
     }
 
     private fun observePendingRequestWhileActive(): Flow<DeviceTransferRequest?> = flow {
-        val keys = keyScheduleProvider.get()
-            .logFailure("Failed to derive the device transfer keys")
+        val seed = seedProvider.get()
+            .logFailure("Failed to derive the device transfer seed")
             .getOrNull()
 
-        if (keys == null) {
+        if (seed == null) {
             emit(null)
             return@flow
         }
 
-        val discoveredMessages = requestRepository.subscribeMessages(keys)
+        val discoveredMessages = requestRepository.subscribeMessages(seed.requestTopic, seed.requestKey)
             .mapNotNull { pageResult ->
                 pageResult.onFailure { Timber.w(it, "Failed to read device transfer requests") }.getOrNull()
             }

@@ -40,7 +40,7 @@ class DeviceSyncRunner(
     private val peerLogId: String,
     private val ownDevicesJournal: OwnDevicesJournal,
     private val updateIdProvider: SyncUpdateIdProvider,
-    private val collector: SyncEntityCollector,
+    private val collectors: List<SyncEntityCollector>,
     private val applier: SyncEntityApplier,
     private val localSyncTrigger: LocalSyncTrigger,
 ) {
@@ -86,7 +86,7 @@ class DeviceSyncRunner(
         val checkpoint = ownDevicesJournal.getOutgoingUpdateTime(peerStatementAccountId) ?: 0L
         // Captured after the read so the new checkpoint covers exactly what we just collected.
         val timePoint = System.currentTimeMillis()
-        val entities = collector.collect(Instant.fromEpochMilliseconds(checkpoint))
+        val entities = collectors.collectAll(Instant.fromEpochMilliseconds(checkpoint))
 
         if (entities.isEmpty()) {
             Timber.i("DeviceSyncRunner: nothing to push to $peerLogId (checkpoint=$checkpoint)")

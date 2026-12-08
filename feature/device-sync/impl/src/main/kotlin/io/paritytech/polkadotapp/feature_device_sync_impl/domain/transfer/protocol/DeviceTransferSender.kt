@@ -8,13 +8,20 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.Sy
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.OurDeviceKeypairProvider
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
+import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransportState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 class DeviceTransferSender(
@@ -33,41 +40,42 @@ class DeviceTransferSender(
         cancelRequest.complete(Unit)
     }
 
-    suspend fun run(transport: DataTransport): DeviceTransferSenderOutcome = coroutineScope {
-        val acks = Channel<UInt>(Channel.UNLIMITED)
-        val resumeCheckpoints = Channel<ULong?>(Channel.UNLIMITED)
-        val receiverEnd = CompletableDeferred<DeviceTransferSenderOutcome>()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun run(transport: DataTransport): DeviceTransferSenderOutcome = transport.state
+        .filter { it == DataTransportState.Open }
+        .mapLatest { runOverConnection(transport) }
+        .first()
 
-        val ackListening = launch(start = CoroutineStart.UNDISPATCHED) {
+    private suspend fun runOverConnection(transport: DataTransport): DeviceTransferSenderOutcome = raceFirst(
+        { awaitReceiverEnd(transport) },
+        { awaitCancelRequest(transport) },
+        { serveFiles(transport) },
+        { sendFromResume(transport) },
+    )
+
+    private suspend fun awaitReceiverEnd(transport: DataTransport): DeviceTransferSenderOutcome {
+        return transport.subscribeControls()
+            .mapNotNull { control -> control.toSenderOutcome() }
+            .first()
+    }
+
+    private suspend fun serveFiles(transport: DataTransport): Nothing {
+        fileTransferFactory.createForDeviceTransfer(transport, FILE_PEER_LOG_ID, fileChannels).run()
+        awaitCancellation()
+    }
+
+    private suspend fun sendFromResume(transport: DataTransport): Nothing = coroutineScope {
+        val acks = Channel<UInt>(Channel.UNLIMITED)
+
+        launch(start = CoroutineStart.UNDISPATCHED) {
             transport.subscribeSyncMessages().collect { message ->
                 if (message is SyncMessageScale.Ack) acks.send(message.ack.id)
             }
         }
-        val controlListening = launch(start = CoroutineStart.UNDISPATCHED) {
-            transport.subscribeControls().collect { control ->
-                if (control is DeviceTransferControlScale.Resume) resumeCheckpoints.send(control.fromTimePoint)
-                control.toSenderOutcome()?.let(receiverEnd::complete)
-            }
-        }
-        val fileServing = launch(start = CoroutineStart.UNDISPATCHED) {
-            fileTransferFactory.createForDeviceTransfer(transport, FILE_PEER_LOG_ID, fileChannels).run()
-        }
 
-        transport.awaitOpen()
-
-        val outcome = raceFirst(
-            {
-                sendSteps(transport, sequencer.stepsFrom(resumeCheckpoints.receive()), acks)
-                awaitCancellation()
-            },
-            { receiverEnd.await() },
-            { awaitCancelRequest(transport) },
-        )
-
-        ackListening.cancel()
-        controlListening.cancel()
-        fileServing.cancel()
-        outcome
+        val resume = transport.subscribeControls().filterIsInstance<DeviceTransferControlScale.Resume>().first()
+        sendSteps(transport, sequencer.stepsFrom(resume.fromTimePoint), acks)
+        awaitCancellation()
     }
 
     private suspend fun sendSteps(

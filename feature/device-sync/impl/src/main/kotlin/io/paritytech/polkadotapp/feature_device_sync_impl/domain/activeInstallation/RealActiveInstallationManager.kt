@@ -15,8 +15,8 @@ import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallati
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.ActiveInstallationRecordRepository
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.ActiveInstallationRecordsPage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.device.DeviceInfoProvider
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferKeySchedule
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferKeyScheduleProvider
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeed
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeedProvider
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +35,7 @@ import kotlin.time.Instant
 
 @Singleton
 class RealActiveInstallationManager @Inject constructor(
-    private val keyScheduleProvider: DeviceTransferKeyScheduleProvider,
+    private val seedProvider: DeviceTransferSeedProvider,
     private val currentInstallationRepository: CoinageCurrentInstallationRepository,
     private val recordRepository: ActiveInstallationRecordRepository,
     private val deviceInfoProvider: DeviceInfoProvider,
@@ -56,7 +56,7 @@ class RealActiveInstallationManager @Inject constructor(
         getTrackingContext().flatMap { publishOwnRecord(it) }
     }
 
-    suspend fun followActiveInstallation() {
+    override suspend fun followActiveInstallation() {
         withContext(dispatchers.io) {
             val context = getTrackingContext()
                 .logFailure("Failed to start following the active installation record")
@@ -70,7 +70,7 @@ class RealActiveInstallationManager @Inject constructor(
     private suspend fun follow(context: TrackingContext) = coroutineScope {
         var isHistoryLoaded = false
 
-        recordRepository.subscribeRecords(context.keys).collect { pageResult ->
+        recordRepository.subscribeRecords(context.seed.activeDeviceTopic, context.seed.activeDeviceKey).collect { pageResult ->
             pageResult
                 .onSuccess { page ->
                     ingest(page)
@@ -110,7 +110,7 @@ class RealActiveInstallationManager @Inject constructor(
             activatedAt = Instant.fromEpochMilliseconds(timeProvider.now().toEpochMilliseconds()),
         )
 
-        return recordRepository.publishRecord(installation, context.keys)
+        return recordRepository.publishRecord(installation, context.seed.activeDeviceTopic, context.seed.activeDeviceKey)
             .onSuccess {
                 recordsMutex.withLock {
                     remember(installation)
@@ -153,17 +153,17 @@ class RealActiveInstallationManager @Inject constructor(
     private suspend fun getTrackingContext(): Result<TrackingContext> = trackingContextMutex.withLock {
         trackingContext?.let { return@withLock Result.success(it) }
 
-        keyScheduleProvider.get()
-            .flatMap { keys ->
+        seedProvider.get()
+            .flatMap { seed ->
                 runCancellableCatching {
-                    TrackingContext(keys, currentInstallationRepository.getOrCreateCurrent().value)
+                    TrackingContext(seed, currentInstallationRepository.getOrCreateCurrent().value)
                 }
             }
             .onSuccess { trackingContext = it }
     }
 
     private class TrackingContext(
-        val keys: DeviceTransferKeySchedule,
+        val seed: DeviceTransferSeed,
         val ownInstallationId: DataByteArray,
     )
 

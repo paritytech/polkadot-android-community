@@ -22,8 +22,8 @@ import kotlin.time.Instant
 
 class ChatStateEntityCollector @Inject constructor(
     private val chatStateSyncUseCase: ChatStateSyncUseCase,
-) {
-    suspend fun collect(checkpoint: Instant): List<SyncEntityScale> {
+) : SyncEntityCollector {
+    override suspend fun collect(checkpoint: Instant): List<SyncEntityScale> {
         val state = chatStateSyncUseCase.getChatState(changedAfter = checkpoint.takeIf { it != NOTHING_SYNCED_CHECKPOINT })
 
         return listOfNotNull(
