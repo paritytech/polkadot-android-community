@@ -310,18 +310,22 @@ internal fun Modifier.chatMediaFeedViewport(): Modifier {
 // Records the input floating over the feed, so media flying back can be erased exactly where the input covers it.
 @Composable
 internal fun Modifier.chatMediaFeedFooter(): Modifier {
-    val feedClip = LocalChatMediaFeedClip.current ?: return this
+    val feedClip = LocalChatMediaFeedClip.current
     val layer = rememberGraphicsLayer()
 
-    return this
-        .onPlaced {
-            feedClip.footerCoordinates = it
-            feedClip.footerLayer = layer
-        }
-        .drawWithContent {
-            layer.record { this@drawWithContent.drawContent() }
-            drawLayer(layer)
-        }
+    return if (feedClip == null) {
+        this
+    } else {
+        this
+            .onPlaced {
+                feedClip.footerCoordinates = it
+                feedClip.footerLayer = layer
+            }
+            .drawWithContent {
+                layer.record { this@drawWithContent.drawContent() }
+                drawLayer(layer)
+            }
+    }
 }
 
 // The input has gaps the bubbles show through, so instead of a clip the media is erased by as much as the input covers.
