@@ -25,8 +25,8 @@ class ContactDeviceLocal(
     val statementAccountId: ByteArray,
     val encryptionPublicKey: ByteArray,
     @ColumnInfo(defaultValue = "ACTIVE") val status: Status,
-    @ColumnInfo(defaultValue = "0") val changedAt: Long,
-    val modifiedAt: Long?,
+    @ColumnInfo(defaultValue = "0") val statusSentAt: Long,
+    val locallyUpdatedAt: Long?,
 ) {
     enum class Status {
         ACTIVE,

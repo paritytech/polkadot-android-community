@@ -1,16 +1,17 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol
 
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
-import io.paritytech.polkadotapp.common.domain.model.X25519PrivateKey
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase.Placement
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.AbortReasonScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.DeviceTransferControlScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncMessageScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncUpdateAckScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncUpdateScale
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.sendSyncMessage
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.subscribeSyncMessages
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferCheckpointStorage
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.sendControl
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.subscribeControls
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncEntityApplier
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncMessage
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncUpdate
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.itemCount
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileChannelRegistry
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileTransfer
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
@@ -75,7 +76,7 @@ class DeviceTransferReceiver(
 
     private suspend fun applyUpdates(transport: DataTransport, senderStarted: CompletableDeferred<Unit>): Nothing {
         transport.subscribeSyncMessages().collect { message ->
-            if (message is SyncMessageScale.Update) {
+            if (message is SyncMessage.Update) {
                 senderStarted.await()
                 apply(transport, message.update)
             }
@@ -99,14 +100,14 @@ class DeviceTransferReceiver(
     }
 
     private suspend fun complete(transport: DataTransport, senderCompleted: CompletableDeferred<Unit>): DeviceTransferReceiverOutcome {
-        transport.sendControl(DeviceTransferControlScale.Resume(checkpointStorage.getCheckpoint(senderInstallationId)))
+        transport.sendControl(DeviceTransferControl.Resume(checkpointStorage.getCheckpoint(senderInstallationId)))
         senderCompleted.await()
         pullFiles()
-        transport.sendControl(DeviceTransferControlScale.ReceiverCompleted)
+        transport.sendControl(DeviceTransferControl.ReceiverCompleted)
         return DeviceTransferReceiverOutcome.Completed
     }
 
-    private suspend fun apply(transport: DataTransport, update: SyncUpdateScale) {
+    private suspend fun apply(transport: DataTransport, update: SyncUpdate) {
         if (update.entities.isEmpty()) {
             checkpointStorage.saveCheckpoint(senderInstallationId, update.timePoint)
         } else {
@@ -114,7 +115,7 @@ class DeviceTransferReceiver(
             addAppliedChanges(update.entities.itemCount())
         }
 
-        transport.sendSyncMessage(SyncMessageScale.Ack(SyncUpdateAckScale(update.id)))
+        transport.sendSyncMessage(SyncMessage.Ack(update.id))
     }
 
     private fun addAppliedChanges(count: Int) {
@@ -127,25 +128,25 @@ class DeviceTransferReceiver(
     }
 
     private suspend fun handleControl(
-        control: DeviceTransferControlScale,
+        control: DeviceTransferControl,
         senderStarted: CompletableDeferred<Unit>,
         senderCompleted: CompletableDeferred<Unit>,
     ): DeviceTransferReceiverOutcome? = when (control) {
-        is DeviceTransferControlScale.SenderStarted -> {
-            ourDeviceKeypairProvider.importPrivateKey(X25519PrivateKey.fromDerivedBytes(control.deviceEncryptionKey))
-            mutableProgress.value = DeviceTransferProgress.Syncing(appliedChanges = 0, totalChanges = control.totalChanges.toInt())
+        is DeviceTransferControl.SenderStarted -> {
+            ourDeviceKeypairProvider.importPrivateKey(control.deviceKey)
+            mutableProgress.value = DeviceTransferProgress.Syncing(appliedChanges = 0, totalChanges = control.totalChanges)
             senderStarted.complete(Unit)
             null
         }
 
-        DeviceTransferControlScale.SenderCompleted -> {
+        DeviceTransferControl.SenderCompleted -> {
             senderCompleted.complete(Unit)
             null
         }
 
-        is DeviceTransferControlScale.Abort -> DeviceTransferReceiverOutcome.AbortedBySender(control.reason.toDomain())
+        is DeviceTransferControl.Abort -> DeviceTransferReceiverOutcome.AbortedBySender(control.reason)
 
-        DeviceTransferControlScale.ReceiverCompleted, is DeviceTransferControlScale.Resume -> null
+        DeviceTransferControl.ReceiverCompleted, is DeviceTransferControl.Resume -> null
     }
 
     private suspend fun pullFiles() {
@@ -161,7 +162,7 @@ class DeviceTransferReceiver(
 
     private suspend fun awaitCancelRequest(transport: DataTransport): DeviceTransferReceiverOutcome {
         cancelRequest.await()
-        transport.sendControl(DeviceTransferControlScale.Abort(AbortReasonScale.USER_CANCELLED))
+        transport.sendControl(DeviceTransferControl.Abort(DeviceTransferAbortReason.USER_CANCELLED))
         return DeviceTransferReceiverOutcome.Cancelled
     }
 }

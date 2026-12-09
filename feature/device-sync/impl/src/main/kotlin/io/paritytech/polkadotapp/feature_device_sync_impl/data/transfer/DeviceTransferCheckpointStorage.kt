@@ -5,21 +5,22 @@ import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
 import io.paritytech.polkadotapp.common.data.storage.preferences.edit
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import javax.inject.Inject
+import kotlin.time.Instant
 
 class DeviceTransferCheckpointStorage @Inject constructor(
     private val preferences: Preferences,
 ) {
-    fun getCheckpoint(senderInstallationId: DataByteArray): ULong? {
+    fun getCheckpoint(senderInstallationId: DataByteArray): Instant? {
         val savedSenderInstallationId = preferences.getString(KEY_SENDER_INSTALLATION_ID)
 
-        return preferences.getLong(KEY_TIME_POINT, 0L).toULong()
+        return Instant.fromEpochMilliseconds(preferences.getLong(KEY_TIME_POINT, 0L))
             .takeIf { savedSenderInstallationId == senderInstallationId.value.toHexString() }
     }
 
-    fun saveCheckpoint(senderInstallationId: DataByteArray, timePoint: ULong) {
+    fun saveCheckpoint(senderInstallationId: DataByteArray, timePoint: Instant) {
         preferences.edit {
             putString(KEY_SENDER_INSTALLATION_ID, senderInstallationId.value.toHexString())
-            putLong(KEY_TIME_POINT, timePoint.toLong())
+            putLong(KEY_TIME_POINT, timePoint.toEpochMilliseconds())
         }
     }
 

@@ -286,7 +286,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
 
     private suspend fun markChatAccepted(contactAccountId: AccountId) {
         contactsRepository.markChatRequestAccepted(contactAccountId, currentTimeContext.currentTime())
-        contactDevicesRepository.markDevicesModified(contactAccountId)
+        contactDevicesRepository.markDevicesLocallyUpdated(contactAccountId)
     }
 
     private suspend fun updateIfNewer(
@@ -380,7 +380,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
             contactAccountId = peerAccountId,
             peerStatementAccountId = data.request.proof.signerAccountId(),
             peerDeviceEncPubKey = content.peerDeviceEncPubKey,
-            changedAt = data.request.timestamp,
+            statusSentAt = data.request.timestamp,
         )
 
         // Save welcome message if provided
@@ -399,7 +399,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
             contactAccountId = contact.accountId,
             peerStatementAccountId = data.request.proof.signerAccountId(),
             peerDeviceEncPubKey = content.peerDeviceEncPubKey,
-            changedAt = data.request.timestamp,
+            statusSentAt = data.request.timestamp,
         )
 
         if (content.pushToken != null) {
@@ -495,11 +495,11 @@ class RealIncomingChatRequestProcessor @Inject constructor(
         contactAccountId: AccountId,
         peerStatementAccountId: AccountId,
         peerDeviceEncPubKey: X25519PublicKey?,
-        changedAt: Long,
+        statusSentAt: Long,
     ) {
         if (peerDeviceEncPubKey == null) return
 
-        contactDevicesRepository.addDevice(ContactDevice(contactAccountId, peerStatementAccountId, peerDeviceEncPubKey), changedAt)
+        contactDevicesRepository.addDevice(ContactDevice(contactAccountId, peerStatementAccountId, peerDeviceEncPubKey), statusSentAt)
     }
 
     private data class NormalizedRequestContent(

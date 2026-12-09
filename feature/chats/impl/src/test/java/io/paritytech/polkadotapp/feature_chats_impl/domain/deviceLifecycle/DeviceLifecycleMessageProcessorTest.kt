@@ -40,7 +40,7 @@ class DeviceLifecycleMessageProcessorTest {
                     statementAccountId = acceptorDevice.statementAccountId,
                     encryptionPublicKey = acceptorDevice.encryptionPublicKey,
                 ),
-                changedAt = 0,
+                statusSentAt = 0,
             )
         }
     }

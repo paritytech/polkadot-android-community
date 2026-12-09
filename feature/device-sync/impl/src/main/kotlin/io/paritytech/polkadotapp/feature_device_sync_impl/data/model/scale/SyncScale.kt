@@ -172,7 +172,7 @@ class ContactDeviceChangeScale(
     val statementAccountId: ByteArray,
     val encryptionPublicKey: X25519PublicKeyScale,
     val status: ContactDeviceStatusScale,
-    val changedAt: ULong,
+    val statusSentAt: ULong,
 )
 
 @Serializable

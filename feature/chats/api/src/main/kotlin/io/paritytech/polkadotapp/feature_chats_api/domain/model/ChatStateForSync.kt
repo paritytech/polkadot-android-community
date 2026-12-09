@@ -19,5 +19,5 @@ class ChatStateForSync(
 
     class OutgoingRequestUpdate(val id: ChatRequestId, val isCancelled: Boolean)
 
-    class ContactDeviceChange(val device: ContactDevice, val isActive: Boolean, val changedAt: Long)
+    class ContactDeviceChange(val device: ContactDevice, val isActive: Boolean, val statusSentAt: Long)
 }

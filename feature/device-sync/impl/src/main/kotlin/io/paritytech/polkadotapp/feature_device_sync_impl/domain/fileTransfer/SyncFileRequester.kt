@@ -6,70 +6,72 @@ import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFile
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFileOutcome
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFileRequest
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileAvailabilityScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileChunkScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileHeaderScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileReferenceScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileRequestItemScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileUnavailableReasonScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileUnavailableScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FilesAvailabilityRequestScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FilesRequestScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.MessageAttachmentIdScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncFileMessageScale
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.fileTransfer.SyncFileMessageTransport
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ChannelResult
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 
 class SyncFileRequester(
-    private val sender: SyncFileSender,
+    private val transport: SyncFileMessageTransport,
     private val peerLogId: String,
     private val noResponseTimeout: Duration,
     private val scope: CoroutineScope,
 ) {
-    private class InFlightFile(val writer: SyncFileWriter) {
+    private class IncomingFile(val writer: SyncFileWriter) {
         var totalSize: InformationSize? = null
         var outcome: SiblingFileOutcome? = null
     }
 
-    private class InFlightRequest(
-        val files: List<InFlightFile>,
-        val onBytes: (InformationSize) -> Unit,
-        val result: CompletableDeferred<List<SiblingFileOutcome>>,
-    ) {
-        var hasResponse = false
-        var timeoutJob: Job? = null
+    private class ResponseChannels<T> {
+        private val channels = ConcurrentHashMap<SyncFileRequestId, Channel<T>>()
 
-        fun file(index: UInt): InFlightFile? = files.getOrNull(index.toInt())
-    }
+        @Volatile
+        private var isClosed = false
 
-    private class InFlightAvailability(
-        val fileCount: Int,
-        val result: CompletableDeferred<List<FileAvailabilityScale>>,
-    ) {
-        var timeoutJob: Job? = null
+        fun open(requestId: SyncFileRequestId): ReceiveChannel<T>? {
+            val channel = Channel<T>(Channel.UNLIMITED)
+            channels[requestId] = channel
+
+            if (isClosed) {
+                release(requestId)
+                return null
+            }
+            return channel
+        }
+
+        fun deliver(requestId: SyncFileRequestId, response: T) {
+            channels[requestId]?.trySend(response)
+        }
+
+        fun release(requestId: SyncFileRequestId) {
+            channels.remove(requestId)?.close()
+        }
+
+        fun closeAll() {
+            isClosed = true
+            channels.keys.toList().forEach(::release)
+        }
     }
 
     private companion object {
-        val NOT_STORED_AVAILABILITY = FileAvailabilityScale.Unavailable(FileUnavailableReasonScale.NOT_STORED)
+        val NOT_STORED = SiblingFileOutcome.Unavailable(SiblingFileOutcome.Unavailable.Reason.NOT_STORED)
+        val NOT_STORED_AVAILABILITY = FileAvailability.Unavailable(SiblingFileOutcome.Unavailable.Reason.NOT_STORED)
     }
 
-    private val mutex = Mutex()
-    private val inFlight = mutableMapOf<UInt, InFlightRequest>()
-    private val inFlightAvailability = mutableMapOf<UInt, InFlightAvailability>()
-    private var nextRequestId = 0u
-    private var providerMessageCount = 0L
-    private var closed = false
+    private val filesResponses = ResponseChannels<SyncFileMessage.FilesResponse>()
+    private val availabilityResponses = ResponseChannels<SyncFileMessage.AvailabilityResponse>()
+    private val lastRequestId = AtomicInteger()
+    private val providerMessageCount = AtomicLong()
 
     suspend fun request(
         requests: List<SiblingFileRequest>,
@@ -77,236 +79,155 @@ class SyncFileRequester(
     ): List<SiblingFileOutcome> {
         if (requests.isEmpty()) return emptyList()
 
-        val result = CompletableDeferred<List<SiblingFileOutcome>>()
-        val wireRequest = mutex.withLock {
-            if (closed) return requests.map { SiblingFileOutcome.Interrupted }
-            startRequest(requests, onBytes, result)
-        }
-        scope.launch { sendRequest(wireRequest) }
+        val requestId = nextRequestId()
+        val responses = filesResponses.open(requestId) ?: return requests.map { SiblingFileOutcome.Interrupted }
+        val files = requests.map { IncomingFile(SyncFileWriter(it.destination)) }
 
         return try {
-            result.await()
+            val filesRequest = SyncFileMessage.FilesRequest(
+                requestId = requestId,
+                files = requests.zip(files) { request, file -> RequestedFile(request.file, file.writer.storedBytes()) },
+            )
+            val isSent = transport.sendCatching(filesRequest)
+                .logFailure("SyncFileRequester: failed to send request $requestId to $peerLogId")
+                .isSuccess
+
+            if (isSent) receiveFiles(requestId, responses, files, onBytes) else files.map { SiblingFileOutcome.Interrupted }
         } catch (e: CancellationException) {
-            withContext(NonCancellable) { abandon(wireRequest.requestId) }
-            throw e
-        }
-    }
-
-    suspend fun requestAvailability(files: List<SiblingFile>): List<FileAvailabilityScale> {
-        if (files.isEmpty()) return emptyList()
-
-        val result = CompletableDeferred<List<FileAvailabilityScale>>()
-        val wireRequest = mutex.withLock {
-            if (closed) return files.map { NOT_STORED_AVAILABILITY }
-            startAvailabilityRequest(files, result)
-        }
-        scope.launch { sendAvailabilityRequest(wireRequest) }
-
-        return result.await()
-    }
-
-    suspend fun handle(message: SyncFileMessageScale) {
-        mutex.withLock {
-            providerMessageCount++
-
-            when (message) {
-                is SyncFileMessageScale.Header -> handleHeader(message.header)
-                is SyncFileMessageScale.Chunk -> handleChunk(message.chunk)
-                is SyncFileMessageScale.Unavailable -> handleUnavailable(message.unavailable)
-                is SyncFileMessageScale.Completed -> finishRequest(message.requestId, remaining = SiblingFileOutcome.Interrupted)
-                is SyncFileMessageScale.AvailabilityResponse ->
-                    finishAvailability(message.response.requestId, message.response.availability)
-
-                is SyncFileMessageScale.FilesRequest,
-                is SyncFileMessageScale.CancelFilesRequest,
-                is SyncFileMessageScale.AvailabilityRequest -> Unit
-            }
-        }
-    }
-
-    suspend fun close() {
-        mutex.withLock {
-            closed = true
-            inFlight.keys.toList().forEach { finishRequest(it, remaining = SiblingFileOutcome.Interrupted) }
-            inFlightAvailability.keys.toList().forEach { finishAvailability(it, availability = emptyList()) }
-        }
-    }
-
-    private fun startRequest(
-        requests: List<SiblingFileRequest>,
-        onBytes: (InformationSize) -> Unit,
-        result: CompletableDeferred<List<SiblingFileOutcome>>,
-    ): FilesRequestScale {
-        val requestId = nextRequestId++
-        val files = requests.map { InFlightFile(SyncFileWriter(it.destination)) }
-
-        inFlight[requestId] = InFlightRequest(files, onBytes, result).apply {
-            timeoutJob = scope.launch { awaitResponse(requestId) }
-        }
-
-        return FilesRequestScale(
-            requestId = requestId,
-            files = requests.zip(files) { request, file ->
-                FileRequestItemScale(request.file.toScale(), file.writer.storedBytes().inWholeBytes.toULong())
-            }
-        )
-    }
-
-    private fun startAvailabilityRequest(
-        files: List<SiblingFile>,
-        result: CompletableDeferred<List<FileAvailabilityScale>>,
-    ): FilesAvailabilityRequestScale {
-        val requestId = nextRequestId++
-
-        inFlightAvailability[requestId] = InFlightAvailability(files.size, result).apply {
-            timeoutJob = scope.launch { awaitAvailabilityResponse(requestId) }
-        }
-
-        return FilesAvailabilityRequestScale(requestId = requestId, files = files.map { it.toScale() })
-    }
-
-    private suspend fun sendRequest(request: FilesRequestScale) {
-        sender.sendCatching(SyncFileMessageScale.FilesRequest(request))
-            .onFailure { mutex.withLock { finishRequest(request.requestId, remaining = SiblingFileOutcome.Interrupted) } }
-            .logFailure("SyncFileRequester: failed to send request ${request.requestId} to $peerLogId")
-    }
-
-    private suspend fun sendAvailabilityRequest(request: FilesAvailabilityRequestScale) {
-        sender.sendCatching(SyncFileMessageScale.AvailabilityRequest(request))
-            .onFailure { mutex.withLock { finishAvailability(request.requestId, availability = emptyList()) } }
-            .logFailure("SyncFileRequester: failed to send availability request ${request.requestId} to $peerLogId")
-    }
-
-    private suspend fun awaitAvailabilityResponse(requestId: UInt) {
-        delay(noResponseTimeout)
-
-        mutex.withLock {
-            if (requestId !in inFlightAvailability) return
-            Timber.w("SyncFileRequester: availability request $requestId to $peerLogId got no response, treating files as not stored")
-            finishAvailability(requestId, availability = emptyList())
-        }
-    }
-
-    private suspend fun awaitResponse(requestId: UInt) {
-        while (true) {
-            val messageCountBefore = mutex.withLock { providerMessageCount }
-            delay(noResponseTimeout)
-
-            mutex.withLock {
-                val request = inFlight[requestId] ?: return
-                if (request.hasResponse) return
-
-                if (providerMessageCount == messageCountBefore) {
-                    Timber.w("SyncFileRequester: request $requestId to $peerLogId got no response, treating files as not stored")
-                    finishRequest(requestId, remaining = SiblingFileOutcome.Unavailable(SiblingFileOutcome.Unavailable.Reason.NOT_STORED))
-                    return
-                }
-            }
-        }
-    }
-
-    private suspend fun abandon(requestId: UInt) {
-        val wasInFlight = mutex.withLock { finishRequest(requestId, remaining = SiblingFileOutcome.Interrupted) }
-
-        if (wasInFlight) {
             scope.launch {
-                sender.sendCatching(SyncFileMessageScale.CancelFilesRequest(requestId))
+                transport.sendCatching(SyncFileMessage.CancelFilesRequest(requestId))
                     .logFailure("SyncFileRequester: failed to cancel request $requestId to $peerLogId")
             }
+            throw e
+        } finally {
+            filesResponses.release(requestId)
+            files.forEach { it.writer.close() }
         }
     }
 
-    private fun handleHeader(header: FileHeaderScale) {
-        val request = inFlight[header.requestId] ?: return
-        val file = request.file(header.fileIndex)?.takeIf { it.outcome == null } ?: return
+    suspend fun requestAvailability(files: List<SiblingFile>): List<FileAvailability> {
+        if (files.isEmpty()) return emptyList()
 
-        markResponse(request)
-        val totalSize = header.totalSize.toLong().bytes
-        file.totalSize = totalSize
-        request.onBytes(file.writer.storedBytes())
+        val requestId = nextRequestId()
+        val responses = availabilityResponses.open(requestId) ?: return files.map { NOT_STORED_AVAILABILITY }
 
-        if (file.writer.storedBytes() >= totalSize) completeFile(request, file, totalSize)
+        val response = try {
+            val isSent = transport.sendCatching(SyncFileMessage.AvailabilityRequest(requestId, files))
+                .logFailure("SyncFileRequester: failed to send availability request $requestId to $peerLogId")
+                .isSuccess
+
+            if (isSent) awaitAvailability(requestId, responses) else null
+        } finally {
+            availabilityResponses.release(requestId)
+        }
+
+        return List(files.size) { index -> response?.availability?.getOrNull(index) ?: NOT_STORED_AVAILABILITY }
     }
 
-    private fun handleChunk(chunk: FileChunkScale) {
-        val request = inFlight[chunk.requestId] ?: return
-        val file = request.file(chunk.fileIndex)?.takeIf { it.outcome == null } ?: return
+    fun handle(response: SyncFileMessage.FilesResponse) {
+        providerMessageCount.incrementAndGet()
+        filesResponses.deliver(response.requestId, response)
+    }
+
+    fun handle(response: SyncFileMessage.AvailabilityResponse) {
+        providerMessageCount.incrementAndGet()
+        availabilityResponses.deliver(response.requestId, response)
+    }
+
+    fun close() {
+        filesResponses.closeAll()
+        availabilityResponses.closeAll()
+    }
+
+    private suspend fun receiveFiles(
+        requestId: SyncFileRequestId,
+        responses: ReceiveChannel<SyncFileMessage.FilesResponse>,
+        files: List<IncomingFile>,
+        onBytes: (InformationSize) -> Unit,
+    ): List<SiblingFileOutcome> {
+        val firstResult = awaitFirstResponse(responses)
+        if (firstResult == null) {
+            Timber.w("SyncFileRequester: request $requestId to $peerLogId got no response, treating files as not stored")
+            return files.map { NOT_STORED }
+        }
+
+        var result: ChannelResult<SyncFileMessage.FilesResponse> = firstResult
+        while (true) {
+            when (val response = result.getOrNull()) {
+                is SyncFileMessage.FilesResponse.Header -> files.getOrNull(response.fileIndex)?.let { receiveHeader(it, response, onBytes) }
+                is SyncFileMessage.FilesResponse.Chunk -> files.getOrNull(response.fileIndex)?.let { receiveChunk(it, response, onBytes) }
+                is SyncFileMessage.FilesResponse.Unavailable ->
+                    files.getOrNull(response.fileIndex)?.let { resolve(it, SiblingFileOutcome.Unavailable(response.reason)) }
+
+                is SyncFileMessage.FilesResponse.Completed, null -> return files.map { it.outcome ?: SiblingFileOutcome.Interrupted }
+            }
+            result = responses.receiveCatching()
+        }
+    }
+
+    private suspend fun <T> awaitFirstResponse(responses: ReceiveChannel<T>): ChannelResult<T>? {
+        while (true) {
+            val messageCountBefore = providerMessageCount.get()
+            withTimeoutOrNull(noResponseTimeout) { responses.receiveCatching() }?.let { return it }
+
+            if (providerMessageCount.get() == messageCountBefore) return null
+        }
+    }
+
+    private suspend fun awaitAvailability(
+        requestId: SyncFileRequestId,
+        responses: ReceiveChannel<SyncFileMessage.AvailabilityResponse>,
+    ): SyncFileMessage.AvailabilityResponse? {
+        val result = withTimeoutOrNull(noResponseTimeout) { responses.receiveCatching() }
+        if (result == null) {
+            Timber.w("SyncFileRequester: availability request $requestId to $peerLogId got no response, treating files as not stored")
+        }
+        return result?.getOrNull()
+    }
+
+    private fun receiveHeader(file: IncomingFile, header: SyncFileMessage.FilesResponse.Header, onBytes: (InformationSize) -> Unit) {
+        if (file.outcome != null) return
+
+        file.totalSize = header.totalSize
+        onBytes(file.writer.storedBytes())
+
+        if (file.writer.storedBytes() >= header.totalSize) complete(file, header.totalSize)
+    }
+
+    private fun receiveChunk(file: IncomingFile, chunk: SyncFileMessage.FilesResponse.Chunk, onBytes: (InformationSize) -> Unit) {
+        if (file.outcome != null) return
         val totalSize = file.totalSize ?: return
 
         try {
-            file.writer.write(chunk.data, offset = chunk.offset.toLong().bytes)
+            file.writer.write(chunk.data.value, offset = chunk.offset)
         } catch (e: IOException) {
             Timber.e(e, "SyncFileRequester: rejected chunk of request ${chunk.requestId} file ${chunk.fileIndex}")
             file.writer.discard()
-            resolveFile(request, file, SiblingFileOutcome.SizeMismatch)
+            resolve(file, SiblingFileOutcome.SizeMismatch)
             return
         }
 
-        request.onBytes(chunk.data.size.bytes)
+        onBytes(chunk.data.value.size.bytes)
 
-        if (file.writer.storedBytes() >= totalSize) completeFile(request, file, totalSize)
+        if (file.writer.storedBytes() >= totalSize) complete(file, totalSize)
     }
 
-    private fun handleUnavailable(unavailable: FileUnavailableScale) {
-        val request = inFlight[unavailable.requestId] ?: return
-        val file = request.file(unavailable.fileIndex) ?: return
-
-        resolveFile(request, file, SiblingFileOutcome.Unavailable(unavailable.reason.toOutcomeReason()))
-    }
-
-    private fun completeFile(request: InFlightRequest, file: InFlightFile, totalSize: InformationSize) {
+    private fun complete(file: IncomingFile, totalSize: InformationSize) {
         try {
             file.writer.finish(totalSize)
-            resolveFile(request, file, SiblingFileOutcome.Completed)
+            resolve(file, SiblingFileOutcome.Completed)
         } catch (e: IOException) {
             Timber.e(e, "SyncFileRequester: failed to finish a file from $peerLogId")
-            resolveFile(request, file, SiblingFileOutcome.SizeMismatch)
+            resolve(file, SiblingFileOutcome.SizeMismatch)
         }
     }
 
-    private fun resolveFile(request: InFlightRequest, file: InFlightFile, outcome: SiblingFileOutcome) {
+    private fun resolve(file: IncomingFile, outcome: SiblingFileOutcome) {
         if (file.outcome != null) return
 
-        markResponse(request)
         file.writer.close()
         file.outcome = outcome
     }
 
-    private fun markResponse(request: InFlightRequest) {
-        if (request.hasResponse) return
-
-        request.hasResponse = true
-        request.timeoutJob?.cancel()
-    }
-
-    private fun finishRequest(requestId: UInt, remaining: SiblingFileOutcome): Boolean {
-        val request = inFlight.remove(requestId) ?: return false
-
-        request.timeoutJob?.cancel()
-        val outcomes = request.files.map { file ->
-            file.writer.close()
-            file.outcome ?: remaining
-        }
-        request.result.complete(outcomes)
-
-        return true
-    }
-
-    private fun finishAvailability(requestId: UInt, availability: List<FileAvailabilityScale>) {
-        val request = inFlightAvailability.remove(requestId) ?: return
-
-        request.timeoutJob?.cancel()
-        request.result.complete(List(request.fileCount) { availability.getOrNull(it) ?: NOT_STORED_AVAILABILITY })
-    }
-
-    private fun SiblingFile.toScale(): FileReferenceScale = when (this) {
-        is SiblingFile.MessageAttachment -> FileReferenceScale.MessageAttachment(
-            MessageAttachmentIdScale(messageId = messageId, identifier = identifier.value)
-        )
-    }
-
-    private fun FileUnavailableReasonScale.toOutcomeReason(): SiblingFileOutcome.Unavailable.Reason = when (this) {
-        FileUnavailableReasonScale.NOT_STORED -> SiblingFileOutcome.Unavailable.Reason.NOT_STORED
-        FileUnavailableReasonScale.DOWNLOADING -> SiblingFileOutcome.Unavailable.Reason.DOWNLOADING
-    }
+    private fun nextRequestId(): SyncFileRequestId = lastRequestId.getAndIncrement().toUInt()
 }

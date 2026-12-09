@@ -8,7 +8,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.MissingAtt
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFile
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFileOutcome
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFileRequest
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileAvailabilityScale
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.FileAvailability
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileRequester
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
@@ -41,7 +41,7 @@ class DeviceTransferFilePuller @Inject constructor(
             val availability = requester.requestAvailability(batch.map { it.toSiblingFile() })
 
             batch.zip(availability).mapNotNull { (file, entry) ->
-                (entry as? FileAvailabilityScale.Available)?.let { AvailableFile(file, it.totalSize.toLong().bytes) }
+                (entry as? FileAvailability.Available)?.let { AvailableFile(file, it.totalSize) }
             }
         }
     }

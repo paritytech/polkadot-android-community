@@ -23,19 +23,19 @@ interface ContactDevicesRepository {
 
     fun subscribeAllDevices(): Flow<Map<ContactAccountId, List<ContactDevice>>>
 
-    suspend fun addDevice(device: ContactDevice, changedAt: Long)
+    suspend fun addDevice(device: ContactDevice, statusSentAt: Long)
 
-    suspend fun removeDevice(contactAccountId: ContactAccountId, statementAccountId: AccountId, changedAt: Long)
+    suspend fun removeDevice(contactAccountId: ContactAccountId, statementAccountId: AccountId, statusSentAt: Long)
 
     suspend fun clearDevicesFor(contactAccountId: ContactAccountId)
 
-    suspend fun getDevicesForSync(changedAfter: Instant?): List<ChatStateForSync.ContactDeviceChange>
+    suspend fun getDevicesForSync(locallyUpdatedAfter: Instant?): List<ChatStateForSync.ContactDeviceChange>
 
-    fun observeModifications(): Flow<Unit>
+    fun observeLocalUpdates(): Flow<Unit>
 
     suspend fun applySyncedDevice(change: ChatStateForSync.ContactDeviceChange)
 
-    suspend fun markDevicesModified(contactAccountId: ContactAccountId)
+    suspend fun markDevicesLocallyUpdated(contactAccountId: ContactAccountId)
 }
 
 class RealContactDevicesRepository @Inject constructor(
@@ -56,36 +56,36 @@ class RealContactDevicesRepository @Inject constructor(
             .map { devices -> devices.groupBy { it.contactAccountId } }
     }
 
-    override suspend fun addDevice(device: ContactDevice, changedAt: Long) {
-        dao.upsertIfNewer(device.toLocal(changedAt, modifiedAt = System.currentTimeMillis()))
+    override suspend fun addDevice(device: ContactDevice, statusSentAt: Long) {
+        dao.upsertIfNewer(device.toLocal(statusSentAt, locallyUpdatedAt = System.currentTimeMillis()))
     }
 
     override suspend fun removeDevice(
         contactAccountId: ContactAccountId,
         statementAccountId: AccountId,
-        changedAt: Long,
+        statusSentAt: Long,
     ) {
-        dao.deactivateIfOlder(contactAccountId.value, statementAccountId.value, changedAt, modifiedAt = System.currentTimeMillis())
+        dao.deactivateIfOlder(contactAccountId.value, statementAccountId.value, statusSentAt, locallyUpdatedAt = System.currentTimeMillis())
     }
 
     override suspend fun clearDevicesFor(contactAccountId: ContactAccountId) {
         dao.deleteAllForContact(contactAccountId.value)
     }
 
-    override suspend fun getDevicesForSync(changedAfter: Instant?): List<ChatStateForSync.ContactDeviceChange> {
-        return dao.getForSync(modifiedAfter = changedAfter?.toEpochMilliseconds()).map { it.toSyncChange() }
+    override suspend fun getDevicesForSync(locallyUpdatedAfter: Instant?): List<ChatStateForSync.ContactDeviceChange> {
+        return dao.getForSync(locallyUpdatedAfter = locallyUpdatedAfter?.toEpochMilliseconds()).map { it.toSyncChange() }
     }
 
-    override fun observeModifications(): Flow<Unit> {
-        return dao.observeLastModifiedAt().distinctUntilChanged().mapToUnit()
+    override fun observeLocalUpdates(): Flow<Unit> {
+        return dao.observeLastLocallyUpdatedAt().distinctUntilChanged().mapToUnit()
     }
 
     override suspend fun applySyncedDevice(change: ChatStateForSync.ContactDeviceChange) {
         dao.upsertSyncedIfNewer(change.toSyncedLocal())
     }
 
-    override suspend fun markDevicesModified(contactAccountId: ContactAccountId) {
-        dao.markModified(contactAccountId.value, modifiedAt = System.currentTimeMillis())
+    override suspend fun markDevicesLocallyUpdated(contactAccountId: ContactAccountId) {
+        dao.markLocallyUpdated(contactAccountId.value, locallyUpdatedAt = System.currentTimeMillis())
     }
 }
 
@@ -98,7 +98,7 @@ private fun ContactDeviceLocal.toDomain(): ContactDevice {
 }
 
 private fun ContactDeviceLocal.toSyncChange(): ChatStateForSync.ContactDeviceChange {
-    return ChatStateForSync.ContactDeviceChange(toDomain(), isActive = status == ContactDeviceLocal.Status.ACTIVE, changedAt = changedAt)
+    return ChatStateForSync.ContactDeviceChange(toDomain(), isActive = status == ContactDeviceLocal.Status.ACTIVE, statusSentAt = statusSentAt)
 }
 
 private fun ChatStateForSync.ContactDeviceChange.toSyncedLocal(): ContactDeviceDao.SyncedDeviceLocal {
@@ -107,17 +107,17 @@ private fun ChatStateForSync.ContactDeviceChange.toSyncedLocal(): ContactDeviceD
         statementAccountId = device.statementAccountId.value,
         encryptionPublicKey = device.encryptionPublicKey.bytes.value,
         status = if (isActive) ContactDeviceLocal.Status.ACTIVE else ContactDeviceLocal.Status.INACTIVE,
-        changedAt = changedAt,
+        statusSentAt = statusSentAt,
     )
 }
 
-private fun ContactDevice.toLocal(changedAt: Long, modifiedAt: Long): ContactDeviceLocal {
+private fun ContactDevice.toLocal(statusSentAt: Long, locallyUpdatedAt: Long): ContactDeviceLocal {
     return ContactDeviceLocal(
         contactAccountId = contactAccountId.value,
         statementAccountId = statementAccountId.value,
         encryptionPublicKey = encryptionPublicKey.bytes.value,
         status = ContactDeviceLocal.Status.ACTIVE,
-        changedAt = changedAt,
-        modifiedAt = modifiedAt,
+        statusSentAt = statusSentAt,
+        locallyUpdatedAt = locallyUpdatedAt,
     )
 }

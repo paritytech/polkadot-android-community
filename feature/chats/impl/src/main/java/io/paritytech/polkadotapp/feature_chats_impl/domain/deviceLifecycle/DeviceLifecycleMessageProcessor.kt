@@ -38,7 +38,7 @@ class DeviceLifecycleMessageProcessor @Inject constructor(
                         statementAccountId = content.statementAccountId,
                         encryptionPublicKey = content.encryptionPublicKey,
                     ),
-                    changedAt = message.timestamp,
+                    statusSentAt = message.timestamp,
                 )
             }
 
@@ -50,7 +50,7 @@ class DeviceLifecycleMessageProcessor @Inject constructor(
                         statementAccountId = content.device.statementAccountId,
                         encryptionPublicKey = content.device.encryptionPublicKey,
                     ),
-                    changedAt = message.timestamp,
+                    statusSentAt = message.timestamp,
                 )
             }
 
@@ -59,7 +59,7 @@ class DeviceLifecycleMessageProcessor @Inject constructor(
                 contactDevicesRepository.removeDevice(
                     contactAccountId = contactAccountId,
                     statementAccountId = content.statementAccountId,
-                    changedAt = message.timestamp,
+                    statusSentAt = message.timestamp,
                 )
             }
 

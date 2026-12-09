@@ -4,14 +4,14 @@ import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.kilobytes
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageSyncCursor
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncEntityScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncUpdateScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.storage.SyncUpdateIdProvider
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.SyncEntityChunker
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ChatStateEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ChatStateEntityCollector.Companion.NOTHING_SYNCED_CHECKPOINT
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ContactEntityCollector
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.MessageEntityCollector
-import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncEntityChunker
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncEntity
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncUpdate
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.itemCount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
@@ -21,23 +21,22 @@ import kotlin.time.Instant
 sealed interface DeviceTransferSenderStep {
     class Started(val totalChanges: Int) : DeviceTransferSenderStep
 
-    class Update(val update: SyncUpdateScale) : DeviceTransferSenderStep
+    class Update(val update: SyncUpdate) : DeviceTransferSenderStep
 }
 
 class DeviceTransferSenderSequencer @Inject constructor(
     private val contactCollector: ContactEntityCollector,
     private val chatStateCollector: ChatStateEntityCollector,
-    private val messageCollector: MessageEntityCollector,
     private val applyRemoteChatMessageUseCase: ApplyRemoteChatMessageUseCase,
     private val updateIdProvider: SyncUpdateIdProvider,
     private val timeProvider: TimeProvider,
 ) {
     private val chunker = SyncEntityChunker(UPDATE_ENTITY_BUDGET)
 
-    fun stepsFrom(checkpoint: ULong?): Flow<DeviceTransferSenderStep> = flow {
+    fun stepsFrom(checkpoint: Instant?): Flow<DeviceTransferSenderStep> = flow {
         var round = Round(
             stateChangedAfter = NOTHING_SYNCED_CHECKPOINT,
-            messagesUpdatedAfter = checkpoint?.let { Instant.fromEpochMilliseconds(it.toLong()) } ?: NOTHING_SYNCED_CHECKPOINT,
+            messagesUpdatedAfter = checkpoint ?: NOTHING_SYNCED_CHECKPOINT,
             messagesUpdatedUpTo = null,
             end = timeProvider.now(),
         )
@@ -52,12 +51,12 @@ class DeviceTransferSenderSequencer @Inject constructor(
         }
     }
 
-    private suspend fun collectChatState(round: Round): List<SyncEntityScale> {
+    private suspend fun collectChatState(round: Round): List<SyncEntity> {
         val chatState = contactCollector.collect(round.stateChangedAfter) + chatStateCollector.collect(round.stateChangedAfter)
-        return chatState.filterNot { it is SyncEntityScale.ChatsRemoved }
+        return chatState.filterNot { it is SyncEntity.ChatsRemoved }
     }
 
-    private suspend fun FlowCollector<DeviceTransferSenderStep>.emitRound(round: Round, chatState: List<SyncEntityScale>): Int {
+    private suspend fun FlowCollector<DeviceTransferSenderStep>.emitRound(round: Round, chatState: List<SyncEntity>): Int {
         var itemCount = emitChanges(round, chatState)
         var cursor: ChatMessageSyncCursor? = null
 
@@ -68,23 +67,21 @@ class DeviceTransferSenderSequencer @Inject constructor(
                 after = cursor,
                 limit = MESSAGE_PAGE_SIZE,
             )
-            itemCount += emitChanges(round, listOfNotNull(messageCollector.toMessagesEntity(page.messages)))
+            itemCount += emitChanges(round, listOfNotNull(page.messages.takeIf { it.isNotEmpty() }?.let(SyncEntity::Messages)))
             cursor = page.nextCursor
         } while (cursor != null)
 
-        emit(DeviceTransferSenderStep.Update(SyncUpdateScale(updateIdProvider.nextId(), emptyList(), round.end.toTimePoint())))
+        emit(DeviceTransferSenderStep.Update(SyncUpdate(updateIdProvider.nextId(), emptyList(), round.end)))
         return itemCount
     }
 
-    private suspend fun FlowCollector<DeviceTransferSenderStep>.emitChanges(round: Round, entities: List<SyncEntityScale>): Int {
+    private suspend fun FlowCollector<DeviceTransferSenderStep>.emitChanges(round: Round, entities: List<SyncEntity>): Int {
         chunker.chunk(entities).forEach { chunk ->
-            val update = SyncUpdateScale(updateIdProvider.nextId(), chunk, round.messagesUpdatedAfter.toTimePoint())
+            val update = SyncUpdate(updateIdProvider.nextId(), chunk, round.messagesUpdatedAfter)
             emit(DeviceTransferSenderStep.Update(update))
         }
         return entities.itemCount()
     }
-
-    private fun Instant.toTimePoint(): ULong = toEpochMilliseconds().toULong()
 
     private class Round(
         val stateChangedAfter: Instant,

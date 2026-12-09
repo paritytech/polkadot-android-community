@@ -1,8 +1,10 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol
 
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.AbortReasonScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.DeviceTransferControlScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncMessageScale
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.sendSyncMessage
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.subscribeSyncMessages
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.sendControl
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.subscribeControls
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncMessage
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileChannelRegistry
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileTransfer
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
@@ -69,11 +71,11 @@ class DeviceTransferSender(
 
         launch(start = CoroutineStart.UNDISPATCHED) {
             transport.subscribeSyncMessages().collect { message ->
-                if (message is SyncMessageScale.Ack) acks.send(message.ack.id)
+                if (message is SyncMessage.Ack) acks.send(message.updateId)
             }
         }
 
-        val resume = transport.subscribeControls().filterIsInstance<DeviceTransferControlScale.Resume>().first()
+        val resume = transport.subscribeControls().filterIsInstance<DeviceTransferControl.Resume>().first()
         sendSteps(transport, sequencer.stepsFrom(resume.fromTimePoint), acks)
         awaitCancellation()
     }
@@ -86,18 +88,18 @@ class DeviceTransferSender(
         steps.collect { step ->
             when (step) {
                 is DeviceTransferSenderStep.Started -> {
-                    val deviceKey = ourDeviceKeypairProvider.get().privateKey.bytes.value
-                    transport.sendControl(DeviceTransferControlScale.SenderStarted(deviceKey, step.totalChanges.toUInt()))
+                    val deviceKey = ourDeviceKeypairProvider.get().privateKey
+                    transport.sendControl(DeviceTransferControl.SenderStarted(deviceKey, step.totalChanges))
                 }
 
                 is DeviceTransferSenderStep.Update -> {
-                    transport.sendSyncMessage(SyncMessageScale.Update(step.update))
+                    transport.sendSyncMessage(SyncMessage.Update(step.update))
                     awaitAck(step.update.id, acks)
                 }
             }
         }
 
-        transport.sendControl(DeviceTransferControlScale.SenderCompleted)
+        transport.sendControl(DeviceTransferControl.SenderCompleted)
     }
 
     private suspend fun awaitAck(updateId: UInt, acks: ReceiveChannel<UInt>) {
@@ -108,15 +110,15 @@ class DeviceTransferSender(
 
     private suspend fun awaitCancelRequest(transport: DataTransport): DeviceTransferSenderOutcome {
         cancelRequest.await()
-        transport.sendControl(DeviceTransferControlScale.Abort(AbortReasonScale.USER_CANCELLED))
+        transport.sendControl(DeviceTransferControl.Abort(DeviceTransferAbortReason.USER_CANCELLED))
         return DeviceTransferSenderOutcome.Cancelled
     }
 
-    private fun DeviceTransferControlScale.toSenderOutcome(): DeviceTransferSenderOutcome? = when (this) {
-        DeviceTransferControlScale.ReceiverCompleted -> DeviceTransferSenderOutcome.Completed
-        is DeviceTransferControlScale.Abort -> DeviceTransferSenderOutcome.AbortedByReceiver(reason.toDomain())
-        is DeviceTransferControlScale.SenderStarted,
-        DeviceTransferControlScale.SenderCompleted,
-        is DeviceTransferControlScale.Resume -> null
+    private fun DeviceTransferControl.toSenderOutcome(): DeviceTransferSenderOutcome? = when (this) {
+        DeviceTransferControl.ReceiverCompleted -> DeviceTransferSenderOutcome.Completed
+        is DeviceTransferControl.Abort -> DeviceTransferSenderOutcome.AbortedByReceiver(reason)
+        is DeviceTransferControl.SenderStarted,
+        DeviceTransferControl.SenderCompleted,
+        is DeviceTransferControl.Resume -> null
     }
 }

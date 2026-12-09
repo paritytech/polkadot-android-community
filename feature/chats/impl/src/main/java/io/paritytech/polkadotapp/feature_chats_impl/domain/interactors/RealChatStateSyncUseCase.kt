@@ -43,7 +43,7 @@ class RealChatStateSyncUseCase @Inject constructor(
     }
 
     override fun observeChatStateChanges(): Flow<Unit> {
-        return merge(chatRequestRepository.observeStatusChanges(), contactDevicesRepository.observeModifications())
+        return merge(chatRequestRepository.observeStatusChanges(), contactDevicesRepository.observeLocalUpdates())
     }
 
     private suspend fun blockStates(changedAfter: Instant?): List<ChatStateForSync.BlockState> {

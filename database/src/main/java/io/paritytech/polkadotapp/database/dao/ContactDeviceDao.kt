@@ -18,7 +18,7 @@ abstract class ContactDeviceDao {
     @Transaction
     open suspend fun upsertIfNewer(device: ContactDeviceLocal) {
         val stored = get(device.contactAccountId, device.statementAccountId)
-        if (stored == null || stored.changedAt < device.changedAt) upsert(device)
+        if (stored == null || stored.statusSentAt < device.statusSentAt) upsert(device)
     }
 
     @Upsert(entity = ContactDeviceLocal::class)
@@ -27,39 +27,39 @@ abstract class ContactDeviceDao {
     @Transaction
     open suspend fun upsertSyncedIfNewer(device: SyncedDeviceLocal) {
         val stored = get(device.contactAccountId, device.statementAccountId)
-        if (stored == null || stored.changedAt < device.changedAt) upsertSynced(device)
+        if (stored == null || stored.statusSentAt < device.statusSentAt) upsertSynced(device)
     }
 
-    @Query("UPDATE contact_devices SET modifiedAt = :modifiedAt WHERE contactAccountId = :contactAccountId")
-    abstract suspend fun markModified(contactAccountId: ByteArray, modifiedAt: Long)
+    @Query("UPDATE contact_devices SET locallyUpdatedAt = :locallyUpdatedAt WHERE contactAccountId = :contactAccountId")
+    abstract suspend fun markLocallyUpdated(contactAccountId: ByteArray, locallyUpdatedAt: Long)
 
     @Query(
         """
         SELECT contact_devices.* FROM contact_devices
         INNER JOIN contacts ON contacts.accountId = contact_devices.contactAccountId
         WHERE contacts.chatRequestId IS NULL
-          AND (:modifiedAfter IS NULL OR contact_devices.modifiedAt > :modifiedAfter)
+          AND (:locallyUpdatedAfter IS NULL OR contact_devices.locallyUpdatedAt > :locallyUpdatedAfter)
         """
     )
-    abstract suspend fun getForSync(modifiedAfter: Long?): List<ContactDeviceLocal>
+    abstract suspend fun getForSync(locallyUpdatedAfter: Long?): List<ContactDeviceLocal>
 
-    @Query("SELECT MAX(modifiedAt) FROM contact_devices")
-    abstract fun observeLastModifiedAt(): Flow<Long?>
+    @Query("SELECT MAX(locallyUpdatedAt) FROM contact_devices")
+    abstract fun observeLastLocallyUpdatedAt(): Flow<Long?>
 
     @Query(
         """
         UPDATE contact_devices
-        SET status = 'INACTIVE', changedAt = :changedAt, modifiedAt = :modifiedAt
+        SET status = 'INACTIVE', statusSentAt = :statusSentAt, locallyUpdatedAt = :locallyUpdatedAt
         WHERE contactAccountId = :contactAccountId
           AND statementAccountId = :statementAccountId
-          AND changedAt < :changedAt
+          AND statusSentAt < :statusSentAt
         """
     )
     abstract suspend fun deactivateIfOlder(
         contactAccountId: ByteArray,
         statementAccountId: ByteArray,
-        changedAt: Long,
-        modifiedAt: Long,
+        statusSentAt: Long,
+        locallyUpdatedAt: Long,
     )
 
     @Query("SELECT * FROM contact_devices WHERE contactAccountId = :contactAccountId AND status = 'ACTIVE'")
@@ -79,6 +79,6 @@ abstract class ContactDeviceDao {
         val statementAccountId: ByteArray,
         val encryptionPublicKey: ByteArray,
         val status: ContactDeviceLocal.Status,
-        val changedAt: Long,
+        val statusSentAt: Long,
     )
 }

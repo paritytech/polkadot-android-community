@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine
+package io.paritytech.polkadotapp.feature_device_sync_impl.data.sync
 
 import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.ChatMessageStatement

@@ -1,20 +1,13 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer
 
+import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.common.utils.InformationSize
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.kilobytes
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileAvailabilityScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileChunkScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileHeaderScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileRequestItemScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileUnavailableReasonScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FileUnavailableScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FilesAvailabilityRequestScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FilesAvailabilityResponseScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.FilesRequestScale
-import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncFileMessageScale
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFileOutcome
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.fileTransfer.SyncFileMessageTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -24,7 +17,7 @@ import timber.log.Timber
 import java.io.InputStream
 
 class SyncFileProvider(
-    private val sender: SyncFileSender,
+    private val transport: SyncFileMessageTransport,
     private val locator: SyncFileLocator,
     private val peerLogId: String,
     private val scope: CoroutineScope,
@@ -34,32 +27,31 @@ class SyncFileProvider(
     }
 
     private val mutex = Mutex()
-    private val pendingRequests = ArrayDeque<FilesRequestScale>()
-    private val cancelledRequestIds = mutableSetOf<UInt>()
-    private var currentRequestId: UInt? = null
+    private val pendingRequests = ArrayDeque<SyncFileMessage.FilesRequest>()
+    private val cancelledRequestIds = mutableSetOf<SyncFileRequestId>()
+    private var currentRequestId: SyncFileRequestId? = null
     private var servingJob: Job? = null
 
-    suspend fun handle(request: FilesRequestScale) {
+    suspend fun handle(request: SyncFileMessage.FilesRequest) {
         mutex.withLock {
             pendingRequests.addLast(request)
             if (servingJob == null) servingJob = scope.launch { servePendingRequests() }
         }
     }
 
-    suspend fun handle(request: FilesAvailabilityRequestScale) {
+    suspend fun handle(request: SyncFileMessage.AvailabilityRequest) {
         val availability = request.files.map { file ->
             when (val location = locator.locate(file)) {
-                is SyncFileLocation.Stored -> FileAvailabilityScale.Available(location.size.toWire())
-                is SyncFileLocation.Unavailable -> FileAvailabilityScale.Unavailable(location.reason)
+                is SyncFileLocation.Stored -> FileAvailability.Available(location.size)
+                is SyncFileLocation.Unavailable -> FileAvailability.Unavailable(location.reason)
             }
         }
-        val response = FilesAvailabilityResponseScale(request.requestId, availability)
 
-        sender.sendCatching(SyncFileMessageScale.AvailabilityResponse(response))
+        transport.sendCatching(SyncFileMessage.AvailabilityResponse(request.requestId, availability))
             .logFailure("SyncFileProvider: failed to answer availability request ${request.requestId} from $peerLogId")
     }
 
-    suspend fun cancel(requestId: UInt) {
+    suspend fun cancel(requestId: SyncFileRequestId) {
         val droppedPending = mutex.withLock {
             if (currentRequestId == requestId) {
                 cancelledRequestIds.add(requestId)
@@ -70,7 +62,7 @@ class SyncFileProvider(
         }
 
         if (droppedPending) {
-            sender.sendCatching(SyncFileMessageScale.Completed(requestId))
+            transport.sendCatching(SyncFileMessage.FilesResponse.Completed(requestId))
                 .logFailure("SyncFileProvider: failed to complete cancelled request $requestId from $peerLogId")
         }
     }
@@ -90,34 +82,34 @@ class SyncFileProvider(
         }
     }
 
-    private fun takeNextRequest(): FilesRequestScale? {
+    private fun takeNextRequest(): SyncFileMessage.FilesRequest? {
         val next = pendingRequests.removeFirstOrNull()
         currentRequestId = next?.requestId
         if (next == null) servingJob = null
         return next
     }
 
-    private suspend fun serve(request: FilesRequestScale) {
+    private suspend fun serve(request: SyncFileMessage.FilesRequest) {
         Timber.i("SyncFileProvider: serving request ${request.requestId} with ${request.files.size} files to $peerLogId")
 
         for ((index, item) in request.files.withIndex()) {
             if (isCancelled(request.requestId)) break
-            serve(item, fileIndex = index.toUInt(), requestId = request.requestId)
+            serve(item, fileIndex = index, requestId = request.requestId)
         }
 
-        sender.send(SyncFileMessageScale.Completed(request.requestId))
+        transport.send(SyncFileMessage.FilesResponse.Completed(request.requestId))
     }
 
-    private suspend fun serve(item: FileRequestItemScale, fileIndex: UInt, requestId: UInt) {
+    private suspend fun serve(item: RequestedFile, fileIndex: Int, requestId: SyncFileRequestId) {
         when (val location = locator.locate(item.file)) {
             is SyncFileLocation.Unavailable -> sendUnavailable(location.reason, fileIndex, requestId)
 
             is SyncFileLocation.Stored -> {
-                sender.send(SyncFileMessageScale.Header(FileHeaderScale(requestId, fileIndex, location.size.toWire())))
+                transport.send(SyncFileMessage.FilesResponse.Header(requestId, fileIndex, location.size))
 
-                val isComplete = streamChunks(location, item.offset.toLong().bytes, fileIndex, requestId)
+                val isComplete = streamChunks(location, item.offset, fileIndex, requestId)
                 if (!isComplete && !isCancelled(requestId)) {
-                    sendUnavailable(FileUnavailableReasonScale.NOT_STORED, fileIndex, requestId)
+                    sendUnavailable(SiblingFileOutcome.Unavailable.Reason.NOT_STORED, fileIndex, requestId)
                 }
             }
         }
@@ -126,8 +118,8 @@ class SyncFileProvider(
     private suspend fun streamChunks(
         file: SyncFileLocation.Stored,
         from: InformationSize,
-        fileIndex: UInt,
-        requestId: UInt,
+        fileIndex: Int,
+        requestId: SyncFileRequestId,
     ): Boolean {
         if (from >= file.size) return true
 
@@ -146,8 +138,8 @@ class SyncFileProvider(
                 val read = runCatching { stream.readUpTo(buffer, length) }.getOrDefault(0)
                 if (read == 0) return@use false
 
-                val chunk = FileChunkScale(requestId, fileIndex, offset.toWire(), buffer.copyOf(read))
-                sender.send(SyncFileMessageScale.Chunk(chunk))
+                val data = buffer.copyOf(read).toDataByteArray()
+                transport.send(SyncFileMessage.FilesResponse.Chunk(requestId, fileIndex, offset, data))
                 offset += read.bytes
             }
 
@@ -155,13 +147,11 @@ class SyncFileProvider(
         }
     }
 
-    private suspend fun sendUnavailable(reason: FileUnavailableReasonScale, fileIndex: UInt, requestId: UInt) {
-        sender.send(SyncFileMessageScale.Unavailable(FileUnavailableScale(requestId, fileIndex, reason)))
+    private suspend fun sendUnavailable(reason: SiblingFileOutcome.Unavailable.Reason, fileIndex: Int, requestId: SyncFileRequestId) {
+        transport.send(SyncFileMessage.FilesResponse.Unavailable(requestId, fileIndex, reason))
     }
 
-    private suspend fun isCancelled(requestId: UInt): Boolean = mutex.withLock { requestId in cancelledRequestIds }
-
-    private fun InformationSize.toWire(): ULong = inWholeBytes.toULong()
+    private suspend fun isCancelled(requestId: SyncFileRequestId): Boolean = mutex.withLock { requestId in cancelledRequestIds }
 
     private fun InputStream.skipExactly(count: Long): Boolean {
         var remaining = count
