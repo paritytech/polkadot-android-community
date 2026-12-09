@@ -8,7 +8,6 @@ import java.security.KeyStoreException
 import java.security.ProviderException
 
 class KeyAttestationErrorClassifierTest {
-
     @Test
     fun `keystore refusals mean the device cannot attest`() {
         val keystoreFailures = listOf(

@@ -29,19 +29,18 @@ class RealBackendIntegrityInterceptor @Inject constructor(
     }
 
     override fun proceedWithIntegrity(chain: Interceptor.Chain): Result<Response> {
-        return proceedWithInjectors(chain, integrityParamsInjectors)
+        val firstResult = proceedWithInjector(chain, integrityParamsInjectors.first())
+
+        return integrityParamsInjectors.drop(1).fold(firstResult) { result, nextInjector ->
+            if (!result.shouldTryNextInjector()) return@fold result
+
+            result.onSuccess(Response::close)
+            proceedWithInjector(chain, nextInjector)
+        }
     }
 
-    private fun proceedWithInjectors(
-        chain: Interceptor.Chain,
-        injectors: List<IntegrityParamsInjector>,
-    ): Result<Response> {
-        val result = buildInterceptedRequest(chain.request(), injectors.first()).map(chain::proceed)
-        val fallbackInjectors = injectors.drop(1)
-        if (fallbackInjectors.isEmpty() || !result.isAttestationRejectedOrUnavailable()) return result
-
-        result.onSuccess(Response::close)
-        return proceedWithInjectors(chain, fallbackInjectors)
+    private fun proceedWithInjector(chain: Interceptor.Chain, injector: IntegrityParamsInjector): Result<Response> {
+        return buildInterceptedRequest(chain.request(), injector).map(chain::proceed)
     }
 
     private fun buildInterceptedRequest(request: Request, injector: IntegrityParamsInjector): Result<Request> {
@@ -59,7 +58,7 @@ class RealBackendIntegrityInterceptor @Inject constructor(
         }
     }
 
-    private fun Result<Response>.isAttestationRejectedOrUnavailable(): Boolean = fold(
+    private fun Result<Response>.shouldTryNextInjector(): Boolean = fold(
         onSuccess = { response -> response.isAttestationRejected() },
         onFailure = { error -> error == IntegrityError.AttestationUnavailable },
     )
