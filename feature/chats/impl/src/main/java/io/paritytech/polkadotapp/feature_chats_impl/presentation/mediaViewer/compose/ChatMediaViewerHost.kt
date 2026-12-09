@@ -27,11 +27,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.presentation.notification.rememberAppNotifier
@@ -39,10 +54,10 @@ import io.paritytech.polkadotapp.common.presentation.screens.ObserveViewModelEve
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageUiModel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components.ChatBubbleCorners
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerContract
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.ChatMediaViewerViewModel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.ChatMediaViewerOverlay
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.FollowDeviceRotationEffect
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.HideKeyboardEffect
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.SystemBarsVisibilityEffect
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.fitAspectRatio
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.components.rememberHasLanded
@@ -78,7 +93,72 @@ internal class ChatMediaViewerLink(
     val open: (ChatMessageUiModel.Multimedia, ChatBubbleCorners) -> Unit
 )
 
+// Media flying back from the viewer is cut where the feed cuts its bubbles and where the input covers them, so it
+// slides under the toolbar and the input. For media that starts over either one the cut moves in from the media's own
+// edge during the flight, so none of it vanishes at release.
+internal class ChatMediaFeedClip(private val landingProgress: () -> Float?) : SharedTransitionScope.OverlayClip {
+    var overlayCoordinates: LayoutCoordinates? = null
+    var feedCoordinates: LayoutCoordinates? = null
+    var footerCoordinates: LayoutCoordinates? = null
+    var footerLayer: GraphicsLayer? = null
+
+    // Measured in the same frame right before the media is drawn for the overlay, in the media's own coordinates.
+    var footerCutLayer: GraphicsLayer? = null
+        private set
+    var footerCutOffset: Offset = Offset.Zero
+        private set
+    var footerCutEdge: Float = 0f
+        private set
+
+    private val overlayClipPath = Path()
+
+    private var startTopEdge: Float? = null
+    private var startFooterEdge: Float? = null
+    private var startProgress: Float? = null
+
+    fun reset() {
+        startTopEdge = null
+        startFooterEdge = null
+        startProgress = null
+        footerCutLayer = null
+    }
+
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Path? {
+        footerCutLayer = null
+        val overlay = overlayCoordinates?.takeIf { it.isAttached } ?: return null
+        val feed = feedCoordinates?.takeIf { it.isAttached } ?: return null
+        val progress = landingProgress() ?: return null
+        val fromProgress = startProgress ?: progress.also { startProgress = it }
+        val flight = if (fromProgress < 1f) ((progress - fromProgress) / (1f - fromProgress)).coerceIn(0f, 1f) else 1f
+
+        val feedTop = overlay.localBoundingBoxOf(feed).top
+        val topEdge = lerp(startTopEdge ?: minOf(feedTop, bounds.top).also { startTopEdge = it }, feedTop, flight)
+
+        val footer = footerCoordinates?.takeIf { it.isAttached }
+        val layer = footerLayer
+        if (footer != null && layer != null) {
+            val footerBounds = overlay.localBoundingBoxOf(footer)
+            val from = startFooterEdge ?: maxOf(footerBounds.top, bounds.bottom).also { startFooterEdge = it }
+            footerCutLayer = layer
+            footerCutOffset = footerBounds.topLeft - bounds.topLeft
+            footerCutEdge = lerp(from, footerBounds.top, flight) - bounds.top
+        }
+
+        overlayClipPath.rewind()
+        overlayClipPath.addRect(Rect(0f, topEdge, overlay.size.width.toFloat(), overlay.size.height.toFloat()))
+        return overlayClipPath
+    }
+}
+
 internal val LocalChatMediaViewer = compositionLocalOf<ChatMediaViewerLink?> { null }
+
+// Separate from the link, which changes with every open and close, so the feed and the input don't recompose with it.
+internal val LocalChatMediaFeedClip = compositionLocalOf<ChatMediaFeedClip?> { null }
 
 internal fun chatMediaMemoryCacheKey(image: Uri): String = "chat_media_preview:$image"
 
@@ -90,15 +170,7 @@ internal fun ChatMediaViewerHost(content: @Composable () -> Unit) {
 
     ObserveViewModelEvents(viewModel, rememberAppNotifier())
 
-    ChatMediaViewerLayout(contract = viewModel, content = content)
-}
-
-@Composable
-private fun ChatMediaViewerLayout(
-    contract: ChatMediaViewerContract,
-    content: @Composable () -> Unit
-) {
-    val state by contract.state.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val viewedMessageId = state?.messageId
     var morphingMedia by remember { mutableStateOf<MorphingMedia?>(null) }
 
@@ -112,6 +184,7 @@ private fun ChatMediaViewerLayout(
         val cornerScale = remember(this) {
             { if (isTransitionActive) 1f - openProgress.value else null }
         }
+        val feedClip = remember(cornerScale) { ChatMediaFeedClip(landingProgress = cornerScale) }
         val hasLanded = key(viewedMessageId) {
             rememberHasLanded(isOpen = viewedMessageId != null, isMorphing = { isTransitionActive })
         }
@@ -124,14 +197,19 @@ private fun ChatMediaViewerLayout(
                 morphingMessageId = morphingMedia?.messageId,
                 cornerScale = cornerScale,
                 open = { message, corners ->
+                    feedClip.reset()
                     morphingMedia = MorphingMedia(message.id, corners)
-                    contract.onMediaClick(message)
+                    viewModel.onMediaClick(message)
                 }
             )
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalChatMediaViewer provides link) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPlaced { feedClip.overlayCoordinates = it }
+        ) {
+            CompositionLocalProvider(LocalChatMediaViewer provides link, LocalChatMediaFeedClip provides feedClip) {
                 content()
             }
 
@@ -164,15 +242,15 @@ private fun ChatMediaViewerLayout(
                         mediaCornerShape = { corners?.let { cornerScale()?.let(it::toShape) } },
                         isMediaMorphing = { isTransitionActive },
                         isOpen = state?.messageId == viewerState.messageId,
-                        onViewerClick = contract::onViewerClick,
-                        onControlsVisibilityChange = contract::onControlsVisibilityChange,
-                        onBackClick = contract::onCloseClick,
+                        onViewerClick = viewModel::onViewerClick,
+                        onControlsVisibilityChange = viewModel::onControlsVisibilityChange,
+                        onBackClick = viewModel::onCloseClick,
                         onDragDismiss = { velocity ->
                             sharedContentState.prepareTransitionWithInitialVelocity(velocity)
-                            contract.onCloseClick()
+                            viewModel.onCloseClick()
                         },
-                        onSaveClick = contract::onSaveClick,
-                        onShareClick = contract::onShareClick
+                        onSaveClick = viewModel::onSaveClick,
+                        onShareClick = viewModel::onShareClick
                     )
                 }
             }
@@ -182,16 +260,18 @@ private fun ChatMediaViewerLayout(
     state?.let {
         SystemBarsVisibilityEffect(visible = it.controlsVisible)
         FollowDeviceRotationEffect()
+        HideKeyboardEffect()
     }
 
-    BackHandler(enabled = state != null, onBack = contract::onCloseClick)
+    BackHandler(enabled = state != null, onBack = viewModel::onCloseClick)
 }
 
 @Composable
 internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: ChatBubbleCorners): Modifier {
     val link = LocalChatMediaViewer.current
+    val feedClip = LocalChatMediaFeedClip.current
 
-    return if (link == null) {
+    return if (link == null || feedClip == null) {
         this
     } else {
         with(link.sharedTransitionScope) {
@@ -204,15 +284,71 @@ internal fun Modifier.chatMediaSharedElement(messageId: ChatMessageId, corners: 
                 Modifier.sharedElementWithCallerManagedVisibility(
                     sharedContentState = rememberSharedContentState(chatMediaSharedKey(messageId)),
                     visible = link.viewedMessageId != messageId,
-                    boundsTransform = MEDIA_BOUNDS_TRANSFORM
+                    boundsTransform = MEDIA_BOUNDS_TRANSFORM,
+                    clipInOverlayDuringTransition = feedClip
                 )
             }
+
+            val isMorphing = { link.cornerScale() != null && link.morphingMessageId == messageId }
 
             this@chatMediaSharedElement
                 .then(sharedElement)
                 .mediaCornerClip(
                     shape = { link.cornerScale()?.takeIf { link.morphingMessageId == messageId }?.let(corners::toShape) }
                 )
+                .mediaFooterCut(feedClip = feedClip, isCutting = isMorphing)
+        }
+    }
+}
+
+@Composable
+internal fun Modifier.chatMediaFeedViewport(): Modifier {
+    val feedClip = LocalChatMediaFeedClip.current
+
+    return if (feedClip == null) this else onPlaced { feedClip.feedCoordinates = it }
+}
+
+// Records the input floating over the feed, so media flying back can be erased exactly where the input covers it.
+@Composable
+internal fun Modifier.chatMediaFeedFooter(): Modifier {
+    val feedClip = LocalChatMediaFeedClip.current
+    val layer = rememberGraphicsLayer()
+
+    return if (feedClip == null) {
+        this
+    } else {
+        this
+            .onPlaced {
+                feedClip.footerCoordinates = it
+                feedClip.footerLayer = layer
+            }
+            .drawWithContent {
+                layer.record { this@drawWithContent.drawContent() }
+                drawLayer(layer)
+            }
+    }
+}
+
+// The input has gaps the bubbles show through, so instead of a clip the media is erased by as much as the input covers.
+private fun Modifier.mediaFooterCut(feedClip: ChatMediaFeedClip, isCutting: () -> Boolean): Modifier {
+    val layerPaint = Paint()
+    val erasePaint = Paint().apply { blendMode = BlendMode.DstOut }
+
+    return drawWithContent {
+        val footerLayer = feedClip.footerCutLayer?.takeIf { isCutting() }
+        if (footerLayer == null) {
+            drawContent()
+        } else {
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(size.toRect(), layerPaint)
+                drawContent()
+                canvas.saveLayer(size.toRect(), erasePaint)
+                clipRect(top = feedClip.footerCutEdge) {
+                    translate(feedClip.footerCutOffset.x, feedClip.footerCutOffset.y) { drawLayer(footerLayer) }
+                }
+                canvas.restore()
+                canvas.restore()
+            }
         }
     }
 }

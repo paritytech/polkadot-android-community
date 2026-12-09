@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,6 +35,7 @@ fun ChatMessageSurface(
     direction: ChatMessageUiModel.Direction,
     grouping: ChatMessageGrouping = ChatMessageGrouping.Standalone,
     style: ChatMessageSurfaceStyle = ChatMessageSurfaceStyle.default(direction),
+    showBackground: Boolean = true,
     onLongPress: ((MessageLayoutInfo) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -68,7 +70,7 @@ fun ChatMessageSurface(
             .then(clickModifier)
             .alpha(style.alpha),
         shape = shape,
-        color = style.backgroundColor,
+        color = if (showBackground) style.backgroundColor else Color.Transparent,
         border = style.border,
         content = content
     )

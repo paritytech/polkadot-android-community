@@ -319,6 +319,7 @@ internal class RealContactChatSessionManager @Inject constructor(
         val chatSession = RealContactChatSession(
             scope = scope,
             contact = contact,
+            localAccountId = sessionCreatorWithAccount.localSessionAccount.accountId,
             communicationSessions = communicationSessions,
             chatMessageRepository = chatMessageRepository,
             callbacks = this,

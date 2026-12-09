@@ -8,7 +8,7 @@ import io.paritytech.polkadotapp.chains.storage.source.query.api.storage1
 import io.paritytech.polkadotapp.chains.util.WithRuntime
 import io.paritytech.polkadotapp.chains.util.dotNsGateway
 import io.paritytech.polkadotapp.common.domain.model.AccountId
-import io.paritytech.polkadotapp.common.domain.model.DataByteArray
+import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.model.OnChainAccountNameRecord
 
 @JvmInline
 value class DotNsGatewayApi(override val module: Module) : QueryableModule
@@ -17,9 +17,5 @@ val RuntimeMetadata.dotNsGateway: DotNsGatewayApi
     get() = DotNsGatewayApi(dotNsGateway())
 
 context(withRuntime: WithRuntime)
-val DotNsGatewayApi.liteLabelOwner: QueryableStorageEntry1<String, AccountId>
-    get() = storage1("LiteLabelOwner")
-
-context(withRuntime: WithRuntime)
-val DotNsGatewayApi.accountAlias: QueryableStorageEntry1<AccountId, DataByteArray>
-    get() = storage1("AccountAlias")
+val DotNsGatewayApi.accountNames: QueryableStorageEntry1<AccountId, OnChainAccountNameRecord>
+    get() = storage1("AccountNames")
