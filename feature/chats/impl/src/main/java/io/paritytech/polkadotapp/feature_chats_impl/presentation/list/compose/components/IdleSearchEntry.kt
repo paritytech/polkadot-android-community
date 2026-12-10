@@ -10,7 +10,7 @@ import io.paritytech.polkadotapp.design.components.icon.vectors.ArrowLeft
 import io.paritytech.polkadotapp.design.components.icon.vectors.Search
 import io.paritytech.polkadotapp.design.components.topbar.PolkadotSearchFieldButton
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.BlurMorphIcon
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.BlurSwapIcon
 import io.paritytech.polkadotapp.common.R as RCommon
 
 /**
@@ -20,7 +20,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
  */
 @Composable
 internal fun IdleSearchEntry(
-    morphProgress: () -> Float,
+    isOpening: Boolean,
     onClick: () -> Unit,
 ) {
     PolkadotSearchFieldButton(
@@ -30,7 +30,7 @@ internal fun IdleSearchEntry(
         placeholder = stringResource(RCommon.string.chat_search_placeholder),
         onClick = onClick,
         leadingIconContent = {
-            BlurMorphIcon(from = NovaIcons.Search, to = NovaIcons.ArrowLeft, progress = morphProgress)
+            BlurSwapIcon(from = NovaIcons.Search, to = NovaIcons.ArrowLeft, isSwapped = isOpening)
         },
     )
 }

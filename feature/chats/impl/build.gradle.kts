@@ -33,7 +33,7 @@ dependencies {
     implementation(project(":feature:tokens:api"))
     implementation(project(":feature:wallet:api"))
     implementation(project(":feature:transfers:api"))
-    implementation(project(":feature:chain-resources:api"))
+    implementation(project(":feature:dotns-gateway:api"))
     implementation(project(":feature:statement-store:api"))
     implementation(project(":feature:calls:api"))
     implementation(project(":feature:coinage:api"))

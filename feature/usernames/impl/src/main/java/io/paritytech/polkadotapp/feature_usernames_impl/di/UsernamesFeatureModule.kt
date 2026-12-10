@@ -5,19 +5,11 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
-import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
-import io.paritytech.polkadotapp.chains.network.updaters.Updater
-import io.paritytech.polkadotapp.chains.network.updaters.system.UpdateSystemFactory
-import io.paritytech.polkadotapp.chains.storage.StorageCache
 import io.paritytech.polkadotapp.common.data.network.NetworkApiCreator
 import io.paritytech.polkadotapp.common.data.storage.SingleValueStorageFactory
-import io.paritytech.polkadotapp.feature_account_api.data.WalletAccount
-import io.paritytech.polkadotapp.feature_account_api.domain.model.MetaAccount
-import io.paritytech.polkadotapp.feature_usernames_api.data.LocalFullUsernameStorage
 import io.paritytech.polkadotapp.feature_usernames_api.data.LocalUsernameStorage
-import io.paritytech.polkadotapp.feature_usernames_api.data.UsernameUpdateSystem
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ObserveAccountOnboardingStatusUseCase
+import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ObservePeerUsernameUseCase
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.RecoverUsernameUseCase
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ResolveUsernamesUseCase
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.SearchUsernamesUseCase
@@ -28,15 +20,16 @@ import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.RealUsernameR
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.UsernameRepository
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.UsernameApi
 import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.AccountSigningContextRepository
+import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.ConsumerRegistrationFormatRepository
 import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.RealAccountSigningContextRepository
+import io.paritytech.polkadotapp.feature_usernames_impl.data.signing.RealConsumerRegistrationFormatRepository
 import io.paritytech.polkadotapp.feature_usernames_impl.data.storage.QueuedClaimStorage
-import io.paritytech.polkadotapp.feature_usernames_impl.data.storage.fullUsernameStorage
 import io.paritytech.polkadotapp.feature_usernames_impl.data.storage.queuedClaimStorage
 import io.paritytech.polkadotapp.feature_usernames_impl.data.storage.usernameStorage
-import io.paritytech.polkadotapp.feature_usernames_impl.data.updater.UsernameOnChainUpdater
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.RealUsernamesChainProvider
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.UsernamesChainProvider
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.RealObserveAccountOnboardingStatusUseCase
+import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.RealObservePeerUsernameUseCase
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.RealRecoverUsernameUseCase
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.RealResolveUsernamesUseCase
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.usecase.RealSearchUsernamesUseCase
@@ -60,10 +53,6 @@ interface UsernamesFeatureApiModule {
             factory.usernameStorage()
 
         @Provides
-        fun provideFullUsernameStorage(factory: SingleValueStorageFactory): LocalFullUsernameStorage =
-            factory.fullUsernameStorage()
-
-        @Provides
         fun provideQueuedClaimStorage(factory: SingleValueStorageFactory): QueuedClaimStorage =
             factory.queuedClaimStorage()
 
@@ -79,32 +68,6 @@ interface UsernamesFeatureApiModule {
             return networkApiCreator
                 .createRetrofit(customOkHttpClient = clientBuilder.build())
                 .create(UsernameApi::class.java)
-        }
-
-        @Provides
-        fun provideUsernameOnChainUpdater(
-            @WalletAccount accountUpdateScope: Updater.NoChainScope<MetaAccount>,
-            chainRegistry: ChainRegistry,
-            storageCache: StorageCache
-        ): UsernameOnChainUpdater {
-            return UsernameOnChainUpdater(
-                chainRegistry,
-                storageCache,
-                accountUpdateScope
-            )
-        }
-
-        @Provides
-        fun provideUsernameUpdateSystem(
-            knownChains: KnownChains,
-            updateSystemFactory: UpdateSystemFactory,
-            usernameOnChainUpdater: UsernameOnChainUpdater
-        ): UsernameUpdateSystem {
-            val updateSystem = updateSystemFactory.createConstantSingleChain(
-                listOf(usernameOnChainUpdater),
-                knownChains.people
-            )
-            return UsernameUpdateSystem(updateSystem)
         }
 
         @Provides
@@ -136,10 +99,18 @@ interface UsernamesFeatureApiModule {
     fun bindResolveUsernamesUseCase(impl: RealResolveUsernamesUseCase): ResolveUsernamesUseCase
 
     @Binds
+    fun bindObservePeerUsernameUseCase(impl: RealObservePeerUsernameUseCase): ObservePeerUsernameUseCase
+
+    @Binds
     fun bindUsernameClaimRepository(impl: RealUsernameRepository): UsernameRepository
 
     @Binds
     fun bindAccountSigningContextRepository(impl: RealAccountSigningContextRepository): AccountSigningContextRepository
+
+    @Binds
+    fun bindConsumerRegistrationFormatRepository(
+        impl: RealConsumerRegistrationFormatRepository
+    ): ConsumerRegistrationFormatRepository
 
     @Binds
     @Singleton

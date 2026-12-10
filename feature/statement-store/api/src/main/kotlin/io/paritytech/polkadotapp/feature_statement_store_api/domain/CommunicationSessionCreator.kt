@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_statement_store_api.domain
 
+import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.InformationSize
 import io.paritytech.polkadotapp.feature_account_api.domain.model.MetaAccount
 import io.paritytech.polkadotapp.feature_account_api.domain.model.SharedSecretDerivationDomain
@@ -7,6 +8,8 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.Com
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionSharedSecret
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementLifetime
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import kotlinx.coroutines.CoroutineScope
 
@@ -46,6 +49,16 @@ interface CommunicationSessionCreator {
         compactor: MessageCompactor? = null,
         responsePolicy: IncomingRequestResponsePolicy = IncomingRequestResponsePolicy.Always,
         replacementPolicy: PendingMessageReplacementPolicy = PendingMessageReplacementPolicy.AlwaysKeep,
+        statementLifetime: StatementLifetime = StatementLifetime.Permanent,
+    ): CommunicationSession
+
+    fun createSharedSecretSession(
+        scope: CoroutineScope,
+        localAccountId: AccountId,
+        remoteAccountId: AccountId,
+        sharedSecret: SessionSharedSecret,
+        maxStatementSize: InformationSize,
+        statementLifetime: StatementLifetime,
     ): CommunicationSession
 
     /**
