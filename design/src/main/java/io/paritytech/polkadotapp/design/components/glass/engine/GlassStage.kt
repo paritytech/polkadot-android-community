@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -27,13 +28,17 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import io.paritytech.polkadotapp.design.configs.colors.AvatarColorScheme
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.first
 import kotlin.math.max
 
 private const val NANOS_PER_SECOND = 1e9f
@@ -79,10 +84,50 @@ internal fun GlassStage(
     shown: Any? = null,
     onTap: ((Offset) -> Unit)? = null
 ) {
+    Stage(
+        modifier = modifier,
+        scene = scene,
+        isTouchable = isTouchable,
+        outset = 0.dp,
+        shown = shown,
+        isMoving = null,
+        onTap = onTap
+    )
+}
+
+// Shows a scene that is a control rather than a picture, which changes three things. It follows where it
+// stands even when pictures are held still, because that is not decoration. It asks for frames only while
+// `isMoving` holds, and does not lean with the phone, so a control left alone costs nothing; `isMoving` is
+// asked again whenever state it reads changes. And its glass may reach `outset` past its bounds on every
+// side, for a lens that is drawn out as it moves. Touch is left to the control. Drawn flat, the scene's paint
+// is all there is, so a control's scene has to show where it stands in paint alone.
+@Composable
+internal fun GlassControl(modifier: Modifier, scene: GlassScene, outset: Dp, shown: Any?, isMoving: () -> Boolean) {
+    Stage(
+        modifier = modifier,
+        scene = scene,
+        isTouchable = false,
+        outset = outset,
+        shown = shown,
+        isMoving = isMoving,
+        onTap = null
+    )
+}
+
+@Composable
+private fun Stage(
+    modifier: Modifier,
+    scene: GlassScene,
+    isTouchable: Boolean,
+    outset: Dp,
+    shown: Any?,
+    isMoving: (() -> Boolean)?,
+    onTap: ((Offset) -> Unit)?
+) {
     val currentOnTap by rememberUpdatedState(onTap)
     val palette = rememberGlassPalette()
-    val isAnimated = !rememberGlassStill()
-    val tilt = rememberGlassTilt(isEnabled = isAnimated)
+    val isAdrift = !rememberGlassStill() && isMoving == null
+    val tilt = rememberGlassTilt(isEnabled = isAdrift)
     val frame = remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(scene, palette) {
@@ -90,7 +135,7 @@ internal fun GlassStage(
         scene.advance(seconds = 0f, tilt.x, tilt.y)
         frame.longValue++
     }
-    if (isAnimated) {
+    if (isAdrift) {
         LaunchedEffect(scene, tilt) {
             var previous = 0L
             while (true) {
@@ -114,6 +159,24 @@ internal fun GlassStage(
             frame.longValue++
         }
     }
+    if (isMoving != null) {
+        LaunchedEffect(scene, isMoving) {
+            while (true) {
+                snapshotFlow(isMoving).first { it }
+
+                var previous = 0L
+                while (isMoving()) {
+                    withFrameNanos { now ->
+                        val seconds = if (previous == 0L) 0f else (now - previous) / NANOS_PER_SECOND
+
+                        previous = now
+                        scene.advance(seconds, tilt.x, tilt.y)
+                        frame.longValue = now
+                    }
+                }
+            }
+        }
+    }
 
     val passes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         remember(scene) { glassPassesFor(scene.layers) }
@@ -124,6 +187,7 @@ internal fun GlassStage(
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
+                .outset(outset)
                 .fillMaxSize()
                 .onSizeChanged { size ->
                     scene.resize(size.width.toFloat(), size.height.toFloat())
@@ -132,13 +196,17 @@ internal fun GlassStage(
                 }
                 .then(
                     when {
-                        isTouchable && isAnimated -> Modifier.pull(scene) { currentOnTap?.invoke(it) }
+                        isTouchable && isAdrift -> Modifier.pull(scene) { currentOnTap?.invoke(it) }
                         onTap != null -> Modifier.pointerInput(Unit) { detectTapGestures { currentOnTap?.invoke(it) } }
                         else -> Modifier
                     }
                 )
                 // Squeezed for room, a picture is a smudge before it is nothing, so it is left out sooner.
-                .drawWithContent { if (size.minDimension >= SmallestPicture.toPx()) drawContent() }
+                .drawWithContent {
+                    val smallest = if (isMoving == null) SmallestPicture.toPx() else 1f
+
+                    if (size.minDimension >= smallest) drawContent()
+                }
         ) {
             if (passes != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 GlassLayers(scene, passes, depth = passes.lastIndex, frame, palette)
@@ -218,6 +286,14 @@ private fun FlatLayers(scene: GlassScene, frame: LongState, palette: GlassPalett
         }
         scene.drawBeneath(this, palette)
     }
+}
+
+// Lays the stage out this much larger than its place on every side, without taking any more room.
+private fun Modifier.outset(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = 2 * extra, vertical = 2 * extra))
+
+    layout(placeable.width - 2 * extra, placeable.height - 2 * extra) { placeable.place(-extra, -extra) }
 }
 
 private fun Modifier.pull(scene: GlassScene, onTap: (Offset) -> Unit): Modifier = pointerInput(scene) {
