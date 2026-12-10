@@ -47,6 +47,7 @@ import io.paritytech.polkadotapp.common.utils.observe
 import io.paritytech.polkadotapp.common.utils.observeWhenCreated
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.designsystem.themes.PolkadotAppTheme
+import io.paritytech.polkadotapp.feature_chats_impl.share.MediaShareReader
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.ChainHealthBar
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.ChainHealthBarDefaults
 import javax.inject.Inject
@@ -70,6 +71,9 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
     @Inject
     lateinit var paymentAssetBrandProvider: PaymentAssetBrandProvider
 
+    @Inject
+    lateinit var mediaShareReader: MediaShareReader
+
     private val viewModel by viewModels<RootViewModel>()
 
     private val navHostFragment: NavHostFragment by lazy(LazyThreadSafetyMode.NONE) {
@@ -91,7 +95,12 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         navigationHolder.attach(navController)
         contextManager.attachActivity(this)
 
-        intent?.let(::processIntent)
+        // Splash takes itself off the back stack, so a restored process never runs it again to report that it passed.
+        if (savedInstanceState != null && navController.currentDestination?.id != R.id.splashFragment) {
+            viewModel.onRestoredPastSplash()
+        }
+
+        intent?.let { processIntent(it, isRestored = savedInstanceState != null) }
 
         handleDeeplinkOutcome()
         syncSplashScreenTheme()
@@ -109,7 +118,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
 
-        processIntent(intent)
+        processIntent(intent, isRestored = false)
     }
 
     override fun onDestroy() {
@@ -268,7 +277,13 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
-    private fun processIntent(intent: Intent) {
+    private fun processIntent(intent: Intent, isRestored: Boolean) {
+        if (mediaShareReader.canRead(intent)) {
+            val isReplayed = isRestored || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+            if (!isReplayed) viewModel.handleMediaShare(mediaShareReader.read(intent))
+            return
+        }
+
         intent.data?.let {
             viewModel.handleDeepLink(it)
         }
