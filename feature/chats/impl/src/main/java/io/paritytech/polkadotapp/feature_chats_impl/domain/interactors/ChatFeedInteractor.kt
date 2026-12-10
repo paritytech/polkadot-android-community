@@ -350,7 +350,8 @@ class ChatFeedInteractor @Inject internal constructor(
 
     suspend fun leaveChat(chatId: ChatId): Result<Unit> {
         // LeftChat is signed by the chat signer, so the slot is released only after it was sent.
-        return notifyPeerLeftChat(chatId)
+        return callController.endCall(chatId)
+            .flatMap { notifyPeerLeftChat(chatId) }
             .flatMap {
                 chatId.onContact { contactChat -> releaseChatSigner(contactChat.contactAccountId) }
                 runCancellableCatching { deleteLocalChat(chatId) }
