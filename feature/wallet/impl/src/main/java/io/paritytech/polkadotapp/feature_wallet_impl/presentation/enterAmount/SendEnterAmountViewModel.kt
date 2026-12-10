@@ -45,6 +45,7 @@ import io.paritytech.polkadotapp.feature_wallet_impl.presentation.enterAmount.do
 import io.paritytech.polkadotapp.feature_wallet_impl.presentation.enterAmount.domain.SendValidationPayload
 import io.paritytech.polkadotapp.feature_wallet_impl.presentation.enterAmount.domain.asSendError
 import io.paritytech.polkadotapp.feature_wallet_impl.presentation.transactionResult.TransactionSuccessPayload
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,7 +58,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -91,9 +91,10 @@ class SendEnterAmountViewModel @Inject constructor(
     private val transferMethod: TransferMethod = payload.transferMethod.toDomain()
     private val isAmountLocked: Boolean = payload.amountPreset?.lockAmount == true
 
+    private val closeOnRecipientLeftChatJob: Job = closeWhenRecipientLeavesChat()
+
     init {
         payload.amountPreset?.let { applyPreset(it) }
-        closeWhenRecipientLeavesChat()
     }
 
     private val debugPlanFlow: Flow<SendPlanDebugInfo?> = combine(
@@ -188,6 +189,8 @@ class SendEnterAmountViewModel @Inject constructor(
 
     context(diagnostics: StalenessReportCollector)
     private suspend fun sendValidatedTransfer(payload: SendValidationPayload) {
+        closeOnRecipientLeftChatJob.cancel()
+
         interactor.send(payload.value, payload.transferMethod)
             .collect { state ->
                 when (state) {
@@ -221,10 +224,9 @@ class SendEnterAmountViewModel @Inject constructor(
         walletRouter.back()
     }
 
-    private fun closeWhenRecipientLeavesChat() {
-        combineToPair(interactor.observeRecipientLeftChat(transferMethod), sendProgress)
-            .takeWhile { (_, progress) -> progress is SendProgress.Idle }
-            .filter { (recipientLeftChat, _) -> recipientLeftChat }
+    private fun closeWhenRecipientLeavesChat(): Job {
+        return combineToPair(interactor.observeRecipientLeftChat(transferMethod), sendProgress)
+            .filter { (recipientLeftChat, progress) -> recipientLeftChat && progress is SendProgress.Idle }
             .take(1)
             .onEach { walletRouter.back() }
             .launchIn(this)
