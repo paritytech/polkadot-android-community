@@ -1,26 +1,25 @@
 package io.paritytech.polkadotapp.tools_integrity_impl.data.interceptors
 
-import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.kilobytes
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.tools_integrity_api.domain.error.IntegrityError
 import io.paritytech.polkadotapp.tools_integrity_api.interceptors.BackendIntegrityInterceptor
+import io.paritytech.polkadotapp.tools_integrity_api.network.BackendErrorCodes
+import io.paritytech.polkadotapp.tools_integrity_api.network.hasBackendError
 import io.paritytech.polkadotapp.tools_integrity_impl.data.api.IntegrityApi
 import io.paritytech.polkadotapp.tools_integrity_impl.data.integrity.IntegrityParamsInjector
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import retrofit2.Retrofit
+import java.net.HttpURLConnection
 import javax.inject.Inject
 
 class RealBackendIntegrityInterceptor @Inject constructor(
     private val integrityParamsInjectors: List<@JvmSuppressWildcards IntegrityParamsInjector>,
-    private val json: Json,
 ) : BackendIntegrityInterceptor() {
     lateinit var integrityApi: IntegrityApi
 
@@ -64,23 +63,6 @@ class RealBackendIntegrityInterceptor @Inject constructor(
     )
 
     private fun Response.isAttestationRejected(): Boolean {
-        if (code != HTTP_FORBIDDEN) return false
-
-        return runCatching {
-            json.decodeFromString<AuthErrorResponse>(peekBody(MAX_ERROR_BODY_SIZE.inWholeBytes).string())
-        }
-            .map { it.error == ERROR_INTEGRITY_FAILED }
-            .getOrDefault(false)
-    }
-
-    private companion object {
-        const val HTTP_FORBIDDEN = 403
-        const val ERROR_INTEGRITY_FAILED = "INTEGRITY_FAILED"
-        val MAX_ERROR_BODY_SIZE = 64.kilobytes
+        return hasBackendError(HttpURLConnection.HTTP_FORBIDDEN, BackendErrorCodes.INTEGRITY_FAILED)
     }
 }
-
-@Serializable
-private class AuthErrorResponse(
-    val error: String?,
-)
