@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.tools_integrity_impl.data
+package io.paritytech.polkadotapp.tools_integrity_impl.data.integrity
 
 import android.content.Context
 import com.google.gson.Gson
@@ -11,18 +11,16 @@ import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.toByteArray
 import io.paritytech.polkadotapp.tools_integrity_impl.data.api.IntegrityApi
-import io.paritytech.polkadotapp.tools_integrity_impl.data.integrity.IntegrityParamsInjector
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 
-class RealVanillaIntegrityParamsInjector @Inject constructor(
+class KeyAttestationParamsInjector @Inject constructor(
     @param:ApplicationContext private val applicationContext: Context,
     keypairStore: ClientKeypairStore,
     private val gson: Gson
 ) : IntegrityParamsInjector(applicationContext, keypairStore) {
-
     companion object {
         private const val ATTESTATION_TYPE = "key-attestation"
         private const val FIELD_ATTESTATION_CHAIN = "attestationChain"
@@ -44,7 +42,7 @@ class RealVanillaIntegrityParamsInjector @Inject constructor(
             .flatMap { certChain ->
                 injectAttestationField(requestBuilder, certChain)
             }
-            .mapError(Throwable::toIntegrityError)
+            .mapError(Throwable::toKeyAttestationError)
     }
 
     private fun injectAttestationField(requestBuilder: Request.Builder, certChain: List<String>): Result<Unit> = runCatching {
