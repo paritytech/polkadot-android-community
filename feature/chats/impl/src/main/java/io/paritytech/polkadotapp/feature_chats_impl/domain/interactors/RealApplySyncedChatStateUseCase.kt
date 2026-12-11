@@ -47,8 +47,6 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
     private val chatSeenRepository: ChatSeenRepository,
     private val chatEngine: ChatEngine,
 ) : ApplySyncedChatStateUseCase {
-    private val customContentDecoder = AlwaysFailCustomContentDecoder()
-
     override suspend fun applyBlockStates(states: List<ChatStateForSync.BlockState>) {
         states.forEach { state ->
             val contact = contactsRepository.getContact(state.accountId) ?: return@forEach
@@ -144,6 +142,7 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
     }
 
     private suspend fun applySettledPayment(payment: SettledPayment): Boolean {
+        val customContentDecoder = AlwaysFailCustomContentDecoder()
         val message = chatMessageRepository.subscribeMessageById(payment.messageId, customContentDecoder).first() ?: return false
         val content = message.content as? ChatMessage.Content.CoinagePayment ?: return true
         if (content.status.isSettled()) return true

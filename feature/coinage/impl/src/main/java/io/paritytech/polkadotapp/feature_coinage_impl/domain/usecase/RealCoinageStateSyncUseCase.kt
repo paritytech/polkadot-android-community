@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase
 
-import io.paritytech.polkadotapp.common.utils.mapToUnit
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.HandedOffCoin
 import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.model.OwnAsset
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageStateSyncUseCase
@@ -32,6 +31,6 @@ class RealCoinageStateSyncUseCase @Inject constructor(
     }
 
     override fun observeHandoffChanges(): Flow<Unit> {
-        return assetLedger.observeLastHandoffCommit().mapToUnit()
+        return assetLedger.observeHandoffChanges()
     }
 }

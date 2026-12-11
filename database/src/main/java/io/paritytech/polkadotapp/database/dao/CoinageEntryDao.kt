@@ -132,11 +132,17 @@ abstract class CoinageEntryDao {
     )
     abstract suspend fun commitHandoffs(onChainKeys: List<ByteArray>, committedAt: Long)
 
+    @Transaction
+    open suspend fun insertSyncedHandoffs(handoffs: List<CoinageHandoffLocal>) {
+        handoffs.map { it.onChainKey }.chunked(SQLITE_VARIABLE_LIMIT).forEach { commitPendingHandoffs(it) }
+        insertHandoffsIfAbsent(handoffs)
+    }
+
     @Query("UPDATE coinage_handoff SET committed = 1 WHERE onChainKey IN (:onChainKeys) AND committed = 0")
-    abstract suspend fun commitPendingHandoffs(onChainKeys: List<ByteArray>)
+    protected abstract suspend fun commitPendingHandoffs(onChainKeys: List<ByteArray>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    abstract suspend fun insertSyncedHandoffs(handoffs: List<CoinageHandoffLocal>)
+    protected abstract suspend fun insertHandoffsIfAbsent(handoffs: List<CoinageHandoffLocal>)
 
     @Query(
         """

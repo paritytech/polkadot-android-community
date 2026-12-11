@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine
 
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.AddContactUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplySyncedChatStateUseCase
@@ -7,7 +8,6 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatStateS
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.RemoveContactUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageStateSyncUseCase
-import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -26,7 +26,7 @@ class SyncEntityApplier @Inject constructor(
         val waitingPayments = mutableListOf<SettledPayment>()
 
         for (entity in update.entities) {
-            runCatching {
+            runCancellableCatching {
                 when (entity) {
                     is SyncEntity.Devices -> Unit
                     is SyncEntity.CoinsHandedOff -> coinageStateSyncUseCase.applyHandedOffCoins(entity.coins)
@@ -46,7 +46,6 @@ class SyncEntityApplier @Inject constructor(
                     is SyncEntity.ChatsSeenStateUpdated -> applySyncedChatStateUseCase.applySeenStates(entity.states)
                 }
             }.onFailure { error ->
-                if (error is CancellationException) throw error
                 Timber.w(error, "SyncEntityApplier: failed to apply entity ${entity::class.simpleName} from update id=${update.id} — skipping")
             }
         }
@@ -76,10 +75,9 @@ class SyncEntityApplier @Inject constructor(
 
     private suspend fun applyMessages(entity: SyncEntity.Messages, placement: SyncedMessagePlacement) {
         entity.messages.forEach { message ->
-            runCatching {
+            runCancellableCatching {
                 applyRemoteChatMessageUseCase.apply(message, placement)
             }.onFailure { error ->
-                if (error is CancellationException) throw error
                 Timber.w(error, "SyncEntityApplier: failed to apply a message from ${message.peerAccountId} — skipping")
             }
         }

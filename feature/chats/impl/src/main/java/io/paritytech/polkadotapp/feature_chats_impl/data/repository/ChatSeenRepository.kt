@@ -99,7 +99,7 @@ class RealChatSeenRepository @Inject constructor(
     }
 
     override suspend fun getIncomingMessage(chatId: ChatId, messageId: ChatMessageId): LastSeenMessage? {
-        return dao.getIncomingMessage(chatId.toLocal(), messageId)?.toLastSeenMessage()
+        return dao.getIncomingMessage(chatId.toLocal(), messageId)?.toDomain()
     }
 
     override suspend fun getNewestIncomingMessageUpToTimestamp(
@@ -108,11 +108,11 @@ class RealChatSeenRepository @Inject constructor(
         contentTypes: List<KClass<out ChatMessage.Content>>,
     ): LastSeenMessage? {
         return dao.getNewestIncomingMessageUpToTimestamp(chatId.toLocal(), timestamp, contentTypes.map { it.toLocalType() })
-            ?.toLastSeenMessage()
+            ?.toDomain()
     }
 
     override suspend fun getNewestSentOutgoingMessageUpToOrder(chatId: ChatId, sortOrder: Long): LastSeenMessage? {
-        return dao.getNewestSentOutgoingMessageUpToOrder(chatId.toLocal(), sortOrder)?.toLastSeenMessage()
+        return dao.getNewestSentOutgoingMessageUpToOrder(chatId.toLocal(), sortOrder)?.toDomain()
     }
 
     override suspend fun getSeenStatesUpdatedAfter(updatedAfter: Instant?): List<ChatSeenState> {
@@ -122,8 +122,6 @@ class RealChatSeenRepository @Inject constructor(
     override fun observeSeenStateChanges(): Flow<Unit> {
         return dao.observeLastUpdatedAt().mapToUnit()
     }
-
-    private fun ChatSeenDao.LastSeenMessageProjection.toLastSeenMessage() = LastSeenMessage(id, sortOrder, timestamp)
 
     override suspend fun getLastSentSeen(chatId: ChatId): LastSeenMessage? {
         val state = dao.getSeenState(chatId.toLocal()) ?: return null
@@ -137,7 +135,7 @@ class RealChatSeenRepository @Inject constructor(
         contentTypes: List<KClass<out ChatMessage.Content>>
     ): Flow<LastSeenMessage?> {
         return dao.subscribeLastSeenIncomingMessage(chatId.toLocal(), contentTypes.map { it.toLocalType() })
-            .map { projection -> projection?.toLastSeenMessage() }
+            .map { projection -> projection?.toDomain() }
     }
 
     override fun subscribePeerSeenOrder(chatId: ChatId): Flow<Long> {

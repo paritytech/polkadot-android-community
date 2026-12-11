@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.proto
 
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatStateSyncUseCase.SettledPayment
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.sendSyncMessage
@@ -24,6 +25,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,7 +56,6 @@ class DeviceTransferReceiver(
 
     private val cancelRequest = CompletableDeferred<Unit>()
     private val fileChannels = SyncFileChannelRegistry()
-    private val senderMessageArrived = Channel<Unit>(Channel.CONFLATED)
     private val applyingUpdate = MutableStateFlow(false)
     private val mutableProgress = MutableStateFlow<DeviceTransferProgress?>(null)
 
@@ -76,18 +78,23 @@ class DeviceTransferReceiver(
         waitingPayments = emptyList()
         val senderStarted = CompletableDeferred<Unit>()
         val senderCompleted = CompletableDeferred<Unit>()
+        val senderMessageArrived = Channel<Unit>(Channel.CONFLATED)
 
         return raceFirst(
-            { applyUpdates(transport, senderStarted) },
-            { handleControls(transport, senderStarted, senderCompleted) },
+            { applyUpdates(transport, senderStarted, senderMessageArrived) },
+            { handleControls(transport, senderStarted, senderCompleted, senderMessageArrived) },
             { serveFiles(transport) },
             { awaitCancelRequest(transport) },
             { complete(transport, senderCompleted) },
-            { reconnectOnSenderSilence(transport, senderCompleted) },
+            { reconnectOnSenderSilence(transport, senderCompleted, senderMessageArrived) },
         )
     }
 
-    private suspend fun applyUpdates(transport: ReconnectableDataTransport, senderStarted: CompletableDeferred<Unit>): Nothing {
+    private suspend fun applyUpdates(
+        transport: ReconnectableDataTransport,
+        senderStarted: CompletableDeferred<Unit>,
+        senderMessageArrived: SendChannel<Unit>,
+    ): Nothing {
         transport.subscribeSyncMessages().collect { message ->
             if (message is SyncMessage.Update) {
                 senderStarted.await()
@@ -107,6 +114,7 @@ class DeviceTransferReceiver(
         transport: ReconnectableDataTransport,
         senderStarted: CompletableDeferred<Unit>,
         senderCompleted: CompletableDeferred<Unit>,
+        senderMessageArrived: SendChannel<Unit>,
     ): DeviceTransferReceiverOutcome {
         return transport.subscribeControls()
             .onEach { senderMessageArrived.trySend(Unit) }
@@ -143,7 +151,11 @@ class DeviceTransferReceiver(
     }
 
     private suspend fun closeRound(update: SyncUpdate) {
-        if (waitingPayments.isNotEmpty()) waitingPayments = applier.applySettledPayments(waitingPayments)
+        if (waitingPayments.isNotEmpty()) {
+            runCancellableCatching { applier.applySettledPayments(waitingPayments) }
+                .onSuccess { stillWaiting -> waitingPayments = stillWaiting }
+                .logFailure("DeviceTransferReceiver: failed to apply held payment outcomes, keeping them")
+        }
 
         if (waitingPayments.isEmpty()) {
             checkpointStorage.saveCheckpoint(senderInstallationId, update.timePoint)
@@ -201,7 +213,11 @@ class DeviceTransferReceiver(
             .logFailure("DeviceTransferReceiver: failed to pull missing files, completing without them")
     }
 
-    private suspend fun reconnectOnSenderSilence(transport: ReconnectableDataTransport, senderCompleted: Deferred<Unit>): Nothing {
+    private suspend fun reconnectOnSenderSilence(
+        transport: ReconnectableDataTransport,
+        senderCompleted: Deferred<Unit>,
+        senderMessageArrived: ReceiveChannel<Unit>,
+    ): Nothing {
         while (true) {
             applyingUpdate.first { applying -> !applying }
             val messageArrived = withTimeoutOrNull(RESPONSE_TIMEOUT) {

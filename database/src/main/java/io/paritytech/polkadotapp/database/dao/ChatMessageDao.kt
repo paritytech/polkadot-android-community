@@ -354,9 +354,4 @@ abstract class ChatMessageDao {
         val type: ChatMessageLocal.Type,
         val updatedAt: Long
     )
-
-    companion object {
-        // SQLITE_MAX_VARIABLE_NUMBER of the SQLite shipped with API 29 and 30
-        private const val SQLITE_VARIABLE_LIMIT = 999
-    }
 }

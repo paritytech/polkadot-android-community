@@ -144,7 +144,9 @@ class RootViewModel @Inject constructor(
         with(servicesScope) {
             launch { rootInteractor.syncPrices() }
             launch {
-                activeInstallationStateProvider.runWhileThisInstallation { depositService.startObserveAndConvert() }
+                activeInstallationStateProvider.runWhileThisInstallation {
+                    with(ComputationalScope(this)) { depositService.startObserveAndConvert() }
+                }
             }
             launch { syncPriceCurrencyChange.startObserving() }
             launch { statementStoreSlotAllocator.scheduleSlotRenewals() }

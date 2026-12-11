@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_coinage_impl.data.transaction
 
 import io.paritytech.polkadotapp.common.data.storage.DatabaseWriteLock
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
+import io.paritytech.polkadotapp.common.utils.mapToUnit
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.database.dao.CoinageAssetStateProjection
 import io.paritytech.polkadotapp.database.dao.CoinageEntryDao
@@ -25,6 +26,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.model.Ow
 import io.paritytech.polkadotapp.feature_coinage_impl.data.installation.CoinageInstallationRepository
 import io.paritytech.polkadotapp.feature_coinage_impl.data.installation.queryPerInstallation
 import io.paritytech.polkadotapp.feature_coinage_impl.data.installation.toCoinageKeyIndex
+import io.paritytech.polkadotapp.feature_coinage_impl.data.mappers.toDomain
 import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.DurableTxStatus
 import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.RegistrationScope
 import kotlinx.coroutines.flow.Flow
@@ -125,28 +127,18 @@ class RealCoinageAssetLedger @Inject constructor(
     }
 
     override suspend fun getCommittedCoinHandoffs(committedAfter: Instant?): List<HandedOffCoin> {
-        return dao.getCommittedCoinHandoffs(committedAfter?.toEpochMilliseconds()).map { handoff ->
-            HandedOffCoin(
-                index = handoff.installationId.toCoinageKeyIndex(handoff.derivationIndex),
-                exponent = handoff.valueExponent,
-            )
-        }
+        return dao.getCommittedCoinHandoffs(committedAfter?.toEpochMilliseconds()).map { it.toDomain() }
     }
 
     override suspend fun insertSyncedHandoffs(assets: List<LedgerAsset>) {
-        val handoffs = assets.mapNotNull { it.toHandoffLocal(committed = true, committedAt = null) }
-
-        dao.withTransaction {
-            dao.commitPendingHandoffs(handoffs.map { it.onChainKey })
-            dao.insertSyncedHandoffs(handoffs)
-        }
+        dao.insertSyncedHandoffs(assets.mapNotNull { it.toHandoffLocal(committed = true, committedAt = null) })
     }
 
     override suspend fun countLiveTransactions(): Result<Int> = runCancellableCatching {
         dao.countLiveTransactions()
     }
 
-    override fun observeLastHandoffCommit(): Flow<Long?> = dao.observeLastHandoffCommittedAt()
+    override fun observeHandoffChanges(): Flow<Unit> = dao.observeLastHandoffCommittedAt().mapToUnit()
 
     override suspend fun releaseUncommittedHandoffs(): Result<Unit> = runCatching {
         dao.deleteUncommittedHandoffs()

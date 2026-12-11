@@ -82,7 +82,6 @@ class DeviceSyncRunner(
     // Checkpoint advances only on ack; on timeout it stays so the next change retries (receiver dedups).
     private suspend fun PeerChannel.runSyncRound() {
         val checkpoint = ownDevicesJournal.getOutgoingUpdateTime(peerStatementAccountId) ?: 0L
-        // Captured after the read so the new checkpoint covers exactly what we just collected.
         val timePoint = databaseWriteLock.lastMillisecondWithAllWritesCommitted { Instant.fromEpochMilliseconds(System.currentTimeMillis()) }
             .toEpochMilliseconds()
         val entities = collectors.collectAll(Instant.fromEpochMilliseconds(checkpoint))

@@ -2,42 +2,27 @@ package io.paritytech.polkadotapp.feature_device_sync_debug_ui
 
 import android.app.Activity
 import android.app.Application
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Intent
-import android.database.Cursor
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
+import io.paritytech.polkadotapp.common.presentation.AppInitializer
+import javax.inject.Inject
 
-class DeviceTransferDebugButtonInstaller : ContentProvider() {
-    override fun onCreate(): Boolean {
-        val application = context?.applicationContext as? Application ?: return false
+class DeviceTransferDebugButtonInstaller @Inject constructor(
+    private val application: Application,
+) : AppInitializer {
+    context(scope: ComputationalScope)
+    override fun initialize(): Result<Unit> {
         application.registerActivityLifecycleCallbacks(ButtonCallbacks)
-        return true
+        return Result.success(Unit)
     }
-
-    override fun query(
-        uri: Uri,
-        projection: Array<out String>?,
-        selection: String?,
-        selectionArgs: Array<out String>?,
-        sortOrder: String?,
-    ): Cursor? = null
-
-    override fun getType(uri: Uri): String? = null
-
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
-
-    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
 
     private object ButtonCallbacks : Application.ActivityLifecycleCallbacks {
         private const val BUTTON_TAG = "device_transfer_debug_button"

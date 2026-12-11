@@ -70,7 +70,7 @@ interface CoinageAssetLedger {
 
     suspend fun insertSyncedHandoffs(assets: List<LedgerAsset>)
 
-    fun observeLastHandoffCommit(): Flow<Long?>
+    fun observeHandoffChanges(): Flow<Unit>
 
     /** Drops every mark that was never committed — the payments behind them never happened. */
     suspend fun releaseUncommittedHandoffs(): Result<Unit>

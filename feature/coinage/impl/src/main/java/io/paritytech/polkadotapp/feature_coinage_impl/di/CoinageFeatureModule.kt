@@ -19,6 +19,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.debug.CoinageDebugSe
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentPlanner
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentService
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentWorkerStarter
+import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentsCounter
 import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.CoinageRecyclingStrategySettings
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageAccountBackupObserver
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageBackupService
@@ -394,6 +395,9 @@ interface CoinageFeatureModule {
     @Binds
     @Singleton
     fun bindExternalPaymentService(impl: RealExternalPaymentService): ExternalPaymentService
+
+    @Binds
+    fun bindExternalPaymentsCounter(impl: RealExternalPaymentService): ExternalPaymentsCounter
 
     @Binds
     @Singleton

@@ -2,7 +2,6 @@
 
 package io.paritytech.polkadotapp.feature_device_sync_debug_ui
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -73,8 +72,6 @@ class DeviceTransferDebugActivity : ComponentActivity() {
         lifecycleScope.launch { receiverCoordinator.state.collect { Timber.tag(TAG).i("receiver: $it") } }
         lifecycleScope.launch { senderCoordinator.state.collect { Timber.tag(TAG).i("sender: $it") } }
 
-        handle(intent)
-
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -128,11 +125,6 @@ class DeviceTransferDebugActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handle(intent)
     }
 
     @Composable
@@ -202,21 +194,6 @@ class DeviceTransferDebugActivity : ComponentActivity() {
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
-        }
-    }
-
-    private fun handle(intent: Intent) {
-        val action = intent.getStringExtra(EXTRA_ACTION) ?: return
-        Timber.tag(TAG).i("action: $action")
-
-        when (action) {
-            "start" -> receiverCoordinator.start()
-            "confirm" -> pendingRequest.value?.let(senderCoordinator::confirm) ?: Timber.tag(TAG).w("no pending request to confirm")
-            "reject" -> pendingRequest.value?.let(senderCoordinator::reject) ?: Timber.tag(TAG).w("no pending request to reject")
-            "cancel" -> {
-                receiverCoordinator.cancel()
-                senderCoordinator.cancel()
-            }
         }
     }
 
@@ -296,7 +273,6 @@ class DeviceTransferDebugActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "DeviceTransferDebug"
-        const val EXTRA_ACTION = "action"
 
         val ACTIVE_PHONE_COLOR = Color(0xFFB45309)
         val INACTIVE_PHONE_COLOR = Color(0xFF1D4ED8)

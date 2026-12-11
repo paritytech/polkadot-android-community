@@ -384,7 +384,7 @@ private class InMemoryCoinageAssetLedger(private val store: InMemoryLedger) : Co
 
     override suspend fun insertSyncedHandoffs(assets: List<LedgerAsset>) = Unit
 
-    override fun observeLastHandoffCommit(): Flow<Long?> = flowOf(null)
+    override fun observeHandoffChanges(): Flow<Unit> = flowOf(Unit)
 
     override suspend fun releaseUncommittedHandoffs(): Result<Unit> = store.transaction {
         store.handoffs = store.handoffs.filterValues { it.committed }
