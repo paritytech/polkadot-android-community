@@ -37,6 +37,9 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessageSaveConfli
 import io.paritytech.polkadotapp.feature_chats_impl.utils.ChatMessageMappingHelper
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementRequestDecoder
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.formatter.TokenAmountFormatter
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationState
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -78,6 +81,9 @@ class ChatPushNotificationHandlerTest {
         chainRegistry = chainRegistry,
         knownChains = knownChains,
         compactionExpansionStarter = mockk(),
+        activeInstallationStateProvider = object : ActiveInstallationStateProvider {
+            override fun observeState() = flowOf(ActiveInstallationState.THIS_INSTALLATION)
+        },
         appContext = appContext,
     )
 

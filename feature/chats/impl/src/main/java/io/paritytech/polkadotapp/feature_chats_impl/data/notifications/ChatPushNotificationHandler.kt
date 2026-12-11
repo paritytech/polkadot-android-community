@@ -38,7 +38,10 @@ import io.paritytech.polkadotapp.feature_chats_impl.utils.toAttachmentType
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementRequestDecoder
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.formatter.TokenAmountFormatter
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.model.RoundPrecision
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationState
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.tools_push_notifications_api.PushNotificationHandler
+import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import javax.inject.Inject
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -66,6 +69,7 @@ internal class ChatPushNotificationHandler @Inject constructor(
     private val chainRegistry: ChainRegistry,
     private val knownChains: KnownChains,
     private val compactionExpansionStarter: CompactionExpansionStarter,
+    private val activeInstallationStateProvider: ActiveInstallationStateProvider,
     @param:ApplicationContext private val appContext: Context
 ) : PushNotificationHandler {
     override suspend fun canHandle(data: Map<String, String>): Boolean {
@@ -73,6 +77,8 @@ internal class ChatPushNotificationHandler @Inject constructor(
     }
 
     override suspend fun handle(data: Map<String, String>) {
+        if (activeInstallationStateProvider.observeState().first() == ActiveInstallationState.NOT_THIS_INSTALLATION) return
+
         if (data.isNewSpecChatPush()) {
             handleNewSpec(data)
         } else {
