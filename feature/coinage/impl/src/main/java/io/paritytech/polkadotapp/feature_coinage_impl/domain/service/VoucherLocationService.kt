@@ -98,7 +98,7 @@ class VoucherLocationService @Inject constructor(
 
         locatedVouchers
             .flatMapLatest { located -> subscribeAliasUnloadedFor(chainId, located) }
-            .onEach { aliasUnloaded -> voucherRepository.updateAliasUnloaded(aliasUnloaded.keepStillFree()) }
+            .onEach { aliasUnloaded -> voucherRepository.updateAliasUnloaded(aliasUnloaded) }
             .launchIn(scope)
     }
 
@@ -164,21 +164,21 @@ class VoucherLocationService @Inject constructor(
     private fun subscribeAliasUnloadedFor(
         chainId: ChainId,
         located: LocatedVouchers,
-    ): Flow<Map<RecyclerVoucher, Boolean>> {
+    ): Flow<Map<BandersnatchPublicKey, Boolean>> {
         return transactionService.subscribeAssetStates()
-            .map { states -> located.placedFreeVouchers(states) }
+            .map { states -> located.freeVouchersWithRecyclerIndex(states) }
             .distinctUntilChanged()
-            .flatMapLatest { placed -> subscribeAliasUnloaded(chainId, located.instanceId, placed) }
+            .flatMapLatest { vouchers -> subscribeAliasUnloaded(chainId, located.instanceId, vouchers) }
     }
 
     private suspend fun subscribeAliasUnloaded(
         chainId: ChainId,
         instanceId: CoinageInstanceId,
-        placed: List<PlacedVoucher>,
-    ): Flow<Map<RecyclerVoucher, Boolean>> {
-        if (placed.isEmpty()) return flowOf(emptyMap())
+        vouchers: List<VoucherWithRecyclerIndex>,
+    ): Flow<Map<BandersnatchPublicKey, Boolean>> {
+        if (vouchers.isEmpty()) return flowOf(emptyMap())
 
-        val owners = aliasKeysOf(placed)
+        val owners = aliasKeysOf(vouchers)
             .logFailure("Can't derive aliases for vouchers")
             .getOrElse { return emptyFlow() }
 
@@ -191,40 +191,30 @@ class VoucherLocationService @Inject constructor(
     }
 
     private suspend fun aliasKeysOf(
-        placed: List<PlacedVoucher>,
-    ): Result<Map<RecyclerAliasKey, RecyclerVoucher>> = runCancellableCatching {
+        vouchers: List<VoucherWithRecyclerIndex>,
+    ): Result<Map<RecyclerAliasKey, BandersnatchPublicKey>> = runCancellableCatching {
         val context = coinageSigningContextProvider.recyclerVouchersContext()
-        val entropies = voucherRingDerivation.deriveBandersnatchBatch(placed.map { it.voucher.ringVrfKeyIndex })
+        val entropies = voucherRingDerivation.deriveBandersnatchBatch(vouchers.map { it.voucher.ringVrfKeyIndex })
 
-        placed.zip(entropies) { (voucher, recyclerIndex), entropy ->
+        vouchers.zip(entropies) { (voucher, recyclerIndex), entropy ->
             val key = RecyclerAliasKey(
                 valueExponent = voucher.recyclerValue.value.toBigInteger(),
                 recyclerIndex = recyclerIndex.value,
                 alias = entropy.aliasInContext(context).value.toDataByteArray(),
             )
-            key to voucher
+            key to voucher.ringVrfPublicKey
         }.toMap()
     }
 
-    private suspend fun Map<RecyclerVoucher, Boolean>.keepStillFree(): Map<BandersnatchPublicKey, Boolean> {
-        if (isEmpty()) return emptyMap()
-
-        val assets = keys.associateWith { voucher -> OwnAsset.Voucher(voucher.ringVrfKeyIndex) }
-        val states = transactionService.getAssetStates(assets.values.toList())
-            .logFailure("Can't read voucher states before writing alias flags")
-            .getOrElse { return emptyMap() }
-
-        return filterKeys { voucher -> states.getAssetStateOf(assets.getValue(voucher)).isFree }
-            .mapKeys { (voucher, _) -> voucher.ringVrfPublicKey }
-    }
-
-    private fun LocatedVouchers.placedFreeVouchers(states: CoinageAssetStates): List<PlacedVoucher> {
+    private fun LocatedVouchers.freeVouchersWithRecyclerIndex(
+        states: CoinageAssetStates,
+    ): List<VoucherWithRecyclerIndex> {
         return positions.mapNotNull { (voucherKey, position) ->
             val included = position?.includedOrNull() ?: return@mapNotNull null
             val voucher = vouchers[voucherKey.second] ?: return@mapNotNull null
             val isFree = states.getAssetStateOf(OwnAsset.Voucher(voucher.ringVrfKeyIndex)).isFree
 
-            PlacedVoucher(voucher, included.ringIndex).takeIf { isFree }
+            VoucherWithRecyclerIndex(voucher, included.ringIndex).takeIf { isFree }
         }
     }
 
@@ -321,7 +311,7 @@ class VoucherLocationService @Inject constructor(
         val unloadedCounts: UnloadedCounts?,
     )
 
-    private data class PlacedVoucher(
+    private data class VoucherWithRecyclerIndex(
         val voucher: RecyclerVoucher,
         val recyclerIndex: RecyclerIndex,
     )
