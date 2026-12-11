@@ -14,6 +14,8 @@ import io.paritytech.polkadotapp.feature_coinage_impl.domain.transaction.RealCoi
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.transaction.recovery.CoinageEvidenceCollector
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.transaction.recovery.CoinageResourceOracle
 import io.paritytech.polkadotapp.feature_transactions.api.data.ExtrinsicService
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationState
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.AsyncDurableSubmissionPolicy
 import io.paritytech.polkadotapp.feature_transactions_impl.domain.durable.DurableRecoveryLoop
 import io.paritytech.polkadotapp.feature_transactions_impl.domain.durable.DurableRecoveryScheduler
@@ -197,6 +199,9 @@ class DurabilityHarness(
             launcher = launcher,
             recoveryScheduler = scheduler,
             chainConnectionRefCounter = connections,
+            activeInstallationStateProvider = object : ActiveInstallationStateProvider {
+                override fun observeState() = flowOf(ActiveInstallationState.THIS_INSTALLATION)
+            },
             dispatchers = TestCoroutineDispatchers(dispatcher),
         )
 

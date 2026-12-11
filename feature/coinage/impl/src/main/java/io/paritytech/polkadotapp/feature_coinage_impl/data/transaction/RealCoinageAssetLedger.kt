@@ -13,6 +13,7 @@ import io.paritytech.polkadotapp.database.model.CoinageHandoffLocal
 import io.paritytech.polkadotapp.database.model.DurableTxLocal
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.CoinageKeyIndex
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.HandedOffCoin
+import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.CoinageLiveTransactionsCounter
 import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.model.CoinageAssetState
 import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.model.CoinageAssetStates
 import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.model.CoinageInput
@@ -35,7 +36,7 @@ class RealCoinageAssetLedger @Inject constructor(
     private val dao: CoinageEntryDao,
     private val installationRepository: CoinageInstallationRepository,
     private val databaseWriteLock: DatabaseWriteLock,
-) : CoinageAssetLedger {
+) : CoinageAssetLedger, CoinageLiveTransactionsCounter {
     context(_: RegistrationScope)
     override suspend fun registerAssets(registrations: List<Pair<CoinageTransactionId, AssetRegistration>>) {
         brokenInvariant(registrations.map { it.second })?.let { throw it }
@@ -139,6 +140,10 @@ class RealCoinageAssetLedger @Inject constructor(
             dao.commitPendingHandoffs(handoffs.map { it.onChainKey })
             dao.insertSyncedHandoffs(handoffs)
         }
+    }
+
+    override suspend fun countLiveTransactions(): Result<Int> = runCancellableCatching {
+        dao.countLiveTransactions()
     }
 
     override fun observeLastHandoffCommit(): Flow<Long?> = dao.observeLastHandoffCommittedAt()

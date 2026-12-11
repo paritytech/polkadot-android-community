@@ -23,6 +23,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.CoinageRec
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageAccountBackupObserver
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageBackupService
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageServiceStarter
+import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.CoinageLiveTransactionsCounter
 import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.CoinageTransactionService
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.ClaimReceivedCoinsUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinAmountBreakdownUseCase
@@ -331,6 +332,9 @@ interface CoinageFeatureModule {
 
     @Binds
     fun bindCoinageAssetLedger(impl: RealCoinageAssetLedger): CoinageAssetLedger
+
+    @Binds
+    fun bindCoinageLiveTransactionsCounter(impl: RealCoinageAssetLedger): CoinageLiveTransactionsCounter
 
     @Binds
     fun bindCoinageStateReaderFactory(impl: RealCoinageStateReaderFactory): CoinageStateReaderFactory

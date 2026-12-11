@@ -137,6 +137,7 @@ interface ChatMessageRepository {
 
     suspend fun getUnsupportedMessages(chatId: ChatId): List<ChatMessage>
     suspend fun getRichTextMessages(): List<ChatMessage>
+    suspend fun getPayments(): List<ChatMessage>
     suspend fun getPaymentsProcessedAfter(extensionId: ChatExtensionId, processedAfter: Instant?): List<ChatMessage>
     suspend fun deleteAllChatMessages(chatId: ChatId)
 
@@ -430,6 +431,11 @@ class RealChatMessageRepository @Inject constructor(
         return chatMessageDao
             .getRichTextMessages()
             .map { it.toDomain(decoder) }
+    }
+
+    override suspend fun getPayments(): List<ChatMessage> {
+        val decoder = AlwaysFailCustomContentDecoder()
+        return chatMessageDao.getPayments().map { it.toDomain(decoder) }
     }
 
     override suspend fun getPaymentsProcessedAfter(extensionId: ChatExtensionId, processedAfter: Instant?): List<ChatMessage> {

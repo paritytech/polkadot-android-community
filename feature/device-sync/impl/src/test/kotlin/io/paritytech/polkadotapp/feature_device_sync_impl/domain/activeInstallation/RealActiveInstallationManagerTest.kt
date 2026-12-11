@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.activeInstallation
 
+import io.paritytech.polkadotapp.common.data.storage.preferences.Preferences
 import io.paritytech.polkadotapp.common.domain.model.AeadKey
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
@@ -9,6 +10,7 @@ import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallati
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.ActiveInstallationRecordRepository
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.ActiveInstallationRecordsPage
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.InstallationStatusStorage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.device.DeviceInfo
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.device.DeviceInfoProvider
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeed
@@ -21,6 +23,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.Mockito.RETURNS_DEEP_STUBS
+import org.mockito.Mockito.mock
 import kotlin.time.Instant
 
 class RealActiveInstallationManagerTest {
@@ -93,6 +97,7 @@ class RealActiveInstallationManagerTest {
             deviceInfoProvider = FakeDeviceInfoProvider(),
             timeProvider = FakeTimeProvider { NOW_MILLIS },
             dispatchers = testDispatchers(),
+            statusStorage = InstallationStatusStorage(mock(Preferences::class.java, RETURNS_DEEP_STUBS)),
         )
         manager.followActiveInstallation()
         return manager

@@ -110,6 +110,9 @@ abstract class CoinageEntryDao {
     @Query("SELECT onChainKey FROM coinage_handoff WHERE onChainKey IN (:onChainKeys)")
     abstract suspend fun filterHandedOff(onChainKeys: List<ByteArray>): List<ByteArray>
 
+    @Query("SELECT COUNT(*) FROM durable_tx WHERE domainId = '$COINAGE_DOMAIN' AND status IN $LIVE_DURABLE_TX_STATUSES")
+    abstract suspend fun countLiveTransactions(): Int
+
     // ---- assets ----
 
     @Query("SELECT * FROM coinage_entry_input WHERE entryId IN (:entryIds)")

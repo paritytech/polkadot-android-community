@@ -24,6 +24,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.RealDevi
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.RealDeviceTransferRequestRepository
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.RealDeviceSyncCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.activeInstallation.RealActiveInstallationManager
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.activeInstallation.RealActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ChatStateEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.CoinageStateEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ContactEntityCollector
@@ -42,6 +43,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.discov
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.discovery.RealDeviceTransferRequestPublisher
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.initialization.ActiveInstallationInitializer
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.initialization.DeviceSyncInitializer
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -57,6 +59,9 @@ internal interface DeviceSyncModule {
 
     @Binds
     fun bindActiveInstallationManager(impl: RealActiveInstallationManager): ActiveInstallationManager
+
+    @Binds
+    fun bindActiveInstallationStateProvider(impl: RealActiveInstallationStateProvider): ActiveInstallationStateProvider
 
     @Binds
     fun bindActiveInstallationRecordRepository(

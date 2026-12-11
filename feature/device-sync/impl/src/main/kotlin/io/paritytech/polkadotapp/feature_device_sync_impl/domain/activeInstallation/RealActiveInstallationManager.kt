@@ -5,7 +5,6 @@ import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.exponentialRetryDelay
 import io.paritytech.polkadotapp.common.utils.flatMap
-import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.retryUntilSuccess
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_coinage_api.data.installation.CoinageCurrentInstallationRepository
@@ -14,6 +13,7 @@ import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallati
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.ActiveInstallationRecordRepository
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.ActiveInstallationRecordsPage
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.activeInstallation.InstallationStatusStorage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.device.DeviceInfoProvider
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeed
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeedProvider
@@ -41,8 +41,9 @@ class RealActiveInstallationManager @Inject constructor(
     private val deviceInfoProvider: DeviceInfoProvider,
     private val timeProvider: TimeProvider,
     private val dispatchers: CoroutineDispatchers,
+    private val statusStorage: InstallationStatusStorage,
 ) : ActiveInstallationManager {
-    private val mutableStatus = MutableStateFlow<InstallationStatus>(InstallationStatus.Unknown)
+    private val mutableStatus = MutableStateFlow(statusStorage.getStatus() ?: InstallationStatus.Unknown)
     override val status: StateFlow<InstallationStatus> = mutableStatus.asStateFlow()
 
     private val trackingContextMutex = Mutex()
@@ -58,10 +59,7 @@ class RealActiveInstallationManager @Inject constructor(
 
     override suspend fun followActiveInstallation() {
         withContext(dispatchers.io) {
-            val context = getTrackingContext()
-                .logFailure("Failed to start following the active installation record")
-                .getOrNull()
-                ?: return@withContext
+            val context = retryUntilSuccess(FOLLOW_RETRY_DELAY) { getTrackingContext() }
 
             retryUntilSuccess(FOLLOW_RETRY_DELAY) { runCancellableCatching { follow(context) } }
         }
@@ -87,8 +85,9 @@ class RealActiveInstallationManager @Inject constructor(
     }
 
     private suspend fun publishFirstInstallRecord(context: TrackingContext) {
-        for (attempt in 1..FIRST_INSTALL_ATTEMPTS) {
-            if (!isTopicEmpty()) return
+        var attempt = 0
+        while (isTopicEmpty()) {
+            attempt += 1
 
             publishOwnRecord(context)
                 .onSuccess {
@@ -139,7 +138,7 @@ class RealActiveInstallationManager @Inject constructor(
     private fun updateStatus(ownInstallationId: DataByteArray) {
         val latest = latestRecord
         val newStatus = when {
-            latest == null -> if (hasUnreadableRecord) InstallationStatus.Unreadable else return
+            latest == null -> if (hasUnreadableRecord) InstallationStatus.Unreadable else InstallationStatus.Active
             latest.installationId == ownInstallationId -> InstallationStatus.Active
             else -> InstallationStatus.Inactive(latest)
         }
@@ -147,6 +146,7 @@ class RealActiveInstallationManager @Inject constructor(
         if (mutableStatus.value != newStatus) {
             Timber.i("Active installation status: $newStatus")
             mutableStatus.value = newStatus
+            statusStorage.saveStatus(newStatus)
         }
     }
 
@@ -168,8 +168,7 @@ class RealActiveInstallationManager @Inject constructor(
     )
 
     private companion object {
-        const val FIRST_INSTALL_ATTEMPTS = 10
-        val FIRST_INSTALL_RETRY_DELAY = exponentialRetryDelay(initialDelay = 1.seconds, maxDelay = 30.seconds)
+        val FIRST_INSTALL_RETRY_DELAY = exponentialRetryDelay(initialDelay = 1.seconds, maxDelay = 60.seconds)
         val FOLLOW_RETRY_DELAY = exponentialRetryDelay(initialDelay = 5.seconds, maxDelay = 1.minutes)
 
         val RECORD_ORDER: Comparator<ActiveInstallation> = compareBy<ActiveInstallation> { it.activatedAt }

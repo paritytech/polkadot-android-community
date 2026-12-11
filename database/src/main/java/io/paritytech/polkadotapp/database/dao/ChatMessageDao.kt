@@ -281,6 +281,9 @@ abstract class ChatMessageDao {
     @Query("SELECT * FROM chat_messages WHERE type = 'RICH_TEXT' ORDER BY timestamp DESC")
     abstract suspend fun getRichTextMessages(): List<ChatMessageLocal>
 
+    @Query("SELECT * FROM chat_messages WHERE type = 'PAYMENT'")
+    abstract suspend fun getPayments(): List<ChatMessageLocal>
+
     @Query(
         """
         SELECT m.* FROM chat_messages m
