@@ -68,6 +68,7 @@ abstract class ChatMessageDao {
                 val sortOrder = getSortOrder(placement.messageId) ?: return allocateLatest()
                 associate { it.id to sortOrder }
             }
+            is Placement.AtSortOrder -> associate { it.id to placement.sortOrder }
         }
     }
 
@@ -320,6 +321,8 @@ abstract class ChatMessageDao {
         data object ByTimestamp : Placement
 
         data class SameAs(val messageId: String) : Placement
+
+        data class AtSortOrder(val sortOrder: Long) : Placement
     }
 
     data class MessageStatusProjection(

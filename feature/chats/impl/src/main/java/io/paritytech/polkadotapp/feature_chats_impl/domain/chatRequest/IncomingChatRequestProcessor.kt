@@ -333,11 +333,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
     }
 
     private fun VersionedRequestContent.RequestVersion.encode(): DataByteArray {
-        val content: VersionedRequestContent = when (this) {
-            is VersionedRequestContent.V1 -> this
-            is VersionedRequestContent.V2 -> this
-        }
-        return BinaryScale.encodeToByteArray(content).toDataByteArray()
+        return BinaryScale.encodeToByteArray(this as VersionedRequestContent).toDataByteArray()
     }
 
     private val IncomingChatRequestData.chatRequestId: ChatRequestId

@@ -2,7 +2,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.proto
 
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.logFailure
-import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase.Placement
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.sendSyncMessage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.subscribeSyncMessages
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferCheckpointStorage
@@ -111,7 +111,7 @@ class DeviceTransferReceiver(
         if (update.entities.isEmpty()) {
             checkpointStorage.saveCheckpoint(senderInstallationId, update.timePoint)
         } else {
-            applier.apply(update, messagePlacement = Placement.AFTER_EXISTING)
+            applier.apply(update, messagePlacement = SyncedMessagePlacement.SENDER_ORDER)
             addAppliedChanges(update.entities.itemCount())
         }
 
