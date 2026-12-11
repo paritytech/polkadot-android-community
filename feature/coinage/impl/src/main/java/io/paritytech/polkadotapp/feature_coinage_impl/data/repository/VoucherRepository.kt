@@ -90,11 +90,11 @@ interface VoucherRepository {
         keys: List<RecyclerKey>
     ): Flow<Result<Map<RecyclerKey, Int>>>
 
-    fun subscribeRecyclerAliasStates(
+    fun subscribeAliasUnloaded(
         chainId: ChainId,
         instanceId: CoinageInstanceId,
         keys: List<RecyclerAliasKey>
-    ): Flow<Result<Map<RecyclerAliasKey, OnChainAliasState?>>>
+    ): Flow<Result<Map<RecyclerAliasKey, Boolean>>>
 }
 
 /** What one tick of the location service resolved about the ring a voucher sits in. */
@@ -149,7 +149,9 @@ class RealVoucherRepository @Inject constructor(
     }
 
     override suspend fun updateAliasUnloaded(states: Map<BandersnatchPublicKey, Boolean>) {
-        val rows = states.map { (publicKey, aliasUnloaded) -> RecyclerVoucherAliasUpdate(publicKey.value, aliasUnloaded) }
+        val rows = states.map { (publicKey, aliasUnloaded) ->
+            RecyclerVoucherAliasUpdate(ringVrfPublicKey = publicKey.value, aliasUnloaded = aliasUnloaded)
+        }
         recyclerVoucherDao.updateAliasUnloadedStates(rows)
     }
 
@@ -181,11 +183,11 @@ class RealVoucherRepository @Inject constructor(
         }
     }
 
-    override fun subscribeRecyclerAliasStates(
+    override fun subscribeAliasUnloaded(
         chainId: ChainId,
         instanceId: CoinageInstanceId,
         keys: List<RecyclerAliasKey>
-    ): Flow<Result<Map<RecyclerAliasKey, OnChainAliasState?>>> {
+    ): Flow<Result<Map<RecyclerAliasKey, Boolean>>> {
         if (keys.isEmpty()) return flowOf(Result.success(emptyMap()))
 
         val instanceIdKey = instanceId.toLong().toBigInteger()
@@ -197,6 +199,7 @@ class RealVoucherRepository @Inject constructor(
             result.map { states ->
                 states.mapKeys { (key, _) -> RecyclerAliasKey(key.second, key.third, key.fourth.toDataByteArray()) }
                     .ensureKeysWithNullDefault(keys)
+                    .mapValues { (_, state) -> state is OnChainAliasState.Unloaded }
             }
         }
     }

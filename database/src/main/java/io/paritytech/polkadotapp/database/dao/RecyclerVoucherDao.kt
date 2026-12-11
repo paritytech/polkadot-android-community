@@ -84,7 +84,9 @@ interface RecyclerVoucherDao {
 
     @Transaction
     suspend fun updateAliasUnloadedStates(updates: List<RecyclerVoucherAliasUpdate>) {
-        updates.forEach { update -> updateAliasUnloaded(update.ringVrfPublicKey, update.aliasUnloaded) }
+        updates.forEach { update ->
+            updateAliasUnloaded(ringVrfPublicKey = update.ringVrfPublicKey, aliasUnloaded = update.aliasUnloaded)
+        }
     }
 
     @Query("SELECT * FROM recycler_vouchers WHERE installationId = :installationId AND ringVrfKeyIndex IN (:indices)")
