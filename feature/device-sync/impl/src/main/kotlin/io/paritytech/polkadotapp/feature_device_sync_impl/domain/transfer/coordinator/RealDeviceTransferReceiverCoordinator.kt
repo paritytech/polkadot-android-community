@@ -19,6 +19,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protoc
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProtocolFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferReceiver
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferReceiverOutcome
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.toFailure
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferRole
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
@@ -31,9 +32,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -144,6 +148,12 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
         val progressMirroring = launch {
             receiver.progress.filterNotNull().collect { progress -> mutableState.value = progress.toState() }
         }
+        val connectionWatching = launch {
+            transport.state
+                .map { it == DataTransportState.Open }
+                .distinctUntilChanged()
+                .collect { isOpen -> if (isOpen) markConnectionRestored() else markConnectionLost() }
+        }
 
         val failure = raceFirst(
             { receiver.run(transport).failure() },
@@ -159,12 +169,23 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
 
         peerWatching.cancel()
         progressMirroring.cancel()
+        connectionWatching.cancel()
         failure
+    }
+
+    private fun markConnectionLost() {
+        mutableState.update { state ->
+            if (state is DeviceTransferState.Syncing || state is DeviceTransferState.Files) DeviceTransferState.Reconnecting else state
+        }
+    }
+
+    private fun markConnectionRestored() {
+        mutableState.compareAndSet(DeviceTransferState.Reconnecting, DeviceTransferState.Connecting)
     }
 
     private fun DeviceTransferReceiverOutcome.failure(): DeviceTransferFailure? = when (this) {
         DeviceTransferReceiverOutcome.Completed -> null
-        is DeviceTransferReceiverOutcome.AbortedBySender -> DeviceTransferFailure.ABORTED
+        is DeviceTransferReceiverOutcome.AbortedBySender -> reason.toFailure()
         DeviceTransferReceiverOutcome.Cancelled -> DeviceTransferFailure.CANCELLED
     }
 
