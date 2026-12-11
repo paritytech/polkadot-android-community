@@ -43,6 +43,7 @@ class SyncEntityApplier @Inject constructor(
                         removedAt = update.timePoint.toEpochMilliseconds(),
                     )
                     is SyncEntity.ContactDevicesChanged -> applySyncedChatStateUseCase.applyContactDevices(entity.changes)
+                    is SyncEntity.ChatsSeenStateUpdated -> applySyncedChatStateUseCase.applySeenStates(entity.states)
                 }
             }.onFailure { error ->
                 if (error is CancellationException) throw error

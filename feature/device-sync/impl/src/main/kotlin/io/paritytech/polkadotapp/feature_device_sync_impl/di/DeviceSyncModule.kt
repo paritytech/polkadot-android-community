@@ -27,6 +27,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.CoinageS
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ContactEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.DeviceEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.MessageEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SeenStateEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.RealSiblingFileFetcher
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.RealSyncFileLocator
@@ -95,12 +96,14 @@ internal interface DeviceSyncModule {
             contactCollector: ContactEntityCollector,
             chatStateCollector: ChatStateEntityCollector,
             messageCollector: MessageEntityCollector,
+            seenStateCollector: SeenStateEntityCollector,
             coinageStateCollector: CoinageStateEntityCollector,
         ): List<@JvmSuppressWildcards SyncEntityCollector> = listOf(
             deviceCollector,
             contactCollector,
             chatStateCollector,
             messageCollector,
+            seenStateCollector,
             coinageStateCollector,
         )
     }

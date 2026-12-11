@@ -25,6 +25,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.model.CoinageKeyInde
 import io.paritytech.polkadotapp.feature_coinage_api.domain.model.HandedOffCoin
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.ChatBlockStateScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.ChatIdScale
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.ChatSeenStateScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.CoinageMessageStatusScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.CoinageMessageStatusUpdateScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.ContactDeviceChangeScale
@@ -38,6 +39,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.Local
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.OutgoingChatRequestScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.OutgoingRequestStatusScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.OutgoingRequestStatusUpdateScale
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SeenMarkScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncEntityScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncMessageScale
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.model.scale.SyncUpdateAckScale
@@ -72,6 +74,7 @@ fun SyncEntity.toScale(): SyncEntityScale = when (this) {
     is SyncEntity.ContactDevicesChanged -> SyncEntityScale.ContactDevicesChanged(changes.map { it.toScale() })
     is SyncEntity.CoinsHandedOff -> SyncEntityScale.CoinsHandedOff(coins.map { it.toScale() })
     is SyncEntity.CoinageMessagesStatusUpdated -> SyncEntityScale.CoinageMessagesStatusUpdated(payments.map { it.toScale() })
+    is SyncEntity.ChatsSeenStateUpdated -> SyncEntityScale.ChatsSeenStateUpdated(states.map { it.toScale() })
 }
 
 private fun SyncUpdate.toScale(): SyncUpdateScale {
@@ -97,6 +100,7 @@ private fun SyncEntityScale.toDomain(): SyncEntity = when (this) {
         SyncEntity.OutgoingRequestsStatusUpdated(updates.mapNotNull { it.toDomainOrNull() })
 
     is SyncEntityScale.ContactDevicesChanged -> SyncEntity.ContactDevicesChanged(changes.mapNotNull { it.toDomainOrNull() })
+    is SyncEntityScale.ChatsSeenStateUpdated -> SyncEntity.ChatsSeenStateUpdated(states.map { it.toDomain() })
     is SyncEntityScale.CoinsHandedOff -> SyncEntity.CoinsHandedOff(coins.mapNotNull { it.toDomainOrNull() })
     is SyncEntityScale.CoinageMessagesStatusUpdated -> SyncEntity.CoinageMessagesStatusUpdated(updates.mapNotNull { it.toDomainOrNull() })
 }
@@ -318,6 +322,26 @@ private fun HandedOffCoinScale.toDomainOrNull(): HandedOffCoin? {
         exponent = exponent.toInt(),
     )
 }
+
+private fun ChatStateForSync.SeenState.toScale(): ChatSeenStateScale {
+    return ChatSeenStateScale(
+        chatId = contactAccountId.toChatIdScale(),
+        peerSeen = peerSeen?.toScale(),
+        sentSeen = sentSeen?.toScale(),
+    )
+}
+
+private fun ChatStateForSync.SeenMark.toScale() = SeenMarkScale(messageId = messageId, timestamp = timestamp.toULong())
+
+private fun ChatSeenStateScale.toDomain(): ChatStateForSync.SeenState {
+    return ChatStateForSync.SeenState(
+        contactAccountId = chatId.toAccountId(),
+        peerSeen = peerSeen?.toDomain(),
+        sentSeen = sentSeen?.toDomain(),
+    )
+}
+
+private fun SeenMarkScale.toDomain() = ChatStateForSync.SeenMark(messageId = messageId, timestamp = timestamp.toLong())
 
 private fun SettledPayment.toScale(): CoinageMessageStatusUpdateScale {
     return CoinageMessageStatusUpdateScale(

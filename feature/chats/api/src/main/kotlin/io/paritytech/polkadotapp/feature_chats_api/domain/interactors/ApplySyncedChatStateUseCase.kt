@@ -17,4 +17,6 @@ interface ApplySyncedChatStateUseCase {
     suspend fun applyContactDevices(changes: List<ChatStateForSync.ContactDeviceChange>)
 
     suspend fun applySettledPayments(payments: List<SettledPayment>): List<SettledPayment>
+
+    suspend fun applySeenStates(states: List<ChatStateForSync.SeenState>)
 }

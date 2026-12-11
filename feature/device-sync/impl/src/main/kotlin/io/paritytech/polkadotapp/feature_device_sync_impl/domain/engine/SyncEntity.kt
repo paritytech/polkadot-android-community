@@ -34,6 +34,8 @@ sealed interface SyncEntity {
     class CoinsHandedOff(val coins: List<HandedOffCoin>) : SyncEntity
 
     class CoinageMessagesStatusUpdated(val payments: List<SettledPayment>) : SyncEntity
+
+    class ChatsSeenStateUpdated(val states: List<ChatStateForSync.SeenState>) : SyncEntity
 }
 
 class SyncedDevice(
@@ -68,5 +70,6 @@ fun List<SyncEntity>.itemCount(): Int = sumOf { entity ->
         is SyncEntity.ContactDevicesChanged -> entity.changes.size
         is SyncEntity.CoinsHandedOff -> entity.coins.size
         is SyncEntity.CoinageMessagesStatusUpdated -> entity.payments.size
+        is SyncEntity.ChatsSeenStateUpdated -> entity.states.size
     }
 }

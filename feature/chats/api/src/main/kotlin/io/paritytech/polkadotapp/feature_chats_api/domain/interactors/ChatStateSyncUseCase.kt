@@ -26,5 +26,7 @@ interface ChatStateSyncUseCase {
 
     suspend fun getSettledPayments(processedAfter: Instant?): List<SettledPayment>
 
+    suspend fun getSeenStates(updatedAfter: Instant?): List<ChatStateForSync.SeenState>
+
     fun observeChatStateChanges(): Flow<Unit>
 }

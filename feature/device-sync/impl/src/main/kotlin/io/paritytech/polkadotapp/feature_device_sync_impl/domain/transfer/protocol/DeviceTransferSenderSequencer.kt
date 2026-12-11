@@ -12,6 +12,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ChatStat
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ChatStateEntityCollector.Companion.NOTHING_SYNCED_CHECKPOINT
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.CoinageStateEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ContactEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SeenStateEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncEntity
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncUpdate
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.itemCount
@@ -30,6 +31,7 @@ sealed interface DeviceTransferSenderStep {
 class DeviceTransferSenderSequencer @Inject constructor(
     private val contactCollector: ContactEntityCollector,
     private val chatStateCollector: ChatStateEntityCollector,
+    private val seenStateCollector: SeenStateEntityCollector,
     private val coinageStateCollector: CoinageStateEntityCollector,
     private val applyRemoteChatMessageUseCase: ApplyRemoteChatMessageUseCase,
     private val updateIdProvider: SyncUpdateIdProvider,
@@ -59,7 +61,7 @@ class DeviceTransferSenderSequencer @Inject constructor(
     }
 
     private suspend fun collectTrailingState(round: Round): List<SyncEntity> {
-        return coinageStateCollector.collect(round.stateChangedAfter)
+        return seenStateCollector.collect(round.stateChangedAfter) + coinageStateCollector.collect(round.stateChangedAfter)
     }
 
     private suspend fun collectChatState(round: Round): List<SyncEntity> {

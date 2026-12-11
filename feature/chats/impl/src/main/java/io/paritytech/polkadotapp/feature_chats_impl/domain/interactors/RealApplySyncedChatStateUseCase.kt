@@ -17,6 +17,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCu
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageProcessingRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRequestRepository
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatSeenRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactDevicesRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
@@ -25,6 +26,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessageSaveConfli
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.decodeRequestWelcome
 import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.CoinagePaymentProcessingExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsentUseCase
+import io.paritytech.polkadotapp.feature_chats_impl.domain.seen.DISPLAYABLE_CONTENT_TYPES
+import io.paritytech.polkadotapp.feature_chats_impl.domain.seen.findPeerSeenOrder
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import javax.inject.Inject
@@ -39,6 +42,7 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
     private val contactDevicesRepository: ContactDevicesRepository,
     private val chatMessageRepository: ChatMessageRepository,
     private val chatMessageProcessingRepository: ChatMessageProcessingRepository,
+    private val chatSeenRepository: ChatSeenRepository,
     private val chatEngine: ChatEngine,
 ) : ApplySyncedChatStateUseCase {
     private val customContentDecoder = AlwaysFailCustomContentDecoder()
@@ -109,6 +113,28 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
 
             contactChanges.forEach { contactDevicesRepository.applySyncedDevice(it) }
         }
+    }
+
+    override suspend fun applySeenStates(states: List<ChatStateForSync.SeenState>) {
+        states.forEach { state ->
+            if (contactsRepository.getContact(state.contactAccountId) == null) return@forEach
+
+            val chatId = ChatId.fromContact(state.contactAccountId)
+            state.peerSeen?.let { applyPeerSeen(chatId, it) }
+            state.sentSeen?.let { applySentSeen(chatId, it) }
+        }
+    }
+
+    private suspend fun applyPeerSeen(chatId: ChatId, mark: ChatStateForSync.SeenMark) {
+        val order = chatSeenRepository.findPeerSeenOrder(chatId, mark.messageId, mark.timestamp) ?: return
+        chatSeenRepository.raisePeerSeenOrderFromSync(chatId, order)
+    }
+
+    private suspend fun applySentSeen(chatId: ChatId, mark: ChatStateForSync.SeenMark) {
+        val message = chatSeenRepository.getIncomingMessage(chatId, mark.messageId)
+            ?: chatSeenRepository.getNewestIncomingMessageUpToTimestamp(chatId, mark.timestamp, DISPLAYABLE_CONTENT_TYPES)
+            ?: return
+        chatSeenRepository.raiseLastSentSeenFromSync(chatId, message)
     }
 
     override suspend fun applySettledPayments(payments: List<SettledPayment>): List<SettledPayment> {

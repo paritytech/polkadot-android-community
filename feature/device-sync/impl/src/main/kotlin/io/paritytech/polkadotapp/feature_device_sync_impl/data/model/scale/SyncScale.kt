@@ -81,7 +81,24 @@ sealed interface SyncEntityScale {
     @Serializable
     @EnumIndex(11)
     class ContactDevicesChanged(val changes: List<ContactDeviceChangeScale>) : SyncEntityScale
+
+    @Serializable
+    @EnumIndex(12)
+    class ChatsSeenStateUpdated(val states: List<ChatSeenStateScale>) : SyncEntityScale
 }
+
+@Serializable
+class ChatSeenStateScale(
+    val chatId: ChatIdScale,
+    val peerSeen: SeenMarkScale?,
+    val sentSeen: SeenMarkScale?,
+)
+
+@Serializable
+class SeenMarkScale(
+    val messageId: String,
+    val timestamp: ULong,
+)
 
 @Serializable
 class HandedOffCoinScale(
