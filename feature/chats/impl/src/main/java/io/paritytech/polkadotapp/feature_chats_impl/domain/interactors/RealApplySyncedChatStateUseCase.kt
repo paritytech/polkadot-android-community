@@ -12,6 +12,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigi
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatRequest
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatRequestId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatStateForSync
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.isIncoming
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCustomContentDecoder
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageProcessingRepository
@@ -28,6 +29,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.CoinagePaym
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsentUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.seen.DISPLAYABLE_CONTENT_TYPES
 import io.paritytech.polkadotapp.feature_chats_impl.domain.seen.findPeerSeenOrder
+import io.paritytech.polkadotapp.feature_chats_impl.domain.toChatMessagePlacement
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import javax.inject.Inject
@@ -57,7 +59,7 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
         }
     }
 
-    override suspend fun applyIncomingRequests(requests: List<ChatStateForSync.IncomingRequest>) {
+    override suspend fun applyIncomingRequests(requests: List<ChatStateForSync.IncomingRequest>, placement: SyncedMessagePlacement) {
         requests.forEach { request ->
             if (isLinkedToContact(request.id, request.peer)) return@forEach
 
@@ -76,7 +78,7 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
             if (contactsRepository.getContact(request.peer) == null) return@forEach
             request.encodedContent
                 ?.let { decodeRequestWelcome(request.id, it.value) }
-                ?.let { saveRequestMessage(request.toRequestMessage(it)) }
+                ?.let { saveRequestMessage(request.toRequestMessage(it), placement.toChatMessagePlacement(senderOrder = request.order)) }
         }
     }
 
@@ -89,10 +91,10 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
         }
     }
 
-    override suspend fun applyOutgoingRequests(requests: List<ChatStateForSync.OutgoingRequest>): Result<Unit> {
+    override suspend fun applyOutgoingRequests(requests: List<ChatStateForSync.OutgoingRequest>, placement: SyncedMessagePlacement): Result<Unit> {
         val (accepted, pending) = requests.partition { it.isAccepted }
         accepted.forEach { request ->
-            runCancellableCatching { applyAcceptedOutgoingRequest(request) }
+            runCancellableCatching { applyAcceptedOutgoingRequest(request, placement) }
                 .onFailure { Timber.w(it, "Failed to apply synced accepted outgoing request ${request.id}") }
         }
 
@@ -163,7 +165,7 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
         return true
     }
 
-    private suspend fun applyAcceptedOutgoingRequest(request: ChatStateForSync.OutgoingRequest) {
+    private suspend fun applyAcceptedOutgoingRequest(request: ChatStateForSync.OutgoingRequest, placement: SyncedMessagePlacement) {
         if (isLinkedToContact(request.id, request.peer)) return
         if (contactsRepository.getContact(request.peer) == null) return
 
@@ -178,14 +180,15 @@ class RealApplySyncedChatStateUseCase @Inject constructor(
                 encodedContent = null,
             )
         )
-        decodeRequestWelcome(request.id, request.encodedContent)?.let { saveRequestMessage(request.toRequestMessage(it)) }
+        decodeRequestWelcome(request.id, request.encodedContent)
+            ?.let { saveRequestMessage(request.toRequestMessage(it), placement.toChatMessagePlacement(senderOrder = request.order)) }
     }
 
-    private suspend fun saveRequestMessage(message: ChatMessage) {
+    private suspend fun saveRequestMessage(message: ChatMessage, placement: ChatMessagePlacement) {
         chatEngine.saveMessage(
             message,
             onConflict = ChatMessageSaveConflictStrategy.IGNORE,
-            placement = ChatMessagePlacement.ByTimestamp,
+            placement = placement,
             isFromSync = true,
         )
     }

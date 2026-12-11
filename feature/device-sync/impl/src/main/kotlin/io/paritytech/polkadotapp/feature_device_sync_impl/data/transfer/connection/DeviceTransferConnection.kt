@@ -3,11 +3,12 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.connect
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.childScope
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestId
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling.SyncPeerChannelSignaling
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.ReconnectableDataTransport
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferRole
-import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransportState
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.PeerChannel
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.PeerChannelFactory
@@ -33,24 +34,23 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import java.util.UUID
-import java.util.concurrent.TimeoutException
 import kotlin.time.Duration.Companion.seconds
 
 class DeviceTransferConnection(
-    private val requestId: UUID,
+    private val requestId: DeviceTransferRequestId,
     private val role: DeviceTransferRole,
     private val signaling: SyncPeerChannelSignaling,
     private val peerChannelFactory: PeerChannelFactory,
     private val timeProvider: TimeProvider,
     private val scope: CoroutineScope,
-) : DataTransport {
+) : ReconnectableDataTransport {
     private companion object {
-        val CONNECT_TIMEOUT = 30.seconds
+        val CONNECT_TIMEOUT = 45.seconds
         val RECONNECT_DELAY = 5.seconds
     }
 
     private val connection = MutableStateFlow<ConnectionState>(ConnectionState.Connecting(channel = null))
+    private val channelToDrop = MutableStateFlow<PeerChannel?>(null)
 
     override val state: StateFlow<DataTransportState> = connection
         .map { it.toTransportState() }
@@ -87,6 +87,10 @@ class DeviceTransferConnection(
     }
 
     override fun isOpen(): Boolean = connection.value is ConnectionState.Open
+
+    override fun reconnect() {
+        channelToDrop.value = connection.value.openChannel()
+    }
 
     private suspend fun awaitOpenChannel(): PeerChannel {
         return connection.mapNotNull { it.openChannel() }.first()
@@ -149,18 +153,19 @@ class DeviceTransferConnection(
     private suspend fun PeerChannel.awaitEnd() = raceFirst<Unit>(
         { connectionState.first { it.isTerminal() } },
         { signaling.awaitReconnectRequest() },
+        { channelToDrop.first { it === this } },
     )
 
     private fun ConnectionState.currentChannel(): PeerChannel? = when (this) {
         is ConnectionState.Connecting -> channel
         is ConnectionState.Open -> channel
-        ConnectionState.Closed -> throw closedError()
+        ConnectionState.Closed -> null
     }
 
     private fun ConnectionState.openChannel(): PeerChannel? = when (this) {
         is ConnectionState.Connecting -> null
         is ConnectionState.Open -> channel
-        ConnectionState.Closed -> throw closedError()
+        ConnectionState.Closed -> null
     }
 
     private fun ConnectionState.toTransportState(): DataTransportState = when (this) {
@@ -168,8 +173,6 @@ class DeviceTransferConnection(
         is ConnectionState.Open -> DataTransportState.Open
         ConnectionState.Closed -> DataTransportState.Closed
     }
-
-    private fun closedError() = TimeoutException("No connection to the other device for ${DeviceTransferConstants.STATEMENT_LIFETIME}")
 
     private sealed interface ConnectionState {
         class Connecting(val channel: PeerChannel?) : ConnectionState

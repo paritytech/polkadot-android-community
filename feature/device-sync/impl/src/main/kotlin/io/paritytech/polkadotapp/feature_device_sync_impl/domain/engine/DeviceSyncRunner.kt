@@ -4,7 +4,7 @@ import io.paritytech.polkadotapp.common.data.storage.DatabaseWriteLock
 import io.paritytech.polkadotapp.common.data.storage.lastMillisecondWithAllWritesCommitted
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.kilobytes
-import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase.Placement
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.storage.SyncUpdateIdProvider
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.SyncEntityChunker
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.sendSyncMessage
@@ -126,7 +126,7 @@ class DeviceSyncRunner(
         when (message) {
             is SyncMessage.Update -> {
                 Timber.i("DeviceSyncRunner: applying update id=${message.update.id} from $peerLogId — ${message.update.entities.summary()}")
-                applier.apply(message.update, messagePlacement = Placement.BY_TIMESTAMP)
+                applier.apply(message.update, messagePlacement = SyncedMessagePlacement.BY_TIMESTAMP)
                 dataTransport.sendSyncMessage(SyncMessage.Ack(message.update.id))
                 Timber.i("DeviceSyncRunner: applied update id=${message.update.id} from $peerLogId, sent ack")
             }

@@ -13,6 +13,8 @@ sealed interface DeviceTransferSenderOutcome {
     data class AbortedByReceiver(val reason: DeviceTransferAbortReason) : DeviceTransferSenderOutcome
 
     data object Cancelled : DeviceTransferSenderOutcome
+
+    data object ReceiverNotAcking : DeviceTransferSenderOutcome
 }
 
 sealed interface DeviceTransferReceiverOutcome {
