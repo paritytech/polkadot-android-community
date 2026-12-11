@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.proto
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase.Placement
+import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatStateSyncUseCase.SettledPayment
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.sendSyncMessage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.subscribeSyncMessages
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferCheckpointStorage
@@ -51,6 +52,9 @@ class DeviceTransferReceiver(
 
     val progress: StateFlow<DeviceTransferProgress> = mutableProgress.asStateFlow()
 
+    @Volatile
+    private var waitingPayments = emptyList<SettledPayment>()
+
     fun cancel() {
         cancelRequest.complete(Unit)
     }
@@ -62,6 +66,7 @@ class DeviceTransferReceiver(
         .first()
 
     private suspend fun runOverConnection(transport: DataTransport): DeviceTransferReceiverOutcome {
+        waitingPayments = emptyList()
         val senderStarted = CompletableDeferred<Unit>()
         val senderCompleted = CompletableDeferred<Unit>()
 
@@ -102,6 +107,7 @@ class DeviceTransferReceiver(
     private suspend fun complete(transport: DataTransport, senderCompleted: CompletableDeferred<Unit>): DeviceTransferReceiverOutcome {
         transport.sendControl(DeviceTransferControl.Resume(checkpointStorage.getCheckpoint(senderInstallationId)))
         senderCompleted.await()
+        dropWaitingPayments()
         pullFiles()
         transport.sendControl(DeviceTransferControl.ReceiverCompleted)
         return DeviceTransferReceiverOutcome.Completed
@@ -109,13 +115,30 @@ class DeviceTransferReceiver(
 
     private suspend fun apply(transport: DataTransport, update: SyncUpdate) {
         if (update.entities.isEmpty()) {
-            checkpointStorage.saveCheckpoint(senderInstallationId, update.timePoint)
+            closeRound(update)
         } else {
-            applier.apply(update, messagePlacement = Placement.AFTER_EXISTING)
+            waitingPayments = waitingPayments + applier.apply(update, messagePlacement = Placement.AFTER_EXISTING)
             addAppliedChanges(update.entities.itemCount())
         }
 
         transport.sendSyncMessage(SyncMessage.Ack(update.id))
+    }
+
+    private suspend fun closeRound(update: SyncUpdate) {
+        if (waitingPayments.isNotEmpty()) waitingPayments = applier.applySettledPayments(waitingPayments)
+
+        if (waitingPayments.isEmpty()) {
+            checkpointStorage.saveCheckpoint(senderInstallationId, update.timePoint)
+        } else {
+            Timber.w("DeviceTransferReceiver: checkpoint held back by ${waitingPayments.size} payment outcomes without a message")
+        }
+    }
+
+    private fun dropWaitingPayments() {
+        if (waitingPayments.isEmpty()) return
+
+        Timber.w("DeviceTransferReceiver: dropped ${waitingPayments.size} payment outcomes without a message")
+        waitingPayments = emptyList()
     }
 
     private fun addAppliedChanges(count: Int) {

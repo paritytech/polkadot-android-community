@@ -23,6 +23,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.RealDevi
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.RealDeviceSyncCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.activeInstallation.RealActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ChatStateEntityCollector
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.CoinageStateEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ContactEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.DeviceEntityCollector
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.MessageEntityCollector
@@ -94,11 +95,13 @@ internal interface DeviceSyncModule {
             contactCollector: ContactEntityCollector,
             chatStateCollector: ChatStateEntityCollector,
             messageCollector: MessageEntityCollector,
+            coinageStateCollector: CoinageStateEntityCollector,
         ): List<@JvmSuppressWildcards SyncEntityCollector> = listOf(
             deviceCollector,
             contactCollector,
             chatStateCollector,
             messageCollector,
+            coinageStateCollector,
         )
     }
 }

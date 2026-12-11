@@ -280,6 +280,16 @@ abstract class ChatMessageDao {
     @Query("SELECT * FROM chat_messages WHERE type = 'RICH_TEXT' ORDER BY timestamp DESC")
     abstract suspend fun getRichTextMessages(): List<ChatMessageLocal>
 
+    @Query(
+        """
+        SELECT m.* FROM chat_messages m
+        INNER JOIN chat_message_processing p ON p.messageId = m.id AND p.middlewareId = :extensionId
+        WHERE m.type = 'PAYMENT'
+          AND (:processedAfter IS NULL OR p.processedAt > :processedAfter)
+        """
+    )
+    abstract suspend fun getPaymentsProcessedAfter(extensionId: String, processedAfter: Long?): List<ChatMessageLocal>
+
     @Query("DELETE FROM chat_messages WHERE chatId = :chatId")
     abstract suspend fun deleteAllMessageRows(chatId: ByteArray)
 

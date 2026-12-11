@@ -4,7 +4,9 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.AddContact
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase.Placement
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplySyncedChatStateUseCase
+import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatStateSyncUseCase.SettledPayment
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.RemoveContactUseCase
+import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageStateSyncUseCase
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import javax.inject.Inject
@@ -18,12 +20,17 @@ class SyncEntityApplier @Inject constructor(
     private val removeContactUseCase: RemoveContactUseCase,
     private val applyRemoteChatMessageUseCase: ApplyRemoteChatMessageUseCase,
     private val applySyncedChatStateUseCase: ApplySyncedChatStateUseCase,
+    private val coinageStateSyncUseCase: CoinageStateSyncUseCase,
 ) {
-    suspend fun apply(update: SyncUpdate, messagePlacement: Placement) {
+    suspend fun apply(update: SyncUpdate, messagePlacement: Placement): List<SettledPayment> {
+        val waitingPayments = mutableListOf<SettledPayment>()
+
         for (entity in update.entities) {
             runCatching {
                 when (entity) {
                     is SyncEntity.Devices -> Unit
+                    is SyncEntity.CoinsHandedOff -> coinageStateSyncUseCase.applyHandedOffCoins(entity.coins)
+                    is SyncEntity.CoinageMessagesStatusUpdated -> waitingPayments.addAll(applySettledPayments(entity.payments))
                     is SyncEntity.ChatsAdded -> applyChatsAdded(entity)
                     is SyncEntity.ChatsRemoved -> applyChatsRemoved(entity, removedAt = update.timePoint.toEpochMilliseconds())
                     is SyncEntity.Messages -> applyMessages(entity, messagePlacement)
@@ -42,6 +49,12 @@ class SyncEntityApplier @Inject constructor(
                 Timber.w(error, "SyncEntityApplier: failed to apply entity ${entity::class.simpleName} from update id=${update.id} — skipping")
             }
         }
+
+        return waitingPayments
+    }
+
+    suspend fun applySettledPayments(payments: List<SettledPayment>): List<SettledPayment> {
+        return applySyncedChatStateUseCase.applySettledPayments(payments)
     }
 
     private suspend fun applyChatsAdded(entity: SyncEntity.ChatsAdded) {
