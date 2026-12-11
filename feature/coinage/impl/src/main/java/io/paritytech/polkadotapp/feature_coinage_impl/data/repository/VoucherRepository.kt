@@ -10,6 +10,7 @@ import io.paritytech.polkadotapp.chains.storage.source.queryCatching
 import io.paritytech.polkadotapp.chains.storage.source.subscribeCatching
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.common.utils.ensureKeysWithDefault
+import io.paritytech.polkadotapp.common.utils.ensureKeysWithNullDefault
 import io.paritytech.polkadotapp.common.utils.mapList
 import io.paritytech.polkadotapp.common.utils.mapValuesNotNull
 import io.paritytech.polkadotapp.database.dao.RecyclerVoucherDao
@@ -32,6 +33,7 @@ import io.paritytech.polkadotapp.feature_coinage_impl.data.blockchain.recyclersU
 import io.paritytech.polkadotapp.feature_coinage_impl.data.installation.queryPerInstallation
 import io.paritytech.polkadotapp.feature_coinage_impl.data.installation.toCoinageKeyIndex
 import io.paritytech.polkadotapp.feature_coinage_impl.data.model.OnChainAliasState
+import io.paritytech.polkadotapp.feature_coinage_impl.data.transaction.RecyclerAliasKey
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.common.getNextIndex
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -84,6 +86,12 @@ interface VoucherRepository {
         instanceId: CoinageInstanceId,
         keys: List<RecyclerKey>
     ): Flow<Result<Map<RecyclerKey, Int>>>
+
+    fun subscribeRecyclerAliasStates(
+        chainId: ChainId,
+        instanceId: CoinageInstanceId,
+        keys: List<RecyclerAliasKey>
+    ): Flow<Result<Map<RecyclerAliasKey, OnChainAliasState?>>>
 }
 
 /** What one tick of the location service resolved about the ring a voucher sits in. */
@@ -161,6 +169,26 @@ class RealVoucherRepository @Inject constructor(
                 counts.mapValuesNotNull { (_, count) -> count?.toInt() }
                     .ensureKeysWithDefault(byStorageKey.keys, default = NOTHING_UNLOADED)
                     .mapKeys { (storageKey, _) -> byStorageKey.getValue(storageKey) }
+            }
+        }
+    }
+
+    override fun subscribeRecyclerAliasStates(
+        chainId: ChainId,
+        instanceId: CoinageInstanceId,
+        keys: List<RecyclerAliasKey>
+    ): Flow<Result<Map<RecyclerAliasKey, OnChainAliasState?>>> {
+        if (keys.isEmpty()) return flowOf(Result.success(emptyMap()))
+
+        val instanceIdKey = instanceId.toLong().toBigInteger()
+        val storageKeys = keys.map { StorageKey4(instanceIdKey, it.valueExponent, it.recyclerIndex, it.alias.value) }
+
+        return remoteStorageSource.subscribeCatching(chainId) {
+            metadata.coinage.recyclerAliasStates.observe(storageKeys)
+        }.map { result ->
+            result.map { states ->
+                states.mapKeys { (key, _) -> RecyclerAliasKey(key.second, key.third, key.fourth.toDataByteArray()) }
+                    .ensureKeysWithNullDefault(keys)
             }
         }
     }
