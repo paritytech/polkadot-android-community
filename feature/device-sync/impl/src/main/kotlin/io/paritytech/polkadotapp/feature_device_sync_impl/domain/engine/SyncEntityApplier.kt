@@ -2,9 +2,9 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine
 
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.AddContactUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase
-import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase.Placement
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplySyncedChatStateUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.RemoveContactUseCase
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import javax.inject.Inject
@@ -19,7 +19,7 @@ class SyncEntityApplier @Inject constructor(
     private val applyRemoteChatMessageUseCase: ApplyRemoteChatMessageUseCase,
     private val applySyncedChatStateUseCase: ApplySyncedChatStateUseCase,
 ) {
-    suspend fun apply(update: SyncUpdate, messagePlacement: Placement) {
+    suspend fun apply(update: SyncUpdate, messagePlacement: SyncedMessagePlacement) {
         for (entity in update.entities) {
             runCatching {
                 when (entity) {
@@ -28,9 +28,9 @@ class SyncEntityApplier @Inject constructor(
                     is SyncEntity.ChatsRemoved -> applyChatsRemoved(entity, removedAt = update.timePoint.toEpochMilliseconds())
                     is SyncEntity.Messages -> applyMessages(entity, messagePlacement)
                     is SyncEntity.ChatsBlocked -> applySyncedChatStateUseCase.applyBlockStates(entity.states)
-                    is SyncEntity.IncomingRequestsAdded -> applySyncedChatStateUseCase.applyIncomingRequests(entity.requests)
+                    is SyncEntity.IncomingRequestsAdded -> applySyncedChatStateUseCase.applyIncomingRequests(entity.requests, messagePlacement)
                     is SyncEntity.IncomingRequestsStatusUpdated -> applySyncedChatStateUseCase.applyIncomingRequestUpdates(entity.updates)
-                    is SyncEntity.OutgoingRequestsAdded -> applyOutgoingRequestsAdded(entity)
+                    is SyncEntity.OutgoingRequestsAdded -> applyOutgoingRequestsAdded(entity, messagePlacement)
                     is SyncEntity.OutgoingRequestsStatusUpdated -> applySyncedChatStateUseCase.applyOutgoingRequestUpdates(
                         updates = entity.updates,
                         removedAt = update.timePoint.toEpochMilliseconds(),
@@ -55,21 +55,15 @@ class SyncEntityApplier @Inject constructor(
         }
     }
 
-    private suspend fun applyOutgoingRequestsAdded(entity: SyncEntity.OutgoingRequestsAdded) {
-        applySyncedChatStateUseCase.applyOutgoingRequests(entity.requests)
+    private suspend fun applyOutgoingRequestsAdded(entity: SyncEntity.OutgoingRequestsAdded, messagePlacement: SyncedMessagePlacement) {
+        applySyncedChatStateUseCase.applyOutgoingRequests(entity.requests, messagePlacement)
             .onFailure { Timber.w(it, "SyncEntityApplier: failed to apply ${entity.requests.size} outgoing requests") }
     }
 
-    private suspend fun applyMessages(entity: SyncEntity.Messages, placement: Placement) {
+    private suspend fun applyMessages(entity: SyncEntity.Messages, placement: SyncedMessagePlacement) {
         entity.messages.forEach { message ->
             runCatching {
-                applyRemoteChatMessageUseCase.apply(
-                    encoded = message.encoded,
-                    peerAccountId = message.peerAccountId,
-                    isOutgoing = message.isOutgoing,
-                    status = message.status,
-                    placement = placement,
-                )
+                applyRemoteChatMessageUseCase.apply(message, placement)
             }.onFailure { error ->
                 if (error is CancellationException) throw error
                 Timber.w(error, "SyncEntityApplier: failed to apply a message from ${message.peerAccountId} — skipping")
