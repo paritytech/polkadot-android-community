@@ -32,6 +32,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.notifications.Incoming
 import io.paritytech.polkadotapp.feature_chats_api.domain.sessions.ContactChatSessionRefCounter
 import io.paritytech.polkadotapp.feature_chats_api.domain.usecase.DeleteRoomUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.usecase.GetContactsUseCase
+import io.paritytech.polkadotapp.feature_chats_api.domain.usecase.UnsettledIncomingPaymentsUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.username.FallbackUsernameGenerator
 import io.paritytech.polkadotapp.feature_chats_api.presentation.TextMessageDrawer
 import io.paritytech.polkadotapp.feature_chats_api.presentation.address.ContactsAddressConverterFactory
@@ -122,6 +123,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealChatS
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealGetLocalAttachmentFileUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealMissingAttachmentFilesUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealRemoveContactUseCase
+import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealUnsettledIncomingPaymentsUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.middleware.CompoundExternalExtensionProvider
 import io.paritytech.polkadotapp.feature_chats_impl.domain.notifications.ChatPushNotificationsSender
 import io.paritytech.polkadotapp.feature_chats_impl.domain.notifications.RealChatPushNotificationsSender
@@ -176,6 +178,9 @@ internal interface ChatsFeatureApiModule {
 
     @Binds
     fun bindApplySyncedChatStateUseCase(impl: RealApplySyncedChatStateUseCase): ApplySyncedChatStateUseCase
+
+    @Binds
+    fun bindUnsettledIncomingPaymentsUseCase(impl: RealUnsettledIncomingPaymentsUseCase): UnsettledIncomingPaymentsUseCase
 
     @Binds
     fun bindContactDevicesRepository(impl: RealContactDevicesRepository): ContactDevicesRepository

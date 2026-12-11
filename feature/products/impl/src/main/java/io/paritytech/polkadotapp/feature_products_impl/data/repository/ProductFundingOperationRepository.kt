@@ -23,6 +23,7 @@ interface ProductFundingOperationRepository {
     suspend fun insert(productId: ProductId, label: String?): Result<OperationId>
     suspend fun delete(id: OperationId): Result<Unit>
     suspend fun loadAll(): List<FundingOperationRecord>
+    suspend fun count(): Result<Int>
 }
 
 class RealProductFundingOperationRepository @Inject constructor(
@@ -36,6 +37,8 @@ class RealProductFundingOperationRepository @Inject constructor(
     override suspend fun delete(id: OperationId): Result<Unit> = runCancellableCatching {
         dao.delete(id.value)
     }
+
+    override suspend fun count(): Result<Int> = runCancellableCatching { dao.count() }
 
     override suspend fun loadAll(): List<FundingOperationRecord> = dao.getAll().map {
         FundingOperationRecord(ProductId.fromStoredValue(it.productId), OperationId(it.operationId), it.label)

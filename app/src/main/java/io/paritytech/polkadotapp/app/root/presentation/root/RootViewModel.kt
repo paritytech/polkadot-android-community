@@ -37,6 +37,8 @@ import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.SyncPr
 import io.paritytech.polkadotapp.feature_splash_api.presentation.SplashPassedObserver
 import io.paritytech.polkadotapp.feature_sso_impl.domain.SsoService
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlotAllocator
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
+import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.runWhileThisInstallation
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ObserveAccountOnboardingStatusUseCase
 import io.paritytech.polkadotapp.tools_jwt_auth_impl.domain.warmUp.JwtAuthWarmUpService
 import io.paritytech.polkadotapp.tools_remoteconfig_api.RemoteConfigService
@@ -68,9 +70,10 @@ class RootViewModel @Inject constructor(
     private val exploreProductsService: ExploreProductsService,
     private val fundingProductsWarmUp: FundingProductsWarmUp,
     private val jwtAuthWarmUpService: JwtAuthWarmUpService,
+    private val activeInstallationStateProvider: ActiveInstallationStateProvider,
+    private val chatBotStateController: ChatBotStateController,
     private val mediaShareHandler: MediaShareHandler,
     appThemeSelector: AppThemeSelector,
-    chatBotStateController: ChatBotStateController,
     chatEngine: ChatEngine,
     observeAccountOnboardingStatus: ObserveAccountOnboardingStatusUseCase,
     bottomNavHeightProvider: BottomNavHeightProvider,
@@ -109,10 +112,9 @@ class RootViewModel @Inject constructor(
 
     init {
         with(servicesScope) {
-            // Durability must not hang off the remote config fetch: a failed sync would otherwise skip
-            // handoff release and transaction recovery for the whole session.
-            coinageServiceStarter.start()
-            externalPaymentWorkerStarter.start()
+            launch {
+                activeInstallationStateProvider.runWhileThisInstallation { startActiveInstallationServices() }
+            }
 
             launch {
                 remoteConfigService.sync()
@@ -120,18 +122,32 @@ class RootViewModel @Inject constructor(
             }
 
             launch { jwtAuthWarmUpService.warmUpToken() }
-            launch { chatRequestServiceCoordinator.runChatRequestServices() }
-            launch { chatBotStateController.activateDefaultBots() }
             launch { rootInteractor.printAccountAddresses() }
             launch { checkDevReset() }
         }
         watchSsoEvents(servicesScope)
     }
 
+    private fun CoroutineScope.startActiveInstallationServices() {
+        with(ComputationalScope(this)) {
+            // Durability must not hang off the remote config fetch: a failed sync would otherwise skip
+            // handoff release and transaction recovery for the whole session.
+            coinageServiceStarter.start()
+            externalPaymentWorkerStarter.start()
+
+            launch { chatRequestServiceCoordinator.runChatRequestServices() }
+            launch { chatBotStateController.activateDefaultBots() }
+        }
+    }
+
     private fun launchServicesBasedOnRemoteConfig() {
         with(servicesScope) {
             launch { rootInteractor.syncPrices() }
-            launch { depositService.startObserveAndConvert() }
+            launch {
+                activeInstallationStateProvider.runWhileThisInstallation {
+                    with(ComputationalScope(this)) { depositService.startObserveAndConvert() }
+                }
+            }
             launch { syncPriceCurrencyChange.startObserving() }
             launch { statementStoreSlotAllocator.scheduleSlotRenewals() }
 

@@ -6,6 +6,7 @@ import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequest
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestId
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestListener
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferProcessedRequestStorage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferRequestRepository
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.runningFold
 import timber.log.Timber
-import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Instant
 
@@ -47,7 +47,7 @@ class RealDeviceTransferRequestListener @Inject constructor(
             .flowOn(dispatchers.io)
     }
 
-    override suspend fun markProcessed(requestId: UUID) {
+    override suspend fun markProcessed(requestId: DeviceTransferRequestId) {
         processedRequestStorage.markProcessed(requestId)
     }
 
@@ -78,8 +78,8 @@ class RealDeviceTransferRequestListener @Inject constructor(
     }
 
     private class DiscoveredMessages(
-        private val requests: Map<UUID, ReceivedRequest>,
-        private val cancellations: Map<UUID, Instant>,
+        private val requests: Map<DeviceTransferRequestId, ReceivedRequest>,
+        private val cancellations: Map<DeviceTransferRequestId, Instant>,
     ) {
         fun with(messages: List<ReceivedDeviceTransferMessage>): DiscoveredMessages {
             val requests = requests.toMutableMap()
@@ -97,7 +97,7 @@ class RealDeviceTransferRequestListener @Inject constructor(
             return DiscoveredMessages(requests, cancellations)
         }
 
-        fun newestLiveRequest(now: Instant, processed: Set<UUID>): DeviceTransferRequest? {
+        fun newestLiveRequest(now: Instant, processed: Set<DeviceTransferRequestId>): DeviceTransferRequest? {
             return requests.values
                 .filter { it.isLive(now) && !isCancelled(it.request.requestId, now) }
                 .map { it.request }
@@ -105,7 +105,7 @@ class RealDeviceTransferRequestListener @Inject constructor(
                 .maxByOrNull { it.createdAt }
         }
 
-        private fun isCancelled(requestId: UUID, now: Instant): Boolean {
+        private fun isCancelled(requestId: DeviceTransferRequestId, now: Instant): Boolean {
             val cancelExpiresAt = cancellations[requestId] ?: return false
             return cancelExpiresAt > now
         }

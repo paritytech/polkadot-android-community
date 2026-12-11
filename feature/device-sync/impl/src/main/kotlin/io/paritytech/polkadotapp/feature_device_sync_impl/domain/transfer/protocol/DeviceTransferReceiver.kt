@@ -2,7 +2,9 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.proto
 
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.logFailure
-import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase.Placement
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatStateSyncUseCase.SettledPayment
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.sendSyncMessage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.subscribeSyncMessages
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferCheckpointStorage
@@ -14,13 +16,17 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncUpda
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.itemCount
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileChannelRegistry
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileTransfer
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants.ABORT_SEND_TIMEOUT
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.OurDeviceKeypairProvider
-import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransportState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,8 +34,12 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
 
 class DeviceTransferReceiver(
     private val senderInstallationId: DataByteArray,
@@ -41,88 +51,131 @@ class DeviceTransferReceiver(
 ) {
     private companion object {
         const val FILE_PEER_LOG_ID = "device-transfer-sender"
+        val RESPONSE_TIMEOUT = 60.seconds
     }
 
     private val cancelRequest = CompletableDeferred<Unit>()
     private val fileChannels = SyncFileChannelRegistry()
-    private val mutableProgress = MutableStateFlow<DeviceTransferProgress>(
-        DeviceTransferProgress.Syncing(appliedChanges = 0, totalChanges = 0)
-    )
+    private val applyingUpdate = MutableStateFlow(false)
+    private val mutableProgress = MutableStateFlow<DeviceTransferProgress?>(null)
 
-    val progress: StateFlow<DeviceTransferProgress> = mutableProgress.asStateFlow()
+    val progress: StateFlow<DeviceTransferProgress?> = mutableProgress.asStateFlow()
+
+    @Volatile
+    private var waitingPayments = emptyList<SettledPayment>()
 
     fun cancel() {
         cancelRequest.complete(Unit)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun run(transport: DataTransport): DeviceTransferReceiverOutcome = transport.state
+    suspend fun run(transport: ReconnectableDataTransport): DeviceTransferReceiverOutcome = transport.state
         .filter { it == DataTransportState.Open }
         .mapLatest { runOverConnection(transport) }
         .first()
 
-    private suspend fun runOverConnection(transport: DataTransport): DeviceTransferReceiverOutcome {
+    private suspend fun runOverConnection(transport: ReconnectableDataTransport): DeviceTransferReceiverOutcome {
+        waitingPayments = emptyList()
         val senderStarted = CompletableDeferred<Unit>()
         val senderCompleted = CompletableDeferred<Unit>()
+        val senderMessageArrived = Channel<Unit>(Channel.CONFLATED)
 
         return raceFirst(
-            { applyUpdates(transport, senderStarted) },
-            { handleControls(transport, senderStarted, senderCompleted) },
+            { applyUpdates(transport, senderStarted, senderMessageArrived) },
+            { handleControls(transport, senderStarted, senderCompleted, senderMessageArrived) },
             { serveFiles(transport) },
             { awaitCancelRequest(transport) },
             { complete(transport, senderCompleted) },
+            { reconnectOnSenderSilence(transport, senderCompleted, senderMessageArrived) },
         )
     }
 
-    private suspend fun applyUpdates(transport: DataTransport, senderStarted: CompletableDeferred<Unit>): Nothing {
+    private suspend fun applyUpdates(
+        transport: ReconnectableDataTransport,
+        senderStarted: CompletableDeferred<Unit>,
+        senderMessageArrived: SendChannel<Unit>,
+    ): Nothing {
         transport.subscribeSyncMessages().collect { message ->
             if (message is SyncMessage.Update) {
                 senderStarted.await()
-                apply(transport, message.update)
+                applyingUpdate.value = true
+                senderMessageArrived.trySend(Unit)
+                try {
+                    apply(transport, message.update)
+                } finally {
+                    applyingUpdate.value = false
+                }
             }
         }
         awaitCancellation()
     }
 
     private suspend fun handleControls(
-        transport: DataTransport,
+        transport: ReconnectableDataTransport,
         senderStarted: CompletableDeferred<Unit>,
         senderCompleted: CompletableDeferred<Unit>,
+        senderMessageArrived: SendChannel<Unit>,
     ): DeviceTransferReceiverOutcome {
         return transport.subscribeControls()
+            .onEach { senderMessageArrived.trySend(Unit) }
             .mapNotNull { control -> handleControl(control, senderStarted, senderCompleted) }
             .first()
     }
 
-    private suspend fun serveFiles(transport: DataTransport): Nothing {
+    private suspend fun serveFiles(transport: ReconnectableDataTransport): Nothing {
         fileTransferFactory.createForDeviceTransfer(transport, FILE_PEER_LOG_ID, fileChannels).run()
         awaitCancellation()
     }
 
-    private suspend fun complete(transport: DataTransport, senderCompleted: CompletableDeferred<Unit>): DeviceTransferReceiverOutcome {
+    private suspend fun complete(
+        transport: ReconnectableDataTransport,
+        senderCompleted: CompletableDeferred<Unit>,
+    ): DeviceTransferReceiverOutcome {
         transport.sendControl(DeviceTransferControl.Resume(checkpointStorage.getCheckpoint(senderInstallationId)))
         senderCompleted.await()
+        dropWaitingPayments()
         pullFiles()
         transport.sendControl(DeviceTransferControl.ReceiverCompleted)
         return DeviceTransferReceiverOutcome.Completed
     }
 
-    private suspend fun apply(transport: DataTransport, update: SyncUpdate) {
+    private suspend fun apply(transport: ReconnectableDataTransport, update: SyncUpdate) {
         if (update.entities.isEmpty()) {
-            checkpointStorage.saveCheckpoint(senderInstallationId, update.timePoint)
+            closeRound(update)
         } else {
-            applier.apply(update, messagePlacement = Placement.AFTER_EXISTING)
+            waitingPayments = waitingPayments + applier.apply(update, messagePlacement = SyncedMessagePlacement.SENDER_ORDER)
             addAppliedChanges(update.entities.itemCount())
         }
 
         transport.sendSyncMessage(SyncMessage.Ack(update.id))
     }
 
+    private suspend fun closeRound(update: SyncUpdate) {
+        if (waitingPayments.isNotEmpty()) {
+            runCancellableCatching { applier.applySettledPayments(waitingPayments) }
+                .onSuccess { stillWaiting -> waitingPayments = stillWaiting }
+                .logFailure("DeviceTransferReceiver: failed to apply held payment outcomes, keeping them")
+        }
+
+        if (waitingPayments.isEmpty()) {
+            checkpointStorage.saveCheckpoint(senderInstallationId, update.timePoint)
+        } else {
+            Timber.w("DeviceTransferReceiver: checkpoint held back by ${waitingPayments.size} payment outcomes without a message")
+        }
+    }
+
+    private fun dropWaitingPayments() {
+        if (waitingPayments.isEmpty()) return
+
+        Timber.w("DeviceTransferReceiver: dropped ${waitingPayments.size} payment outcomes without a message")
+        waitingPayments = emptyList()
+    }
+
     private fun addAppliedChanges(count: Int) {
         mutableProgress.update { progress ->
             when (progress) {
                 is DeviceTransferProgress.Syncing -> progress.copy(appliedChanges = progress.appliedChanges + count)
-                is DeviceTransferProgress.Files -> progress
+                is DeviceTransferProgress.Files, null -> progress
             }
         }
     }
@@ -160,9 +213,34 @@ class DeviceTransferReceiver(
             .logFailure("DeviceTransferReceiver: failed to pull missing files, completing without them")
     }
 
-    private suspend fun awaitCancelRequest(transport: DataTransport): DeviceTransferReceiverOutcome {
+    private suspend fun reconnectOnSenderSilence(
+        transport: ReconnectableDataTransport,
+        senderCompleted: Deferred<Unit>,
+        senderMessageArrived: ReceiveChannel<Unit>,
+    ): Nothing {
+        while (true) {
+            applyingUpdate.first { applying -> !applying }
+            val messageArrived = withTimeoutOrNull(RESPONSE_TIMEOUT) {
+                select<Boolean> {
+                    senderMessageArrived.onReceive { true }
+                    senderCompleted.onAwait { false }
+                }
+            } ?: reconnect(transport)
+
+            if (!messageArrived) awaitCancellation()
+        }
+    }
+
+    private suspend fun reconnect(transport: ReconnectableDataTransport): Nothing {
+        Timber.w("DeviceTransferReceiver: no message from the sender for $RESPONSE_TIMEOUT, reconnecting")
+        transport.reconnect()
+        awaitCancellation()
+    }
+
+    private suspend fun awaitCancelRequest(transport: ReconnectableDataTransport): DeviceTransferReceiverOutcome {
         cancelRequest.await()
-        transport.sendControl(DeviceTransferControl.Abort(DeviceTransferAbortReason.USER_CANCELLED))
+        withTimeoutOrNull(ABORT_SEND_TIMEOUT) { transport.sendControl(DeviceTransferControl.Abort(DeviceTransferAbortReason.USER_CANCELLED)) }
+            ?: Timber.w("DeviceTransferReceiver: abort not sent within $ABORT_SEND_TIMEOUT")
         return DeviceTransferReceiverOutcome.Cancelled
     }
 }
