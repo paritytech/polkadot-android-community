@@ -13,6 +13,7 @@ import io.paritytech.polkadotapp.common.utils.ensureKeysWithDefault
 import io.paritytech.polkadotapp.common.utils.ensureKeysWithNullDefault
 import io.paritytech.polkadotapp.common.utils.mapList
 import io.paritytech.polkadotapp.common.utils.mapValuesNotNull
+import io.paritytech.polkadotapp.database.dao.RecyclerVoucherAliasUpdate
 import io.paritytech.polkadotapp.database.dao.RecyclerVoucherDao
 import io.paritytech.polkadotapp.database.dao.RecyclerVoucherLocationUpdate
 import io.paritytech.polkadotapp.database.model.RecyclerVoucherLocal
@@ -48,6 +49,8 @@ interface VoucherRepository {
     fun subscribeAllVouchers(): Flow<List<RecyclerVoucher>>
 
     suspend fun updateRecyclerState(updates: Map<BandersnatchPublicKey, VoucherRecyclerUpdate>)
+
+    suspend fun updateAliasUnloaded(states: Map<BandersnatchPublicKey, Boolean>)
 
     suspend fun getNextDerivationIndex(installation: CoinageInstallationId): Int
 
@@ -143,6 +146,11 @@ class RealVoucherRepository @Inject constructor(
             )
         }
         recyclerVoucherDao.updateLocations(rows)
+    }
+
+    override suspend fun updateAliasUnloaded(states: Map<BandersnatchPublicKey, Boolean>) {
+        val rows = states.map { (publicKey, aliasUnloaded) -> RecyclerVoucherAliasUpdate(publicKey.value, aliasUnloaded) }
+        recyclerVoucherDao.updateAliasUnloadedStates(rows)
     }
 
     override fun subscribeUnloadedCounts(
@@ -254,6 +262,7 @@ class RealVoucherRepository @Inject constructor(
     }
 
     private fun RecyclerVoucherLocal.toDomainLocation(): RecyclerVoucher.Location {
+        if (aliasUnloaded) return RecyclerVoucher.Location.Unloaded
         val index = locationRecyclerIndex ?: return RecyclerVoucher.Location.Unknown
 
         // Written together by the location service, so one without the other is a corrupt row rather than a
@@ -281,6 +290,7 @@ class RealVoucherRepository @Inject constructor(
             recyclerFungibility = recyclerFungibility.percent,
             maxRecyclerFungibility = maxRecyclerFungibility?.percent,
             recyclerUnloaded = inRecycler?.recyclerUnloaded,
+            aliasUnloaded = location is RecyclerVoucher.Location.Unloaded,
         )
     }
 }
