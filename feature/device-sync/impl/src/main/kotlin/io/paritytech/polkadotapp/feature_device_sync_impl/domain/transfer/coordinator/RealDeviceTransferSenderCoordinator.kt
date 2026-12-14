@@ -16,9 +16,11 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTr
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSession
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSessionFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProgress
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProtocolFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSender
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSenderOutcome
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.toFailure
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferRole
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
@@ -31,7 +33,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -141,9 +147,14 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
     private suspend fun sendOver(session: DeviceTransferSession): DeviceTransferState = coroutineScope {
         val sender = protocolFactory.createSender().also { activeSender = it }
         val transport = session.connect().also { activeTransport = it }
-        val openWatching = launch {
-            transport.awaitOpen()
-            mutableState.compareAndSet(DeviceTransferState.Connecting, DeviceTransferState.Transferring)
+        val progressMirroring = launch {
+            sender.progress.filterNotNull().collect { progress -> mutableState.value = progress.toState() }
+        }
+        val connectionWatching = launch {
+            transport.state
+                .map { it == DataTransportState.Open }
+                .distinctUntilChanged()
+                .collect { isOpen -> if (isOpen) markConnectionOpen(sender) else markConnectionLost() }
         }
 
         val state = raceFirst(
@@ -154,9 +165,28 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
             },
         )
 
-        openWatching.cancel()
+        progressMirroring.cancel()
+        connectionWatching.cancel()
         state
     }
+
+    private fun markConnectionOpen(sender: DeviceTransferSender) {
+        mutableState.update { state ->
+            if (state == DeviceTransferState.Connecting || state == DeviceTransferState.Reconnecting) {
+                sender.progress.value?.toState() ?: DeviceTransferState.Transferring
+            } else {
+                state
+            }
+        }
+    }
+
+    private fun markConnectionLost() {
+        mutableState.update { state ->
+            if (state == DeviceTransferState.Transferring || state is DeviceTransferState.Syncing) DeviceTransferState.Reconnecting else state
+        }
+    }
+
+    private fun DeviceTransferProgress.Syncing.toState(): DeviceTransferState = DeviceTransferState.Syncing(appliedChanges, totalChanges)
 
     private suspend fun sendRejection(request: DeviceTransferRequest): Result<Unit> {
         return sessionFactory.create(request.requestId, DeviceTransferRole.SENDER, parentScope = this).flatMap { session ->
@@ -170,7 +200,7 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
 
     private fun DeviceTransferSenderOutcome.toState(): DeviceTransferState = when (this) {
         DeviceTransferSenderOutcome.Completed -> DeviceTransferState.Completed
-        is DeviceTransferSenderOutcome.AbortedByReceiver -> DeviceTransferState.Failed(DeviceTransferFailure.ABORTED)
+        is DeviceTransferSenderOutcome.AbortedByReceiver -> DeviceTransferState.Failed(reason.toFailure())
         DeviceTransferSenderOutcome.Cancelled -> DeviceTransferState.Failed(DeviceTransferFailure.CANCELLED)
         DeviceTransferSenderOutcome.ReceiverNotAcking -> DeviceTransferState.Failed(DeviceTransferFailure.TIMED_OUT)
     }

@@ -9,6 +9,8 @@ sealed interface DeviceTransferState {
 
     data object Connecting : DeviceTransferState
 
+    data object Reconnecting : DeviceTransferState
+
     data object Transferring : DeviceTransferState
 
     data class Syncing(val appliedChanges: Int, val totalChanges: Int) : DeviceTransferState
@@ -26,6 +28,7 @@ enum class DeviceTransferFailure {
     EXPIRED,
     REJECTED,
     CANCELLED,
+    CANCELLED_BY_PEER,
     ABORTED,
     TIMED_OUT,
     FAILED,

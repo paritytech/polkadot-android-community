@@ -5,6 +5,9 @@ import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.exponentialRetryDelay
 import io.paritytech.polkadotapp.common.utils.flatMap
+import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
+import io.paritytech.polkadotapp.common.utils.progressStallReport.markRegion
 import io.paritytech.polkadotapp.common.utils.retryUntilSuccess
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_coinage_api.data.installation.CoinageCurrentInstallationRepository
@@ -32,6 +35,7 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import io.paritytech.polkadotapp.common.R as RCommon
 
 @Singleton
 class RealActiveInstallationManager @Inject constructor(
@@ -53,8 +57,11 @@ class RealActiveInstallationManager @Inject constructor(
     private var latestRecord: ActiveInstallation? = null
     private var hasUnreadableRecord = false
 
+    context(diagnostics: StalenessReportCollector)
     override suspend fun activateThisInstallation(): Result<Unit> = withContext(dispatchers.io) {
-        getTrackingContext().flatMap { publishOwnRecord(it) }
+        diagnostics.markRegion(RCommon.string.device_transfer_stall_activating) {
+            getTrackingContext().flatMap { context -> publishOwnRecordWithRetries(context) }
+        }
     }
 
     override fun clearSavedStatus() {
@@ -102,6 +109,20 @@ class RealActiveInstallationManager @Inject constructor(
 
             delay(FIRST_INSTALL_RETRY_DELAY.delayFor(attempt))
         }
+    }
+
+    private suspend fun publishOwnRecordWithRetries(context: TrackingContext): Result<Unit> {
+        var attempt = 1
+        var result = publishOwnRecord(context)
+
+        while (result.isFailure && attempt < ACTIVATION_ATTEMPTS) {
+            result.logFailure("Failed to publish the active installation record, attempt $attempt")
+            delay(ACTIVATION_RETRY_DELAY.delayFor(attempt))
+            attempt++
+            result = publishOwnRecord(context)
+        }
+
+        return result
     }
 
     private suspend fun publishOwnRecord(context: TrackingContext): Result<Unit> {
@@ -172,6 +193,8 @@ class RealActiveInstallationManager @Inject constructor(
     )
 
     private companion object {
+        const val ACTIVATION_ATTEMPTS = 10
+        val ACTIVATION_RETRY_DELAY = exponentialRetryDelay(initialDelay = 1.seconds, maxDelay = 5.minutes)
         val FIRST_INSTALL_RETRY_DELAY = exponentialRetryDelay(initialDelay = 1.seconds, maxDelay = 60.seconds)
         val FOLLOW_RETRY_DELAY = exponentialRetryDelay(initialDelay = 5.seconds, maxDelay = 1.minutes)
 

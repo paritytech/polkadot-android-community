@@ -6,6 +6,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.sync.subscribeSyn
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.sendControl
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.subscribeControls
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.SyncMessage
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.itemCount
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileChannelRegistry
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.fileTransfer.SyncFileTransfer
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants.ABORT_SEND_TIMEOUT
@@ -20,11 +21,15 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -48,6 +53,9 @@ class DeviceTransferSender(
     private val reconnectLimitReached = CompletableDeferred<Unit>()
     private val reconnectsWithoutAck = AtomicInteger(0)
     private val fileChannels = SyncFileChannelRegistry()
+    private val mutableProgress = MutableStateFlow<DeviceTransferProgress.Syncing?>(null)
+
+    val progress: StateFlow<DeviceTransferProgress.Syncing?> = mutableProgress.asStateFlow()
 
     fun cancel() {
         cancelRequest.complete(Unit)
@@ -59,13 +67,23 @@ class DeviceTransferSender(
         .mapLatest { runOverConnection(transport) }
         .first()
 
-    private suspend fun runOverConnection(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome = raceFirst(
-        { awaitReceiverEnd(transport) },
-        { awaitCancelRequest(transport) },
-        { awaitReconnectLimit(transport) },
-        { serveFiles(transport) },
-        { sendFromResume(transport) },
-    )
+    private suspend fun runOverConnection(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
+        val outcome = raceFirst(
+            { awaitReceiverEnd(transport) },
+            { awaitCancelRequest() },
+            { awaitReconnectLimit() },
+            { serveFiles(transport) },
+            { sendFromResume(transport) },
+        )
+
+        when (outcome) {
+            DeviceTransferSenderOutcome.Cancelled -> sendAbort(transport, DeviceTransferAbortReason.USER_CANCELLED)
+            DeviceTransferSenderOutcome.ReceiverNotAcking -> sendAbort(transport, DeviceTransferAbortReason.INTERNAL_ERROR)
+            DeviceTransferSenderOutcome.Completed, is DeviceTransferSenderOutcome.AbortedByReceiver -> Unit
+        }
+
+        return outcome
+    }
 
     private suspend fun awaitReceiverEnd(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
         return transport.subscribeControls()
@@ -108,16 +126,27 @@ class DeviceTransferSender(
                 is DeviceTransferSenderStep.Started -> {
                     val deviceKey = ourDeviceKeypairProvider.get().privateKey
                     transport.sendControl(DeviceTransferControl.SenderStarted(deviceKey, step.totalChanges))
+                    mutableProgress.value = DeviceTransferProgress.Syncing(appliedChanges = 0, totalChanges = step.totalChanges)
                 }
 
                 is DeviceTransferSenderStep.Update -> {
                     transport.sendSyncMessage(SyncMessage.Update(step.update))
                     awaitAck(transport, step.update.id, acks)
+                    addSentChanges(step.update.entities.itemCount())
                 }
             }
         }
 
+        markAllChangesSent()
         transport.sendControl(DeviceTransferControl.SenderCompleted)
+    }
+
+    private fun addSentChanges(count: Int) {
+        mutableProgress.update { progress -> progress?.copy(appliedChanges = progress.appliedChanges + count) }
+    }
+
+    private fun markAllChangesSent() {
+        mutableProgress.update { progress -> progress?.copy(appliedChanges = maxOf(progress.appliedChanges, progress.totalChanges)) }
     }
 
     private suspend fun awaitAck(transport: ReconnectableDataTransport, updateId: UInt, acks: ReceiveChannel<UInt>) {
@@ -154,21 +183,21 @@ class DeviceTransferSender(
         awaitCancellation()
     }
 
-    private suspend fun awaitCancelRequest(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
+    private suspend fun awaitCancelRequest(): DeviceTransferSenderOutcome {
         cancelRequest.await()
-        sendAbort(transport, DeviceTransferAbortReason.USER_CANCELLED)
         return DeviceTransferSenderOutcome.Cancelled
     }
 
-    private suspend fun awaitReconnectLimit(transport: ReconnectableDataTransport): DeviceTransferSenderOutcome {
+    private suspend fun awaitReconnectLimit(): DeviceTransferSenderOutcome {
         reconnectLimitReached.await()
-        sendAbort(transport, DeviceTransferAbortReason.INTERNAL_ERROR)
         return DeviceTransferSenderOutcome.ReceiverNotAcking
     }
 
     private suspend fun sendAbort(transport: ReconnectableDataTransport, reason: DeviceTransferAbortReason) {
-        withTimeoutOrNull(ABORT_SEND_TIMEOUT) { transport.sendControl(DeviceTransferControl.Abort(reason)) }
-            ?: Timber.w("DeviceTransferSender: abort $reason not sent within $ABORT_SEND_TIMEOUT")
+        withTimeoutOrNull(ABORT_SEND_TIMEOUT) {
+            transport.sendControl(DeviceTransferControl.Abort(reason))
+            transport.awaitSendBufferEmpty()
+        } ?: Timber.w("DeviceTransferSender: abort $reason not delivered within $ABORT_SEND_TIMEOUT")
     }
 
     private fun DeviceTransferControl.toSenderOutcome(): DeviceTransferSenderOutcome? = when (this) {

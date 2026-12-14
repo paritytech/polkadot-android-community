@@ -1,7 +1,9 @@
 plugins {
     id("polkadotapp.android.library")
+    id("polkadotapp.android.compose")
     id("polkadotapp.android.hilt")
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kotlin.parcelize)
 }
 
 android {
@@ -24,6 +26,9 @@ dependencies {
     implementation(project(":chains"))
 
     implementation(project(":common"))
+    implementation(project(":design"))
+
+    implementation(libs.androidx.fragment.ktx)
 
     testImplementation(project(":test-shared"))
 }

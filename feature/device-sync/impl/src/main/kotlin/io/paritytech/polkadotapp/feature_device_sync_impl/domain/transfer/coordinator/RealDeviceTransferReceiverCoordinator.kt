@@ -4,6 +4,7 @@ import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
@@ -12,6 +13,7 @@ import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceT
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestId
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestPublisher
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferState
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferProcessedRequestStorage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSession
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSessionFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.finalization.DeviceTransferFinalizer
@@ -19,6 +21,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protoc
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProtocolFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferReceiver
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferReceiverOutcome
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.toFailure
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.raceFirst
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.session.DeviceTransferRole
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.DataTransport
@@ -31,11 +34,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
+import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
@@ -47,10 +55,12 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
     private val sessionFactory: DeviceTransferSessionFactory,
     private val protocolFactory: DeviceTransferProtocolFactory,
     private val finalizer: DeviceTransferFinalizer,
+    private val processedRequestStorage: DeviceTransferProcessedRequestStorage,
     dispatchers: CoroutineDispatchers,
 ) : DeviceTransferReceiverCoordinator, CoroutineScope {
     private companion object {
         val ACTIVE_INSTALLATION_TIMEOUT = 30.seconds
+        val ACTIVATION_TIMEOUT = 30.seconds
     }
 
     override val coroutineContext = dispatchers.io + SupervisorJob()
@@ -92,6 +102,17 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
         }
     }
 
+    context(diagnostics: StalenessReportCollector)
+    override suspend fun activateWithoutTransfer(): Result<Unit> {
+        val requestId = publishedRequestId
+        cancel()
+        runJob?.join()
+        requestId?.let { processedRequestStorage.markProcessed(it) }
+
+        return withTimeoutOrNull(ACTIVATION_TIMEOUT) { activeInstallationManager.activateThisInstallation() }
+            ?: Result.failure(TimeoutException("This phone was not made active within $ACTIVATION_TIMEOUT"))
+    }
+
     private suspend fun receive(): DeviceTransferState {
         return try {
             transfer()
@@ -106,15 +127,29 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
 
     private suspend fun transfer(): Result<DeviceTransferState> {
         return awaitSenderInstallationId().flatMap { senderInstallationId ->
-            requestPublisher.publishRequest().flatMap { request ->
-                publishedRequestId = request.requestId
-                sessionFactory.create(request.requestId, DeviceTransferRole.RECEIVER, parentScope = this).flatMap { session ->
-                    runCancellableCatching {
-                        try {
-                            receiveOver(session, senderInstallationId, request.requestId)
-                        } finally {
-                            session.dispose()
-                        }
+            var result = receiveOverNewRequest(senderInstallationId)
+
+            while (result.getOrNull() == DeviceTransferState.Failed(DeviceTransferFailure.TIMED_OUT)) {
+                Timber.i("Device transfer: no connection over request $publishedRequestId, publishing a new one")
+                mutableState.update { state ->
+                    if (state == DeviceTransferState.WaitingForSender) state else DeviceTransferState.Reconnecting
+                }
+                result = receiveOverNewRequest(senderInstallationId)
+            }
+
+            result
+        }
+    }
+
+    private suspend fun receiveOverNewRequest(senderInstallationId: DataByteArray): Result<DeviceTransferState> {
+        return requestPublisher.publishRequest().flatMap { request ->
+            publishedRequestId = request.requestId
+            sessionFactory.create(request.requestId, DeviceTransferRole.RECEIVER, parentScope = this).flatMap { session ->
+                runCancellableCatching {
+                    try {
+                        receiveOver(session, senderInstallationId, request.requestId)
+                    } finally {
+                        session.dispose()
                     }
                 }
             }
@@ -144,6 +179,12 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
         val progressMirroring = launch {
             receiver.progress.filterNotNull().collect { progress -> mutableState.value = progress.toState() }
         }
+        val connectionWatching = launch {
+            transport.state
+                .map { it == DataTransportState.Open }
+                .distinctUntilChanged()
+                .collect { isOpen -> if (isOpen) markConnectionRestored() else markConnectionLost() }
+        }
 
         val failure = raceFirst(
             { receiver.run(transport).failure() },
@@ -159,12 +200,23 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
 
         peerWatching.cancel()
         progressMirroring.cancel()
+        connectionWatching.cancel()
         failure
+    }
+
+    private fun markConnectionLost() {
+        mutableState.update { state ->
+            if (state is DeviceTransferState.Syncing || state is DeviceTransferState.Files) DeviceTransferState.Reconnecting else state
+        }
+    }
+
+    private fun markConnectionRestored() {
+        mutableState.compareAndSet(DeviceTransferState.Reconnecting, DeviceTransferState.Connecting)
     }
 
     private fun DeviceTransferReceiverOutcome.failure(): DeviceTransferFailure? = when (this) {
         DeviceTransferReceiverOutcome.Completed -> null
-        is DeviceTransferReceiverOutcome.AbortedBySender -> DeviceTransferFailure.ABORTED
+        is DeviceTransferReceiverOutcome.AbortedBySender -> reason.toFailure()
         DeviceTransferReceiverOutcome.Cancelled -> DeviceTransferFailure.CANCELLED
     }
 

@@ -32,6 +32,7 @@ class RealActiveInstallationStateProvider @Inject constructor(
         DeviceTransferState.Idle, is DeviceTransferState.Failed -> false
         DeviceTransferState.WaitingForSender,
         DeviceTransferState.Connecting,
+        DeviceTransferState.Reconnecting,
         DeviceTransferState.Transferring,
         is DeviceTransferState.Syncing,
         is DeviceTransferState.Files,
