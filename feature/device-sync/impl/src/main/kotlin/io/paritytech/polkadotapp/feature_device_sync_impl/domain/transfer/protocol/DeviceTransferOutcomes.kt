@@ -29,6 +29,8 @@ sealed interface DeviceTransferReceiverOutcome {
     data class AbortedBySender(val reason: DeviceTransferAbortReason) : DeviceTransferReceiverOutcome
 
     data object Cancelled : DeviceTransferReceiverOutcome
+
+    data object ApplyFailed : DeviceTransferReceiverOutcome
 }
 
 sealed interface DeviceTransferProgress {

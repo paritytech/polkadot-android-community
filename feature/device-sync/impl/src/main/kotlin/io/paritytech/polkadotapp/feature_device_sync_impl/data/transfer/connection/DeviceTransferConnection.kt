@@ -4,6 +4,7 @@ import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.childScope
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestId
+import io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling.SyncOfferId
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.signaling.SyncPeerChannelSignaling
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.ReconnectableDataTransport
@@ -52,12 +53,16 @@ class DeviceTransferConnection(
     private val connection = MutableStateFlow<ConnectionState>(ConnectionState.Connecting(channel = null))
     private val channelToDrop = MutableStateFlow<PeerChannel?>(null)
 
+    @Volatile
+    private var lastPeerActivityAt = timeProvider.now()
+
     override val state: StateFlow<DataTransportState> = connection
         .map { it.toTransportState() }
         .stateIn(scope, SharingStarted.Eagerly, DataTransportState.Connecting)
 
     init {
         scope.launch { connectUntilClosed() }
+        scope.launch { signaling.observeIncomingEnvelopes().collect { lastPeerActivityAt = timeProvider.now() } }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,24 +106,23 @@ class DeviceTransferConnection(
     }
 
     private suspend fun connectUntilClosed() {
-        var disconnectedSince = timeProvider.now()
-
-        while (timeProvider.now() - disconnectedSince < DeviceTransferConstants.STATEMENT_LIFETIME) {
+        while (timeProvider.now() - lastPeerActivityAt < DeviceTransferConstants.STATEMENT_LIFETIME) {
             val wasOpen = runCancellableCatching { connectOnce() }
                 .onFailure { Timber.w(it, "Device transfer $requestId: connection attempt failed") }
                 .getOrDefault(false)
 
-            if (wasOpen) disconnectedSince = timeProvider.now()
+            if (wasOpen) lastPeerActivityAt = timeProvider.now()
 
             delay(RECONNECT_DELAY)
         }
 
-        Timber.w("Device transfer $requestId: no connection for ${DeviceTransferConstants.STATEMENT_LIFETIME}")
+        Timber.w("Device transfer $requestId: no connection and no statement from the peer for ${DeviceTransferConstants.STATEMENT_LIFETIME}")
         connection.value = ConnectionState.Closed
     }
 
     private suspend fun connectOnce(): Boolean {
-        signaling.activeOfferId()?.let(signaling::sendReconnected)
+        val offerIdAtStart = signaling.activeOfferId()
+        offerIdAtStart?.let(signaling::sendReconnected)
 
         val channel = peerChannelFactory.createSingleConnection(
             signaling = signaling,
@@ -131,10 +135,10 @@ class DeviceTransferConnection(
         channel.startConnection()
 
         return try {
-            val isOpened = withTimeoutOrNull(CONNECT_TIMEOUT) { channel.awaitOpenOrEnd() } ?: false
+            val isOpened = withTimeoutOrNull(CONNECT_TIMEOUT) { channel.awaitOpenOrEnd(offerIdAtStart) } ?: false
             if (isOpened) {
                 connection.value = ConnectionState.Open(channel)
-                channel.awaitEnd()
+                channel.awaitEnd(offerIdAtStart)
             }
             isOpened
         } finally {
@@ -143,20 +147,20 @@ class DeviceTransferConnection(
         }
     }
 
-    private suspend fun PeerChannel.awaitOpenOrEnd(): Boolean = raceFirst(
+    private suspend fun PeerChannel.awaitOpenOrEnd(offerIdAtStart: SyncOfferId?): Boolean = raceFirst(
         {
             dataTransport.awaitOpen()
             true
         },
         {
-            awaitEnd()
+            awaitEnd(offerIdAtStart)
             false
         },
     )
 
-    private suspend fun PeerChannel.awaitEnd() = raceFirst<Unit>(
+    private suspend fun PeerChannel.awaitEnd(offerIdAtStart: SyncOfferId?) = raceFirst<Unit>(
         { connectionState.first { it.isTerminal() } },
-        { signaling.awaitReconnectRequest() },
+        { signaling.awaitReconnectRequestIgnoring(staleOfferId = offerIdAtStart) },
         { channelToDrop.first { it === this } },
     )
 

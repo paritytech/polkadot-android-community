@@ -24,6 +24,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
@@ -40,6 +43,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class DeviceTransferReceiver(
     private val senderInstallationId: DataByteArray,
@@ -52,12 +56,14 @@ class DeviceTransferReceiver(
     private companion object {
         const val FILE_PEER_LOG_ID = "device-transfer-sender"
         val RESPONSE_TIMEOUT = 60.seconds
+        const val APPLY_ATTEMPTS_PER_CHECKPOINT = 3
     }
 
     private val cancelRequest = CompletableDeferred<Unit>()
     private val fileChannels = SyncFileChannelRegistry()
     private val applyingUpdate = MutableStateFlow(false)
     private val mutableProgress = MutableStateFlow<DeviceTransferProgress?>(null)
+    private val failedAppliesByCheckpoint = mutableMapOf<Instant?, Int>()
 
     val progress: StateFlow<DeviceTransferProgress?> = mutableProgress.asStateFlow()
 
@@ -94,9 +100,10 @@ class DeviceTransferReceiver(
         transport: ReconnectableDataTransport,
         senderStarted: CompletableDeferred<Unit>,
         senderMessageArrived: SendChannel<Unit>,
-    ): Nothing {
-        transport.subscribeSyncMessages().collect { message ->
-            if (message is SyncMessage.Update) {
+    ): DeviceTransferReceiverOutcome {
+        return transport.subscribeSyncMessages()
+            .filterIsInstance<SyncMessage.Update>()
+            .mapNotNull { message ->
                 senderStarted.await()
                 applyingUpdate.value = true
                 senderMessageArrived.trySend(Unit)
@@ -106,8 +113,7 @@ class DeviceTransferReceiver(
                     applyingUpdate.value = false
                 }
             }
-        }
-        awaitCancellation()
+            .first()
     }
 
     private suspend fun handleControls(
@@ -139,15 +145,44 @@ class DeviceTransferReceiver(
         return DeviceTransferReceiverOutcome.Completed
     }
 
-    private suspend fun apply(transport: ReconnectableDataTransport, update: SyncUpdate) {
+    private suspend fun apply(transport: ReconnectableDataTransport, update: SyncUpdate): DeviceTransferReceiverOutcome? {
         if (update.entities.isEmpty()) {
             closeRound(update)
         } else {
-            waitingPayments = waitingPayments + applier.apply(update, messagePlacement = SyncedMessagePlacement.SENDER_ORDER)
-            addAppliedChanges(update.entities.itemCount())
+            applier.applyUntilFirstFailure(update, messagePlacement = SyncedMessagePlacement.SENDER_ORDER).fold(
+                onSuccess = { newlyWaitingPayments ->
+                    waitingPayments = waitingPayments + newlyWaitingPayments
+                    addAppliedChanges(update.entities.itemCount())
+                },
+                onFailure = {
+                    currentCoroutineContext().ensureActive()
+                    return retryOrAbortFailedApply(transport)
+                },
+            )
         }
 
         transport.sendSyncMessage(SyncMessage.Ack(update.id))
+        return null
+    }
+
+    private suspend fun retryOrAbortFailedApply(transport: ReconnectableDataTransport): DeviceTransferReceiverOutcome {
+        val checkpoint = checkpointStorage.getCheckpoint(senderInstallationId)
+        val failedApplies = (failedAppliesByCheckpoint[checkpoint] ?: 0) + 1
+        failedAppliesByCheckpoint[checkpoint] = failedApplies
+
+        if (failedApplies < APPLY_ATTEMPTS_PER_CHECKPOINT) {
+            Timber.w("DeviceTransferReceiver: update not applied ($failedApplies of $APPLY_ATTEMPTS_PER_CHECKPOINT at $checkpoint), reconnecting to get it again")
+            transport.reconnect()
+            awaitCancellation()
+        }
+
+        Timber.e("DeviceTransferReceiver: update not applied $APPLY_ATTEMPTS_PER_CHECKPOINT times at $checkpoint, aborting")
+        withTimeoutOrNull(ABORT_SEND_TIMEOUT) {
+            transport.sendControl(DeviceTransferControl.Abort(DeviceTransferAbortReason.INTERNAL_ERROR))
+            transport.awaitSendBufferEmpty()
+        } ?: Timber.w("DeviceTransferReceiver: abort not delivered within $ABORT_SEND_TIMEOUT")
+
+        return DeviceTransferReceiverOutcome.ApplyFailed
     }
 
     private suspend fun closeRound(update: SyncUpdate) {

@@ -119,7 +119,6 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
                 .logFailure("Device transfer as receiver failed")
                 .getOrElse { DeviceTransferState.Failed(DeviceTransferFailure.FAILED) }
         } finally {
-            publishedRequestId = null
             activeReceiver = null
             activeTransport = null
         }
@@ -218,6 +217,7 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
         DeviceTransferReceiverOutcome.Completed -> null
         is DeviceTransferReceiverOutcome.AbortedBySender -> reason.toFailure()
         DeviceTransferReceiverOutcome.Cancelled -> DeviceTransferFailure.CANCELLED
+        DeviceTransferReceiverOutcome.ApplyFailed -> DeviceTransferFailure.ABORTED
     }
 
     private suspend fun finalize(requestId: DeviceTransferRequestId): DeviceTransferState {

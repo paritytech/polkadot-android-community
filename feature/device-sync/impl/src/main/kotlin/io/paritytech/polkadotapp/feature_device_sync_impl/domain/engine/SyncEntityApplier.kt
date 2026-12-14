@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine
 
+import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.AddContactUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase
@@ -8,6 +9,8 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatStateS
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.RemoveContactUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageStateSyncUseCase
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -26,40 +29,70 @@ class SyncEntityApplier @Inject constructor(
         val waitingPayments = mutableListOf<SettledPayment>()
 
         for (entity in update.entities) {
-            runCancellableCatching {
-                when (entity) {
-                    is SyncEntity.Devices -> Unit
-                    is SyncEntity.CoinsHandedOff -> coinageStateSyncUseCase.applyHandedOffCoins(entity.coins)
-                    is SyncEntity.CoinageMessagesStatusUpdated -> waitingPayments.addAll(applySettledPayments(entity.payments))
-                    is SyncEntity.ChatsAdded -> applyChatsAdded(entity)
-                    is SyncEntity.ChatsRemoved -> applyChatsRemoved(entity, removedAt = update.timePoint.toEpochMilliseconds())
-                    is SyncEntity.Messages -> applyMessages(entity, messagePlacement)
-                    is SyncEntity.ChatsBlocked -> applySyncedChatStateUseCase.applyBlockStates(entity.states)
-                    is SyncEntity.IncomingRequestsAdded -> applySyncedChatStateUseCase.applyIncomingRequests(entity.requests, messagePlacement)
-                    is SyncEntity.IncomingRequestsStatusUpdated -> applySyncedChatStateUseCase.applyIncomingRequestUpdates(entity.updates)
-                    is SyncEntity.OutgoingRequestsAdded -> applyOutgoingRequestsAdded(entity, messagePlacement)
-                    is SyncEntity.OutgoingRequestsStatusUpdated -> applySyncedChatStateUseCase.applyOutgoingRequestUpdates(
-                        updates = entity.updates,
-                        removedAt = update.timePoint.toEpochMilliseconds(),
-                    )
-                    is SyncEntity.ContactDevicesChanged -> applySyncedChatStateUseCase.applyContactDevices(entity.changes)
-                    is SyncEntity.ChatsSeenStateUpdated -> applySyncedChatStateUseCase.applySeenStates(entity.states)
-                }
-            }.onFailure { error ->
-                Timber.w(error, "SyncEntityApplier: failed to apply entity ${entity::class.simpleName} from update id=${update.id} — skipping")
+            val applied = when (entity) {
+                is SyncEntity.Messages -> applyMessagesSkippingFailures(entity, messagePlacement)
+                else -> applyEntity(entity, update, messagePlacement)
             }
+
+            applied
+                .onSuccess { waitingPayments += it }
+                .onFailure { error ->
+                    Timber.w(error, "SyncEntityApplier: failed to apply entity ${entity::class.simpleName} from update id=${update.id} — skipping")
+                }
         }
 
         return waitingPayments
+    }
+
+    suspend fun applyUntilFirstFailure(update: SyncUpdate, messagePlacement: SyncedMessagePlacement): Result<List<SettledPayment>> {
+        return update.entities.fold(Result.success(emptyList<SettledPayment>())) { applied, entity ->
+            applied.flatMap { waitingPayments ->
+                applyEntity(entity, update, messagePlacement)
+                    .map { waitingPayments + it }
+                    .onFailure { error ->
+                        Timber.w(error, "SyncEntityApplier: failed to apply entity ${entity::class.simpleName} from update id=${update.id}")
+                    }
+            }
+        }
     }
 
     suspend fun applySettledPayments(payments: List<SettledPayment>): List<SettledPayment> {
         return applySyncedChatStateUseCase.applySettledPayments(payments)
     }
 
-    private suspend fun applyChatsAdded(entity: SyncEntity.ChatsAdded) {
-        addContactUseCase.addAlreadyEstablishedContactsById(entity.contacts)
-            .onFailure { Timber.w(it, "SyncEntityApplier: failed to bootstrap ${entity.contacts.size} contacts") }
+    private suspend fun applyEntity(
+        entity: SyncEntity,
+        update: SyncUpdate,
+        messagePlacement: SyncedMessagePlacement,
+    ): Result<List<SettledPayment>> = when (entity) {
+        is SyncEntity.Devices -> Result.success(emptyList())
+        is SyncEntity.CoinsHandedOff -> applyWithoutWaitingPayments { coinageStateSyncUseCase.applyHandedOffCoins(entity.coins) }
+        is SyncEntity.CoinageMessagesStatusUpdated -> runCancellableCatching { applySettledPayments(entity.payments) }
+        is SyncEntity.ChatsAdded -> applyCatching { addContactUseCase.addAlreadyEstablishedContactsById(entity.contacts) }
+        is SyncEntity.ChatsRemoved -> applyWithoutWaitingPayments {
+            applyChatsRemoved(entity, removedAt = update.timePoint.toEpochMilliseconds())
+        }
+        is SyncEntity.Messages -> applyWithoutWaitingPayments {
+            entity.messages.forEach { message -> applyRemoteChatMessageUseCase.apply(message, messagePlacement) }
+        }
+        is SyncEntity.ChatsBlocked -> applyWithoutWaitingPayments { applySyncedChatStateUseCase.applyBlockStates(entity.states) }
+        is SyncEntity.IncomingRequestsAdded -> applyWithoutWaitingPayments {
+            applySyncedChatStateUseCase.applyIncomingRequests(entity.requests, messagePlacement)
+        }
+        is SyncEntity.IncomingRequestsStatusUpdated -> applyWithoutWaitingPayments {
+            applySyncedChatStateUseCase.applyIncomingRequestUpdates(entity.updates)
+        }
+        is SyncEntity.OutgoingRequestsAdded -> applyCatching {
+            applySyncedChatStateUseCase.applyOutgoingRequests(entity.requests, messagePlacement)
+        }
+        is SyncEntity.OutgoingRequestsStatusUpdated -> applyWithoutWaitingPayments {
+            applySyncedChatStateUseCase.applyOutgoingRequestUpdates(
+                updates = entity.updates,
+                removedAt = update.timePoint.toEpochMilliseconds(),
+            )
+        }
+        is SyncEntity.ContactDevicesChanged -> applyWithoutWaitingPayments { applySyncedChatStateUseCase.applyContactDevices(entity.changes) }
+        is SyncEntity.ChatsSeenStateUpdated -> applyWithoutWaitingPayments { applySyncedChatStateUseCase.applySeenStates(entity.states) }
     }
 
     private suspend fun applyChatsRemoved(entity: SyncEntity.ChatsRemoved, removedAt: Long) {
@@ -68,12 +101,10 @@ class SyncEntityApplier @Inject constructor(
         }
     }
 
-    private suspend fun applyOutgoingRequestsAdded(entity: SyncEntity.OutgoingRequestsAdded, messagePlacement: SyncedMessagePlacement) {
-        applySyncedChatStateUseCase.applyOutgoingRequests(entity.requests, messagePlacement)
-            .onFailure { Timber.w(it, "SyncEntityApplier: failed to apply ${entity.requests.size} outgoing requests") }
-    }
-
-    private suspend fun applyMessages(entity: SyncEntity.Messages, placement: SyncedMessagePlacement) {
+    private suspend fun applyMessagesSkippingFailures(
+        entity: SyncEntity.Messages,
+        placement: SyncedMessagePlacement,
+    ): Result<List<SettledPayment>> {
         entity.messages.forEach { message ->
             runCancellableCatching {
                 applyRemoteChatMessageUseCase.apply(message, placement)
@@ -81,5 +112,18 @@ class SyncEntityApplier @Inject constructor(
                 Timber.w(error, "SyncEntityApplier: failed to apply a message from ${message.peerAccountId} — skipping")
             }
         }
+
+        return Result.success(emptyList())
     }
+
+    private inline fun applyWithoutWaitingPayments(block: () -> Unit): Result<List<SettledPayment>> =
+        runCancellableCatching(block).withoutWaitingPayments()
+
+    private suspend fun applyCatching(block: suspend () -> Result<Unit>): Result<List<SettledPayment>> =
+        runCancellableCatching { block() }
+            .flatMap { it }
+            .onFailure { currentCoroutineContext().ensureActive() }
+            .withoutWaitingPayments()
+
+    private fun Result<Unit>.withoutWaitingPayments(): Result<List<SettledPayment>> = map { emptyList() }
 }
