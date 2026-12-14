@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
@@ -58,6 +59,7 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
 ) : DeviceTransferReceiverCoordinator, CoroutineScope {
     private companion object {
         val ACTIVE_INSTALLATION_TIMEOUT = 30.seconds
+        val ACTIVATION_TIMEOUT = 30.seconds
     }
 
     override val coroutineContext = dispatchers.io + SupervisorJob()
@@ -105,7 +107,8 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
         runJob?.join()
         requestId?.let { processedRequestStorage.markProcessed(it) }
 
-        return activeInstallationManager.activateThisInstallation()
+        return withTimeoutOrNull(ACTIVATION_TIMEOUT) { activeInstallationManager.activateThisInstallation() }
+            ?: Result.failure(TimeoutException("This phone was not made active within $ACTIVATION_TIMEOUT"))
     }
 
     private suspend fun receive(): DeviceTransferState {
