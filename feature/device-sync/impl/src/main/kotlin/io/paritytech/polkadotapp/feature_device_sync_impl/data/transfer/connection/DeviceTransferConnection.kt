@@ -86,6 +86,10 @@ class DeviceTransferConnection(
         awaitOpenChannel()
     }
 
+    override suspend fun awaitSendBufferEmpty() {
+        (connection.value as? ConnectionState.Open)?.channel?.dataTransport?.awaitSendBufferEmpty()
+    }
+
     override fun isOpen(): Boolean = connection.value is ConnectionState.Open
 
     override fun reconnect() {

@@ -6,4 +6,6 @@ interface DeviceTransferRouter : ReturnableRouter {
     fun openMain()
 
     fun openDeviceTransferReceiver()
+
+    fun openDeviceTransferSender(payload: DeviceTransferSenderPayload)
 }

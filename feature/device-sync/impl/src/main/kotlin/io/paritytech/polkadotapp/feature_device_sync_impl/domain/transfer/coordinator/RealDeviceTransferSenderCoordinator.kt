@@ -16,6 +16,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTr
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSession
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSessionFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProgress
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProtocolFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSender
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSenderOutcome
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -145,11 +147,14 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
     private suspend fun sendOver(session: DeviceTransferSession): DeviceTransferState = coroutineScope {
         val sender = protocolFactory.createSender().also { activeSender = it }
         val transport = session.connect().also { activeTransport = it }
+        val progressMirroring = launch {
+            sender.progress.filterNotNull().collect { progress -> mutableState.value = progress.toState() }
+        }
         val connectionWatching = launch {
             transport.state
                 .map { it == DataTransportState.Open }
                 .distinctUntilChanged()
-                .collect { isOpen -> if (isOpen) markConnectionOpen() else markConnectionLost() }
+                .collect { isOpen -> if (isOpen) markConnectionOpen(sender) else markConnectionLost() }
         }
 
         val state = raceFirst(
@@ -160,19 +165,28 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
             },
         )
 
+        progressMirroring.cancel()
         connectionWatching.cancel()
         state
     }
 
-    private fun markConnectionOpen() {
+    private fun markConnectionOpen(sender: DeviceTransferSender) {
         mutableState.update { state ->
-            if (state == DeviceTransferState.Connecting || state == DeviceTransferState.Reconnecting) DeviceTransferState.Transferring else state
+            if (state == DeviceTransferState.Connecting || state == DeviceTransferState.Reconnecting) {
+                sender.progress.value?.toState() ?: DeviceTransferState.Transferring
+            } else {
+                state
+            }
         }
     }
 
     private fun markConnectionLost() {
-        mutableState.compareAndSet(DeviceTransferState.Transferring, DeviceTransferState.Reconnecting)
+        mutableState.update { state ->
+            if (state == DeviceTransferState.Transferring || state is DeviceTransferState.Syncing) DeviceTransferState.Reconnecting else state
+        }
     }
+
+    private fun DeviceTransferProgress.Syncing.toState(): DeviceTransferState = DeviceTransferState.Syncing(appliedChanges, totalChanges)
 
     private suspend fun sendRejection(request: DeviceTransferRequest): Result<Unit> {
         return sessionFactory.create(request.requestId, DeviceTransferRole.SENDER, parentScope = this).flatMap { session ->

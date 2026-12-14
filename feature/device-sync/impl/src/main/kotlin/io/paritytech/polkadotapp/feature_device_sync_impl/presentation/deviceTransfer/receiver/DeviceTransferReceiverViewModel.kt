@@ -69,7 +69,7 @@ class DeviceTransferReceiverViewModel @Inject constructor(
         sheet,
         activation,
     ) { transferStep, installationStatus, isOldPhoneSilent, sheet, activation ->
-        val step = transferStep.withActivePhoneUnknown(installationStatus)
+        val step = transferStep.withInstallationStatus(installationStatus)
         val oldPhone = (installationStatus as? InstallationStatus.Inactive)?.activeInstallation
 
         DeviceTransferReceiverUiState(
@@ -188,9 +188,11 @@ class DeviceTransferReceiverViewModel @Inject constructor(
         DeviceTransferFailure.FAILED -> DeviceTransferReceiverStep.Failed
     }
 
-    private fun DeviceTransferReceiverStep.withActivePhoneUnknown(status: InstallationStatus): DeviceTransferReceiverStep {
-        val isActivePhoneUnknown = this == DeviceTransferReceiverStep.Start && status == InstallationStatus.Unreadable
-        return if (isActivePhoneUnknown) DeviceTransferReceiverStep.ActivePhoneUnknown else this
+    private fun DeviceTransferReceiverStep.withInstallationStatus(status: InstallationStatus): DeviceTransferReceiverStep {
+        val isReplacedAfterTransfer = this == DeviceTransferReceiverStep.Done && status != InstallationStatus.Active
+        val step = if (isReplacedAfterTransfer) DeviceTransferReceiverStep.Start else this
+        val isActivePhoneUnknown = step == DeviceTransferReceiverStep.Start && status == InstallationStatus.Unreadable
+        return if (isActivePhoneUnknown) DeviceTransferReceiverStep.ActivePhoneUnknown else step
     }
 
     private fun DeviceTransferReceiverStep.lastProgress(): DeviceTransferProgressModel? = when (this) {

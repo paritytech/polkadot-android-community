@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.disco
 
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
+import io.paritytech.polkadotapp.common.utils.combineToPair
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
@@ -14,8 +15,8 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.Received
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferConstants
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.DeviceTransferSeedProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.transformLatest
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.Instant
@@ -51,6 +53,7 @@ class RealDeviceTransferRequestListener @Inject constructor(
         processedRequestStorage.markProcessed(requestId)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observePendingRequestWhileActive(): Flow<DeviceTransferRequest?> = flow {
         val seed = seedProvider.get()
             .logFailure("Failed to derive the device transfer seed")
@@ -71,8 +74,13 @@ class RealDeviceTransferRequestListener @Inject constructor(
         val processedRequestIds = processedRequestStorage.observeProcessedRequestIds()
 
         emitAll(
-            combine(discoveredMessages, processedRequestIds) { discovered, processed ->
-                discovered.newestLiveRequest(timeProvider.now(), processed)
+            combineToPair(discoveredMessages, processedRequestIds).transformLatest { (discovered, processed) ->
+                do {
+                    val now = timeProvider.now()
+                    val offered = discovered.newestLiveRequest(now, processed)
+                    emit(offered?.request)
+                    offered?.let { delay(it.withdrawalTime - now) }
+                } while (offered != null)
             }
         )
     }
@@ -97,12 +105,11 @@ class RealDeviceTransferRequestListener @Inject constructor(
             return DiscoveredMessages(requests, cancellations)
         }
 
-        fun newestLiveRequest(now: Instant, processed: Set<DeviceTransferRequestId>): DeviceTransferRequest? {
+        fun newestLiveRequest(now: Instant, processed: Set<DeviceTransferRequestId>): ReceivedRequest? {
             return requests.values
                 .filter { it.isLive(now) && !isCancelled(it.request.requestId, now) }
-                .map { it.request }
-                .filter { it.requestId !in processed }
-                .maxByOrNull { it.createdAt }
+                .filter { it.request.requestId !in processed }
+                .maxByOrNull { it.request.createdAt }
         }
 
         private fun isCancelled(requestId: DeviceTransferRequestId, now: Instant): Boolean {
@@ -113,10 +120,10 @@ class RealDeviceTransferRequestListener @Inject constructor(
 
     private class ReceivedRequest(
         val request: DeviceTransferRequest,
-        val expiresAt: Instant,
+        expiresAt: Instant,
     ) {
-        fun isLive(now: Instant): Boolean {
-            return expiresAt > now && now <= request.createdAt + DeviceTransferConstants.STATEMENT_LIFETIME
-        }
+        val withdrawalTime: Instant = minOf(expiresAt, request.createdAt + DeviceTransferConstants.STATEMENT_LIFETIME)
+
+        fun isLive(now: Instant): Boolean = now < withdrawalTime
     }
 }
