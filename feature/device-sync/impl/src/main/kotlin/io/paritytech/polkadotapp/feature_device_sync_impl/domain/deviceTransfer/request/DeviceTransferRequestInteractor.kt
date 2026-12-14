@@ -19,7 +19,7 @@ class DeviceTransferRequestInteractor @Inject constructor(
         return pendingCoinageActivityCounter.count()
             .logFailure("Device transfer: failed to count pending coinage activity")
             .map { !it.isEmpty }
-            .getOrDefault(false)
+            .getOrDefault(true)
     }
 
     fun confirm(request: DeviceTransferRequest) {
