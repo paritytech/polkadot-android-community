@@ -11,6 +11,7 @@ import io.paritytech.polkadotapp.common.utils.FeatureOption
 import io.paritytech.polkadotapp.common.utils.isEnabled
 import io.paritytech.polkadotapp.feature_chats_api.domain.extension.ExternalExtensionProvider
 import io.paritytech.polkadotapp.feature_chats_api.domain.search.ChatSearchResultProvider
+import io.paritytech.polkadotapp.feature_device_sync_api.di.ActiveInstallationOnly
 import io.paritytech.polkadotapp.feature_dotns_api.presentation.DotNsServingHostResolver
 import io.paritytech.polkadotapp.feature_products_api.domain.FundingDomainProvider
 import io.paritytech.polkadotapp.feature_products_api.domain.ProductAccountIdProvider
@@ -194,10 +195,12 @@ internal interface ProductsModule {
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindProductWorkerInitializer(impl: ProductWorkerInitializer): AppInitializer
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindTopUpResumeInitializer(impl: TopUpResumeInitializer): AppInitializer
 
     @Binds

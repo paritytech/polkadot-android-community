@@ -25,7 +25,7 @@ interface ProductOperationService {
     /** Idempotent: an unknown or already-ended id is a successful no-op. */
     suspend fun end(productId: ProductId, id: OperationId): Result<Unit>
 
-    /** Re-acquires the worker for every operation left open by a previous run. Called once at startup. */
+    /** Re-acquires the worker for every operation left open by a previous run. */
     suspend fun resumeOpenOperations()
 }
 

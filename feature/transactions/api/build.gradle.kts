@@ -17,5 +17,4 @@ dependencies {
     api(project(":feature:account:api"))
 
     implementation(libs.hilt.android)
-    implementation(libs.androidx.work.runtime)
 }

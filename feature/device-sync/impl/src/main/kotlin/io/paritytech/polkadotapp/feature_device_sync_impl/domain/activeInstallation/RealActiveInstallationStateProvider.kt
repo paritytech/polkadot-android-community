@@ -2,12 +2,12 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.activeInstalla
 
 import dagger.Lazy
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationState
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.isNotThisInstallation
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferSenderCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferState
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationState
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
