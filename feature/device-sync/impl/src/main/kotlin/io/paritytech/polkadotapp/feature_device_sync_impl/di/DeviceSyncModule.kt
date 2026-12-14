@@ -10,6 +10,7 @@ import io.paritytech.polkadotapp.common.presentation.AppInitializer
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.DeviceSyncCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFileFetcher
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferReceiverCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestListener
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestPublisher
@@ -42,8 +43,8 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.coordi
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.discovery.RealDeviceTransferRequestListener
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.discovery.RealDeviceTransferRequestPublisher
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.initialization.ActiveInstallationInitializer
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.initialization.ActiveInstallationOnlyInitializers
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.initialization.DeviceSyncInitializer
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -103,6 +104,10 @@ internal interface DeviceSyncModule {
     @Binds
     @IntoSet
     fun bindActiveInstallationInitializer(impl: ActiveInstallationInitializer): AppInitializer
+
+    @Binds
+    @IntoSet
+    fun bindActiveInstallationOnlyInitializers(impl: ActiveInstallationOnlyInitializers): AppInitializer
 
     companion object {
         @Provides

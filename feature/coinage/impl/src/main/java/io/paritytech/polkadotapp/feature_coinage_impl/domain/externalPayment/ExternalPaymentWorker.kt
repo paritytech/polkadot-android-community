@@ -24,10 +24,10 @@ import io.paritytech.polkadotapp.common.data.worker.stateMachine.executeUntilPos
 import io.paritytech.polkadotapp.common.data.worker.stateMachine.toWorkerResult
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.coinageLogD
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.externalPayment.repository.ExternalPaymentRepository
+import io.paritytech.polkadotapp.feature_device_sync_api.data.worker.runWorkOnThisInstallation
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_tokens_api.di.DigitalDollarChainAssetProvider
 import io.paritytech.polkadotapp.feature_tokens_api.domain.ChainAssetProvider
-import io.paritytech.polkadotapp.feature_transactions.api.data.worker.runWorkOnThisInstallation
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 import java.util.concurrent.TimeUnit
 import io.paritytech.polkadotapp.common.R as RCommon
 

@@ -43,6 +43,7 @@ fun DeviceTransferSenderScreen(contract: DeviceTransferSenderContract) {
             confirmText = stringResource(RCommon.string.device_transfer_receiver_action_cancel_transfer),
             dismissText = stringResource(RCommon.string.device_transfer_cancel_keep),
             isConfirming = false,
+            stallReport = {},
             onConfirm = contract::onCancelTransferConfirmed,
             onDismiss = contract::onCancelConfirmationDismissed,
         )

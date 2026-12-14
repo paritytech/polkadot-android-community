@@ -29,6 +29,10 @@ class InstallationStatusStorage @Inject constructor(
         }
     }
 
+    fun clear() {
+        preferences.removeField(KEY_STATUS)
+    }
+
     private fun saveInactive(activeInstallation: ActiveInstallation) {
         preferences.edit {
             putString(KEY_STATUS, STATUS_INACTIVE)

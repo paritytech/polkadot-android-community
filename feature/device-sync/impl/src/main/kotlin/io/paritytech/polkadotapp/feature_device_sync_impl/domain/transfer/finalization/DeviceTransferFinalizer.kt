@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.finalization
 
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestId
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferCheckpointStorage
@@ -14,7 +15,7 @@ class DeviceTransferFinalizer @Inject constructor(
     suspend fun finalize(ownRequestId: DeviceTransferRequestId): Result<Unit> {
         processedRequestStorage.markProcessed(ownRequestId)
 
-        return activeInstallationManager.activateThisInstallation()
+        return with(StalenessReportCollector.NoOp) { activeInstallationManager.activateThisInstallation() }
             .onSuccess { checkpointStorage.clear() }
     }
 }

@@ -35,11 +35,11 @@ import io.paritytech.polkadotapp.feature_chats_impl.utils.ChatMessageMappingHelp
 import io.paritytech.polkadotapp.feature_chats_impl.utils.emojiRes
 import io.paritytech.polkadotapp.feature_chats_impl.utils.nameRes
 import io.paritytech.polkadotapp.feature_chats_impl.utils.toAttachmentType
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationState
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementRequestDecoder
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.formatter.TokenAmountFormatter
 import io.paritytech.polkadotapp.feature_tokens_api.presentation.model.RoundPrecision
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationState
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.tools_push_notifications_api.PushNotificationHandler
 import kotlinx.coroutines.flow.first
 import timber.log.Timber

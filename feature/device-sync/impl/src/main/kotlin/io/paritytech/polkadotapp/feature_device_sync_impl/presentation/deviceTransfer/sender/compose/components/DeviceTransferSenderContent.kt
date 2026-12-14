@@ -10,7 +10,6 @@ import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonS
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.AlertOutlined
-import io.paritytech.polkadotapp.design.components.icon.vectors.WiFiOff
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferDeviceCard
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferDoneRow
@@ -19,6 +18,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTra
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferScreenLayout
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferStatusIcon
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferWaitingRow
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.icons.WiFiOff
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferPhoneModel
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.models.DeviceTransferSenderScreen
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.models.DeviceTransferSenderUiState
@@ -62,7 +62,7 @@ fun DeviceTransferSenderContent(
 private fun SenderHeader(screen: DeviceTransferSenderScreen) {
     when (screen) {
         is DeviceTransferSenderScreen.Reconnecting ->
-            DeviceTransferStatusIcon(imageVector = NovaIcons.WiFiOff, tint = PolkadotTheme.colors.fg.warning)
+            DeviceTransferStatusIcon(imageVector = WiFiOff, tint = PolkadotTheme.colors.fg.warning)
 
         DeviceTransferSenderScreen.CancelledOnNewPhone ->
             DeviceTransferStatusIcon(imageVector = NovaIcons.AlertOutlined, tint = PolkadotTheme.colors.fg.warning)

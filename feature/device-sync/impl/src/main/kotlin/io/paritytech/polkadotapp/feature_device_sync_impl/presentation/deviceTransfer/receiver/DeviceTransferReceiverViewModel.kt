@@ -3,16 +3,18 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReport
+import io.paritytech.polkadotapp.common.utils.progressStallReport.launchWithDiagnostics
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferFailure
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferState
+import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferRouter
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.deviceTransfer.receiver.DeviceTransferReceiverInteractor
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.DeviceTransferRouter
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferActivationState
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferPhoneModel
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferProgressModel
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferReceiverScreen
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferReceiverSheet
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferReceiverStep
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferReceiverUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -25,7 +27,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,18 +39,20 @@ class DeviceTransferReceiverViewModel @Inject constructor(
         val OLD_PHONE_ANSWER_DELAY = 5.seconds
     }
 
+    override val stalenessReport = StalenessReport(this)
+
     private val sheet = MutableStateFlow<DeviceTransferReceiverSheet?>(null)
     private val activation = MutableStateFlow(DeviceTransferActivationState.IDLE)
 
-    private val screen: StateFlow<DeviceTransferReceiverScreen> = interactor.observeTransferState()
-        .scan<DeviceTransferState, DeviceTransferReceiverScreen>(DeviceTransferReceiverScreen.Start) { previous, transferState ->
-            transferState.toScreen(previous)
+    private val step: StateFlow<DeviceTransferReceiverStep> = interactor.observeTransferState()
+        .scan<DeviceTransferState, DeviceTransferReceiverStep>(DeviceTransferReceiverStep.Start) { previous, transferState ->
+            transferState.toStep(previous)
         }
-        .stateIn(this, SharingStarted.Eagerly, DeviceTransferReceiverScreen.Start)
+        .stateIn(this, SharingStarted.Eagerly, DeviceTransferReceiverStep.Start)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val isOldPhoneSilent = screen
-        .map { it == DeviceTransferReceiverScreen.Waiting }
+    private val isOldPhoneSilent = step
+        .map { it == DeviceTransferReceiverStep.Waiting }
         .distinctUntilChanged()
         .transformLatest { isWaiting ->
             emit(false)
@@ -60,19 +63,19 @@ class DeviceTransferReceiverViewModel @Inject constructor(
         }
 
     override val state: StateFlow<DeviceTransferReceiverUiState> = combine(
-        screen,
+        step,
         interactor.observeInstallationStatus(),
         isOldPhoneSilent,
         sheet,
         activation,
-    ) { transferScreen, installationStatus, isOldPhoneSilent, sheet, activation ->
-        val screen = transferScreen.withInstallationStatus(installationStatus)
+    ) { transferStep, installationStatus, isOldPhoneSilent, sheet, activation ->
+        val step = transferStep.withInstallationStatus(installationStatus)
         val oldPhone = (installationStatus as? InstallationStatus.Inactive)?.activeInstallation
 
         DeviceTransferReceiverUiState(
-            screen = screen,
+            step = step,
             oldPhone = oldPhone?.let { DeviceTransferPhoneModel(model = it.deviceModel, operatingSystem = it.operatingSystem) },
-            offersActivation = screen.offersActivation() || (screen == DeviceTransferReceiverScreen.Waiting && isOldPhoneSilent),
+            offersActivation = step.offersActivation() || (step == DeviceTransferReceiverStep.Waiting && isOldPhoneSilent),
             sheet = sheet,
             activation = activation,
         )
@@ -80,7 +83,7 @@ class DeviceTransferReceiverViewModel @Inject constructor(
         this,
         SharingStarted.Eagerly,
         DeviceTransferReceiverUiState(
-            screen = DeviceTransferReceiverScreen.Start,
+            step = DeviceTransferReceiverStep.Start,
             oldPhone = null,
             offersActivation = false,
             sheet = null,
@@ -93,7 +96,7 @@ class DeviceTransferReceiverViewModel @Inject constructor(
     }
 
     override fun onCancelClick() {
-        if (state.value.screen.isTransferring()) {
+        if (state.value.step.isTransferring()) {
             sheet.value = DeviceTransferReceiverSheet.CANCEL_TRANSFER
         } else {
             interactor.cancelTransfer()
@@ -102,7 +105,7 @@ class DeviceTransferReceiverViewModel @Inject constructor(
 
     override fun onCancelTransferConfirmed() {
         sheet.value = null
-        if (state.value.screen.isTransferring()) interactor.cancelTransfer()
+        if (state.value.step.isTransferring()) interactor.cancelTransfer()
     }
 
     override fun onNoAccessClick() {
@@ -117,7 +120,7 @@ class DeviceTransferReceiverViewModel @Inject constructor(
         if (activation.value == DeviceTransferActivationState.IN_PROGRESS || !state.value.offersActivation) return
 
         activation.value = DeviceTransferActivationState.IN_PROGRESS
-        launch {
+        launchWithDiagnostics(stalenessReport) {
             interactor.activateWithoutTransfer()
                 .logFailure("Device transfer: activation without a transfer failed")
                 .onSuccess { router.openMain() }
@@ -141,72 +144,72 @@ class DeviceTransferReceiverViewModel @Inject constructor(
     }
 
     override fun onBackClick() {
-        when (state.value.screen) {
-            DeviceTransferReceiverScreen.Waiting,
-            DeviceTransferReceiverScreen.Connecting,
-            is DeviceTransferReceiverScreen.Transferring,
-            is DeviceTransferReceiverScreen.Reconnecting -> onCancelClick()
+        when (state.value.step) {
+            DeviceTransferReceiverStep.Waiting,
+            DeviceTransferReceiverStep.Connecting,
+            is DeviceTransferReceiverStep.Transferring,
+            is DeviceTransferReceiverStep.Reconnecting -> onCancelClick()
 
             else -> router.back()
         }
     }
 
-    private fun DeviceTransferState.toScreen(previous: DeviceTransferReceiverScreen): DeviceTransferReceiverScreen = when (this) {
-        DeviceTransferState.Idle -> DeviceTransferReceiverScreen.Start
-        DeviceTransferState.WaitingForSender -> DeviceTransferReceiverScreen.Waiting
+    private fun DeviceTransferState.toStep(previous: DeviceTransferReceiverStep): DeviceTransferReceiverStep = when (this) {
+        DeviceTransferState.Idle -> DeviceTransferReceiverStep.Start
+        DeviceTransferState.WaitingForSender -> DeviceTransferReceiverStep.Waiting
         DeviceTransferState.Connecting,
-        DeviceTransferState.Transferring -> DeviceTransferReceiverScreen.Connecting
+        DeviceTransferState.Transferring -> DeviceTransferReceiverStep.Connecting
 
-        DeviceTransferState.Reconnecting -> DeviceTransferReceiverScreen.Reconnecting(previous.lastProgress())
-        is DeviceTransferState.Syncing -> DeviceTransferReceiverScreen.Transferring(
+        DeviceTransferState.Reconnecting -> DeviceTransferReceiverStep.Reconnecting(previous.lastProgress())
+        is DeviceTransferState.Syncing -> DeviceTransferReceiverStep.Transferring(
             DeviceTransferProgressModel.Data(fraction(appliedChanges.toLong(), totalChanges.toLong())),
         )
 
-        is DeviceTransferState.Files -> DeviceTransferReceiverScreen.Transferring(
+        is DeviceTransferState.Files -> DeviceTransferReceiverStep.Transferring(
             DeviceTransferProgressModel.Files(
                 fraction = fraction(receivedBytes.inWholeBytes, totalBytes.inWholeBytes),
-                receivedBytes = receivedBytes.inWholeBytes,
-                totalBytes = totalBytes.inWholeBytes,
+                received = receivedBytes,
+                total = totalBytes,
             ),
         )
 
-        DeviceTransferState.Finalizing -> DeviceTransferReceiverScreen.Finishing
-        DeviceTransferState.Completed -> DeviceTransferReceiverScreen.Done
-        is DeviceTransferState.Failed -> reason.toScreen()
+        DeviceTransferState.Finalizing -> DeviceTransferReceiverStep.Finishing
+        DeviceTransferState.Completed -> DeviceTransferReceiverStep.Done
+        is DeviceTransferState.Failed -> reason.toStep()
     }
 
-    private fun DeviceTransferFailure.toScreen(): DeviceTransferReceiverScreen = when (this) {
-        DeviceTransferFailure.CANCELLED -> DeviceTransferReceiverScreen.Start
-        DeviceTransferFailure.REJECTED -> DeviceTransferReceiverScreen.Declined
-        DeviceTransferFailure.CANCELLED_BY_PEER -> DeviceTransferReceiverScreen.CancelledOnOldPhone
+    private fun DeviceTransferFailure.toStep(): DeviceTransferReceiverStep = when (this) {
+        DeviceTransferFailure.CANCELLED -> DeviceTransferReceiverStep.Start
+        DeviceTransferFailure.REJECTED -> DeviceTransferReceiverStep.Declined
+        DeviceTransferFailure.CANCELLED_BY_PEER -> DeviceTransferReceiverStep.CancelledOnOldPhone
         DeviceTransferFailure.EXPIRED,
         DeviceTransferFailure.ABORTED,
         DeviceTransferFailure.TIMED_OUT,
-        DeviceTransferFailure.FAILED -> DeviceTransferReceiverScreen.Failed
+        DeviceTransferFailure.FAILED -> DeviceTransferReceiverStep.Failed
     }
 
-    private fun DeviceTransferReceiverScreen.withInstallationStatus(status: InstallationStatus): DeviceTransferReceiverScreen {
-        val isReplacedAfterTransfer = this == DeviceTransferReceiverScreen.Done && status != InstallationStatus.Active
-        val screen = if (isReplacedAfterTransfer) DeviceTransferReceiverScreen.Start else this
-        val isActivePhoneUnknown = screen == DeviceTransferReceiverScreen.Start && status == InstallationStatus.Unreadable
-        return if (isActivePhoneUnknown) DeviceTransferReceiverScreen.ActivePhoneUnknown else screen
+    private fun DeviceTransferReceiverStep.withInstallationStatus(status: InstallationStatus): DeviceTransferReceiverStep {
+        val isReplacedAfterTransfer = this == DeviceTransferReceiverStep.Done && status != InstallationStatus.Active
+        val step = if (isReplacedAfterTransfer) DeviceTransferReceiverStep.Start else this
+        val isActivePhoneUnknown = step == DeviceTransferReceiverStep.Start && status == InstallationStatus.Unreadable
+        return if (isActivePhoneUnknown) DeviceTransferReceiverStep.ActivePhoneUnknown else step
     }
 
-    private fun DeviceTransferReceiverScreen.lastProgress(): DeviceTransferProgressModel? = when (this) {
-        is DeviceTransferReceiverScreen.Transferring -> progress
-        is DeviceTransferReceiverScreen.Reconnecting -> lastProgress
+    private fun DeviceTransferReceiverStep.lastProgress(): DeviceTransferProgressModel? = when (this) {
+        is DeviceTransferReceiverStep.Transferring -> progress
+        is DeviceTransferReceiverStep.Reconnecting -> lastProgress
         else -> null
     }
 
-    private fun DeviceTransferReceiverScreen.isTransferring(): Boolean {
-        return this is DeviceTransferReceiverScreen.Transferring || this is DeviceTransferReceiverScreen.Reconnecting
+    private fun DeviceTransferReceiverStep.isTransferring(): Boolean {
+        return this is DeviceTransferReceiverStep.Transferring || this is DeviceTransferReceiverStep.Reconnecting
     }
 
-    private fun DeviceTransferReceiverScreen.offersActivation(): Boolean {
-        return this == DeviceTransferReceiverScreen.ActivePhoneUnknown ||
-            this == DeviceTransferReceiverScreen.Declined ||
-            this == DeviceTransferReceiverScreen.CancelledOnOldPhone ||
-            this == DeviceTransferReceiverScreen.Failed
+    private fun DeviceTransferReceiverStep.offersActivation(): Boolean {
+        return this == DeviceTransferReceiverStep.ActivePhoneUnknown ||
+            this == DeviceTransferReceiverStep.Declined ||
+            this == DeviceTransferReceiverStep.CancelledOnOldPhone ||
+            this == DeviceTransferReceiverStep.Failed
     }
 
     private fun fraction(part: Long, whole: Long): Float {

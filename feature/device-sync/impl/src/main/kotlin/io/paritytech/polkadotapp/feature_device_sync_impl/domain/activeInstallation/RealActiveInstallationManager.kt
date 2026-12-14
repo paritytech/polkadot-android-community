@@ -6,6 +6,8 @@ import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.exponentialRetryDelay
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
+import io.paritytech.polkadotapp.common.utils.progressStallReport.markRegion
 import io.paritytech.polkadotapp.common.utils.retryUntilSuccess
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_coinage_api.data.installation.CoinageCurrentInstallationRepository
@@ -33,6 +35,7 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import io.paritytech.polkadotapp.common.R as RCommon
 
 @Singleton
 class RealActiveInstallationManager @Inject constructor(
@@ -54,8 +57,15 @@ class RealActiveInstallationManager @Inject constructor(
     private var latestRecord: ActiveInstallation? = null
     private var hasUnreadableRecord = false
 
+    context(diagnostics: StalenessReportCollector)
     override suspend fun activateThisInstallation(): Result<Unit> = withContext(dispatchers.io) {
-        getTrackingContext().flatMap { context -> publishOwnRecordWithRetries(context) }
+        diagnostics.markRegion(RCommon.string.device_transfer_stall_activating) {
+            getTrackingContext().flatMap { context -> publishOwnRecordWithRetries(context) }
+        }
+    }
+
+    override fun clearSavedStatus() {
+        statusStorage.clear()
     }
 
     override suspend fun followActiveInstallation() {

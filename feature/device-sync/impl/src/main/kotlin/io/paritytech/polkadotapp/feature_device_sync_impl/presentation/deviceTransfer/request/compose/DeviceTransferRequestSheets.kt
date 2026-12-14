@@ -59,6 +59,7 @@ fun DeviceTransferRequestSheets(contract: DeviceTransferRequestContract) {
             confirmText = stringResource(RCommon.string.device_transfer_pending_action_anyway),
             dismissText = stringResource(RCommon.string.device_transfer_request_action_decline),
             isConfirming = false,
+            stallReport = {},
             onConfirm = contract::onTransferAnywayClick,
             onDismiss = contract::onDeclineClick,
         )

@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_transactions.api.domain.durable
+package io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope

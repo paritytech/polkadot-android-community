@@ -51,7 +51,6 @@ fun DeviceTransferDeviceCard(
                     DeviceTransferPhoneGlyph(
                         width = 22.dp,
                         height = 40.dp,
-                        lineWidth = 1.2.dp,
                         color = PolkadotTheme.colors.fg.primary,
                     )
                 }

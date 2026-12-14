@@ -7,6 +7,7 @@ import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.isNotThisInstallation
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferFailure
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequest
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferSenderCoordinator
@@ -41,7 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Singleton
 class RealDeviceTransferSenderCoordinator @Inject constructor(
@@ -52,10 +53,6 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
     private val activeInstallationManager: ActiveInstallationManager,
     dispatchers: CoroutineDispatchers,
 ) : DeviceTransferSenderCoordinator, CoroutineScope {
-    private companion object {
-        val TAKEOVER_TIMEOUT = 15.minutes
-    }
-
     override val coroutineContext = dispatchers.io + SupervisorJob()
 
     private val mutableState = MutableStateFlow<DeviceTransferState>(DeviceTransferState.Idle)
@@ -84,10 +81,8 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
 
         mutableState.value = DeviceTransferState.Connecting
         runJob = launch {
-            mutableState.value = send(request)
-            if (mutableState.value == DeviceTransferState.Completed) {
-                handOverJob = this@RealDeviceTransferSenderCoordinator.launch { endHandOver() }
-            }
+            val finalState = send(request)
+            if (finalState == DeviceTransferState.Completed) startHandOver() else mutableState.value = finalState
         }.apply {
             invokeOnCompletion { cause ->
                 if (cause is CancellationException) mutableState.value = DeviceTransferState.Failed(DeviceTransferFailure.CANCELLED)
@@ -109,11 +104,17 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
         if (activeTransport?.isOpen() == true) activeSender?.cancel() else job.cancel()
     }
 
+    private fun startHandOver() {
+        activeInstallationManager.clearSavedStatus()
+        mutableState.value = DeviceTransferState.Completed
+        handOverJob = launch { endHandOver() }
+    }
+
     private suspend fun endHandOver() {
-        val takenOver = withTimeoutOrNull(TAKEOVER_TIMEOUT) {
-            activeInstallationManager.status.first { it != InstallationStatus.Active && it != InstallationStatus.Unknown }
+        val handedOver = withTimeoutOrNull(HAND_OVER_TIMEOUT) {
+            activeInstallationManager.status.first { it.isNotThisInstallation }
         }
-        if (takenOver != null) activeInstallationManager.status.first { it == InstallationStatus.Active }
+        if (handedOver != null) activeInstallationManager.status.first { it == InstallationStatus.Active }
 
         mutableState.compareAndSet(DeviceTransferState.Completed, DeviceTransferState.Idle)
     }
@@ -206,5 +207,9 @@ class RealDeviceTransferSenderCoordinator @Inject constructor(
 
     private fun DeviceTransferRequest.isFresh(): Boolean {
         return timeProvider.now() <= createdAt + DeviceTransferConstants.STATEMENT_LIFETIME
+    }
+
+    private companion object {
+        val HAND_OVER_TIMEOUT = 120.seconds
     }
 }

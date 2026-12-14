@@ -4,6 +4,7 @@ import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
@@ -101,6 +102,7 @@ class RealDeviceTransferReceiverCoordinator @Inject constructor(
         }
     }
 
+    context(diagnostics: StalenessReportCollector)
     override suspend fun activateWithoutTransfer(): Result<Unit> {
         val requestId = publishedRequestId
         cancel()

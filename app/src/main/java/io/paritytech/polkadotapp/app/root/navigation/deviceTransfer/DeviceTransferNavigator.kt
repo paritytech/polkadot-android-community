@@ -4,8 +4,8 @@ import io.paritytech.polkadotapp.app.R
 import io.paritytech.polkadotapp.app.root.navigation.BaseNavigator
 import io.paritytech.polkadotapp.app.root.navigation.NavigationHolder
 import io.paritytech.polkadotapp.common.utils.toPayloadBundle
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.DeviceTransferRouter
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.DeviceTransferSenderPayload
+import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferRouter
+import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferSenderPayload
 import javax.inject.Inject
 
 class DeviceTransferNavigator @Inject constructor(

@@ -88,6 +88,7 @@ fun DeviceTransferConfirmationSheetContent(
     confirmText: String,
     dismissText: String,
     isConfirming: Boolean,
+    stallReport: @Composable () -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -127,6 +128,7 @@ fun DeviceTransferConfirmationSheetContent(
         }
         VerticalSpacer { large }
         Column(verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.mediumIncreased)) {
+            stallReport()
             PolkadotTextButton(
                 modifier = Modifier.fillMaxWidth(),
                 text = confirmText,
@@ -172,6 +174,7 @@ private fun DeviceTransferConfirmationSheetContentPreview() {
             confirmText = "Activate this phone",
             dismissText = "Cancel",
             isConfirming = false,
+            stallReport = {},
             onConfirm = {},
             onDismiss = {},
         )

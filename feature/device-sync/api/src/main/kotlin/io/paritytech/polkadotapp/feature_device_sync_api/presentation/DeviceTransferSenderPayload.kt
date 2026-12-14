@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender
+package io.paritytech.polkadotapp.feature_device_sync_api.presentation
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize

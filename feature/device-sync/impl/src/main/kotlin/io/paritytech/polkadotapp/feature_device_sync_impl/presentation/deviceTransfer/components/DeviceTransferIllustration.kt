@@ -1,12 +1,8 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,8 +14,8 @@ import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.ArrowRight
-import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.icons.PhoneOutline
 
 private const val OLD_PHONE_ALPHA = 0.4f
 private const val CHEVRON_COUNT = 3
@@ -33,7 +29,6 @@ fun DeviceTransferIllustration() {
         DeviceTransferPhoneGlyph(
             width = 56.dp,
             height = 100.dp,
-            lineWidth = 3.dp,
             color = PolkadotTheme.colors.fg.primary.copy(alpha = OLD_PHONE_ALPHA),
         )
 
@@ -50,7 +45,6 @@ fun DeviceTransferIllustration() {
         DeviceTransferPhoneGlyph(
             width = 56.dp,
             height = 100.dp,
-            lineWidth = 3.dp,
             color = PolkadotTheme.colors.fg.primary,
         )
     }
@@ -60,26 +54,13 @@ fun DeviceTransferIllustration() {
 fun DeviceTransferPhoneGlyph(
     width: Dp,
     height: Dp,
-    lineWidth: Dp,
     color: Color,
 ) {
-    PolkadotSurface(
+    NovaIcon(
         modifier = Modifier.size(width = width, height = height),
-        shape = RoundedCornerShape(width / 4),
-        color = Color.Transparent,
-        contentColor = color,
-        border = BorderStroke(lineWidth, color),
-    ) {
-        Box(contentAlignment = Alignment.TopCenter) {
-            PolkadotSurface(
-                modifier = Modifier
-                    .padding(top = height * 0.09f)
-                    .size(width = width * 0.32f, height = height * 0.05f),
-                shape = PolkadotTheme.shapes.full,
-                color = color,
-            ) {}
-        }
-    }
+        imageVector = PhoneOutline,
+        tint = color,
+    )
 }
 
 @Composable

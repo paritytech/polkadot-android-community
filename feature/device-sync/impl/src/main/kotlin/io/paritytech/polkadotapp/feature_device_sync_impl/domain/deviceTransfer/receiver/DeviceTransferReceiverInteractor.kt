@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain.deviceTransfer.receiver
 
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferReceiverCoordinator
@@ -23,6 +24,7 @@ class DeviceTransferReceiverInteractor @Inject constructor(
         receiverCoordinator.cancel()
     }
 
+    context(diagnostics: StalenessReportCollector)
     suspend fun activateWithoutTransfer(): Result<Unit> {
         return receiverCoordinator.activateWithoutTransfer()
     }

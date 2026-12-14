@@ -6,11 +6,11 @@ import io.paritytech.polkadotapp.common.presentation.notification.error
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequest
+import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferRouter
+import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferSenderPayload
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.deviceTransfer.request.DeviceTransferRequestInteractor
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.DeviceTransferRouter
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferPhoneModel
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.request.models.DeviceTransferRequestUiState
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.DeviceTransferSenderPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

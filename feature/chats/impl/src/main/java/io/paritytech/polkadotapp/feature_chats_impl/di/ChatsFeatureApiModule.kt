@@ -142,6 +142,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.initialization.
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.initialization.ContactSessionLifecycleBinder
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.initialization.RealContactChatSessionManagerInitializer
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.transfer.MultimediaMessageStateHolder
+import io.paritytech.polkadotapp.feature_device_sync_api.di.ActiveInstallationOnly
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.ContactDeviceProvider
 import io.paritytech.polkadotapp.tools_push_notifications_api.PushNotificationHandler
 import javax.inject.Singleton
@@ -193,22 +194,27 @@ internal interface ChatsFeatureApiModule {
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindContactDeviceFanOutService(impl: ContactDeviceFanOutService): AppInitializer
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindChatRequestDeliveryService(impl: ChatRequestDeliveryService): AppInitializer
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindOutgoingChatRequestCanceller(impl: OutgoingChatRequestCanceller): AppInitializer
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindChatAcceptanceDeliveryService(impl: ChatAcceptanceDeliveryService): AppInitializer
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindInactiveChatSlotReleaser(impl: InactiveChatSlotReleaser): AppInitializer
 
     @Binds
@@ -388,10 +394,12 @@ internal interface ChatsFeatureApiModule {
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindContactSessionChainBridge(impl: ContactSessionChainBridge): AppInitializer
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindContactSessionLifecycleBinder(impl: ContactSessionLifecycleBinder): AppInitializer
 
     @Binds
@@ -400,6 +408,7 @@ internal interface ChatsFeatureApiModule {
 
     @Binds
     @IntoSet
+    @ActiveInstallationOnly
     fun bindHopTransferResumeInitializer(impl: HopTransferResumeInitializer): AppInitializer
 
     @Binds
