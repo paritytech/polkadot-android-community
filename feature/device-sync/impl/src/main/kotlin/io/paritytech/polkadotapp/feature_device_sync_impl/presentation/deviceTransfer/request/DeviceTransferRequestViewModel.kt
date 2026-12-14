@@ -1,11 +1,12 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.request
 
+import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.notification.AppNotifier
 import io.paritytech.polkadotapp.common.presentation.notification.error
-import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequest
+import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferRequestPayload
 import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferRouter
 import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferSenderPayload
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.deviceTransfer.request.DeviceTransferRequestInteractor
@@ -14,7 +15,9 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTra
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,83 +28,68 @@ class DeviceTransferRequestViewModel @Inject constructor(
     private val interactor: DeviceTransferRequestInteractor,
     private val router: DeviceTransferRouter,
     private val appNotifier: AppNotifier,
-    private val contextManager: ContextManager,
+    savedStateHandle: SavedStateHandle,
 ) : BaseViewModel(), DeviceTransferRequestContract {
-    private val closedRequestId = MutableStateFlow<String?>(null)
-    private val pendingPaymentsWarningRequestId = MutableStateFlow<String?>(null)
+    private val payload: DeviceTransferRequestPayload = savedStateHandle.getPayload()
+    private val request = DeviceTransferRequest(
+        requestId = payload.requestId,
+        deviceModel = payload.deviceModel,
+        operatingSystem = payload.operatingSystem,
+        createdAt = payload.createdAt,
+    )
+    private val newPhone = DeviceTransferPhoneModel(model = payload.deviceModel, operatingSystem = payload.operatingSystem)
+    private val isPendingPaymentsWarningVisible = MutableStateFlow(false)
+    private var isAnswered = false
 
-    private val offeredRequest: StateFlow<DeviceTransferRequest?> = combine(
-        interactor.observePendingRequest(),
-        closedRequestId,
-    ) { request, closedId ->
-        request?.takeIf { it.requestId != closedId }
-    }.stateIn(this, SharingStarted.Eagerly, null)
-
-    override val state: StateFlow<DeviceTransferRequestUiState?> = combine(
-        offeredRequest,
-        pendingPaymentsWarningRequestId,
-    ) { request, warningRequestId ->
-        request?.let {
-            DeviceTransferRequestUiState(
-                newPhone = DeviceTransferPhoneModel(model = it.deviceModel, operatingSystem = it.operatingSystem),
-                isPendingPaymentsWarningVisible = it.requestId == warningRequestId,
-            )
-        }
-    }.stateIn(this, SharingStarted.Eagerly, null)
+    override val state: StateFlow<DeviceTransferRequestUiState> = isPendingPaymentsWarningVisible
+        .map { isWarningVisible -> DeviceTransferRequestUiState(newPhone = newPhone, isPendingPaymentsWarningVisible = isWarningVisible) }
+        .stateIn(this, SharingStarted.Eagerly, DeviceTransferRequestUiState(newPhone = newPhone, isPendingPaymentsWarningVisible = false))
 
     init {
-        launch {
-            var previous: DeviceTransferRequest? = null
-            offeredRequest.collect { request ->
-                val withdrawnRequest = previous.takeIf { request == null }
-                if (withdrawnRequest != null && withdrawnRequest.requestId != closedRequestId.value) showRequestWithdrawn()
-                previous = request
-            }
-        }
+        launch { closeWhenWithdrawn() }
     }
 
     override fun onTransferClick() {
-        val request = offeredRequest.value ?: return
-
         launch {
-            if (interactor.hasPendingPayments()) {
-                pendingPaymentsWarningRequestId.value = request.requestId
+            if (interactor.shouldWarnAboutPendingPayments()) {
+                isPendingPaymentsWarningVisible.value = true
             } else {
-                confirm(request)
+                confirm()
             }
         }
     }
 
     override fun onTransferAnywayClick() {
-        offeredRequest.value?.let(::confirm)
+        confirm()
     }
 
     override fun onDeclineClick() {
-        val request = offeredRequest.value ?: return
-
-        closedRequestId.value = request.requestId
+        isAnswered = true
         interactor.decline(request)
-    }
-
-    override fun onRequestSheetDismissed() {
-        offeredRequest.value?.let { closedRequestId.value = it.requestId }
+        router.back()
     }
 
     override fun onPendingPaymentsWarningDismissed() {
-        pendingPaymentsWarningRequestId.value = null
+        isPendingPaymentsWarningVisible.value = false
     }
 
-    private fun confirm(request: DeviceTransferRequest) {
-        if (offeredRequest.value?.requestId != request.requestId) return
-
-        closedRequestId.value = request.requestId
+    private fun confirm() {
+        isAnswered = true
         interactor.confirm(request)
         router.openDeviceTransferSender(
             DeviceTransferSenderPayload(deviceModel = request.deviceModel, operatingSystem = request.operatingSystem),
         )
     }
 
-    private fun showRequestWithdrawn() {
-        appNotifier.error(contextManager.applicationContext.getString(RCommon.string.device_transfer_request_withdrawn))
+    private suspend fun closeWhenWithdrawn() {
+        interactor.observePendingRequest()
+            .map { it?.requestId == request.requestId }
+            .dropWhile { isOffered -> !isOffered }
+            .first { isOffered -> !isOffered }
+
+        if (!isAnswered) {
+            appNotifier.error(RCommon.string.device_transfer_request_withdrawn)
+            router.back()
+        }
     }
 }

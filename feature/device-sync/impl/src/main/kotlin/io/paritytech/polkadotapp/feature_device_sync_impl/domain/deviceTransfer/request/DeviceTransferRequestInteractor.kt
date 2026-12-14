@@ -15,7 +15,7 @@ class DeviceTransferRequestInteractor @Inject constructor(
 ) {
     fun observePendingRequest(): Flow<DeviceTransferRequest?> = requestListener.observePendingRequest()
 
-    suspend fun hasPendingPayments(): Boolean {
+    suspend fun shouldWarnAboutPendingPayments(): Boolean {
         return pendingCoinageActivityCounter.count()
             .logFailure("Device transfer: failed to count pending coinage activity")
             .map { !it.isEmpty }

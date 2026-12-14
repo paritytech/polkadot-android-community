@@ -7,13 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.paritytech.polkadotapp.design.components.bottomsheet.NovaBottomSheetSurface
 import io.paritytech.polkadotapp.design.components.bottomsheet.NovaModalBottomSheet
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
@@ -30,26 +28,19 @@ import io.paritytech.polkadotapp.common.R as RCommon
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeviceTransferRequestSheets(contract: DeviceTransferRequestContract) {
+fun DeviceTransferRequestScreen(contract: DeviceTransferRequestContract) {
     val state by contract.state.collectAsStateWithLifecycle()
-    var shownPhone by remember { mutableStateOf<DeviceTransferPhoneModel?>(null) }
-    state?.newPhone?.let { shownPhone = it }
 
-    NovaModalBottomSheet(
-        isVisible = state != null,
-        onDismissRequest = contract::onRequestSheetDismissed,
-    ) {
-        shownPhone?.let { newPhone ->
-            DeviceTransferRequestSheetContent(
-                newPhone = newPhone,
-                onTransferClick = contract::onTransferClick,
-                onDeclineClick = contract::onDeclineClick,
-            )
-        }
+    NovaBottomSheetSurface {
+        DeviceTransferRequestSheetContent(
+            newPhone = state.newPhone,
+            onTransferClick = contract::onTransferClick,
+            onDeclineClick = contract::onDeclineClick,
+        )
     }
 
     NovaModalBottomSheet(
-        isVisible = state?.isPendingPaymentsWarningVisible == true,
+        isVisible = state.isPendingPaymentsWarningVisible,
         onDismissRequest = contract::onPendingPaymentsWarningDismissed,
     ) {
         DeviceTransferConfirmationSheetContent(

@@ -4,15 +4,13 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTra
 import kotlinx.coroutines.flow.StateFlow
 
 interface DeviceTransferRequestContract {
-    val state: StateFlow<DeviceTransferRequestUiState?>
+    val state: StateFlow<DeviceTransferRequestUiState>
 
     fun onTransferClick()
 
     fun onTransferAnywayClick()
 
     fun onDeclineClick()
-
-    fun onRequestSheetDismissed()
 
     fun onPendingPaymentsWarningDismissed()
 }

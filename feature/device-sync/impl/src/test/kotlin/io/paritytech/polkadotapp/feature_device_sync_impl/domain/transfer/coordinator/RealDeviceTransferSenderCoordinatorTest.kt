@@ -6,6 +6,7 @@ import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceT
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.DeviceTransferProcessedRequestStorage
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSession
 import io.paritytech.polkadotapp.feature_device_sync_impl.data.transfer.session.DeviceTransferSessionFactory
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProgress
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferProtocolFactory
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.DeviceTransferSender
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.protocol.ReconnectableDataTransport
@@ -34,6 +35,7 @@ class RealDeviceTransferSenderCoordinatorTest {
     private val sender: DeviceTransferSender = mock(DeviceTransferSender::class.java)
 
     private val connectionState = MutableStateFlow(DataTransportState.Connecting)
+    private val senderProgress = MutableStateFlow<DeviceTransferProgress.Syncing?>(null)
 
     private var coordinator: RealDeviceTransferSenderCoordinator? = null
 
@@ -61,13 +63,33 @@ class RealDeviceTransferSenderCoordinatorTest {
         assertEquals(DeviceTransferState.Transferring, coordinator.state.value)
     }
 
+    @Test
+    fun `shows the data progress again once the connection is back after a drop`() = runTest {
+        withSendingSession()
+        val coordinator = coordinator()
+
+        coordinator.confirm(request())
+        connectionState.value = DataTransportState.Open
+        senderProgress.value = DeviceTransferProgress.Syncing(appliedChanges = 3, totalChanges = 10)
+        runCurrent()
+        connectionState.value = DataTransportState.Connecting
+        runCurrent()
+
+        assertEquals(DeviceTransferState.Reconnecting, coordinator.state.value)
+
+        connectionState.value = DataTransportState.Open
+        runCurrent()
+
+        assertEquals(DeviceTransferState.Syncing(appliedChanges = 3, totalChanges = 10), coordinator.state.value)
+    }
+
     private suspend fun withSendingSession() {
         val connection = mock(ReconnectableDataTransport::class.java)
         whenever(connection.state).thenReturn(connectionState)
         whenever(sessionFactory.create(any(), any(), any())).thenReturn(Result.success(session))
         whenever(session.connect()).thenReturn(connection)
         whenever(protocolFactory.createSender()).thenReturn(sender)
-        whenever(sender.progress).thenReturn(MutableStateFlow(null))
+        whenever(sender.progress).thenReturn(senderProgress)
         whenever(sender.run(any())).thenSuspend { awaitCancellation() }
     }
 

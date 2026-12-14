@@ -20,7 +20,7 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTra
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferWaitingRow
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.icons.WiFiOff
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferPhoneModel
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.models.DeviceTransferSenderScreen
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.models.DeviceTransferSenderStep
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.models.DeviceTransferSenderUiState
 import kotlin.math.roundToInt
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -31,27 +31,27 @@ fun DeviceTransferSenderContent(
     onCancelClick: () -> Unit,
     onBackToChatsClick: () -> Unit,
 ) {
-    val screen = state.screen
+    val step = state.step
     val newPhone = state.newPhone
 
     DeviceTransferScreenLayout(
-        title = stringResource(screen.titleRes()),
-        message = screen.messageRes()?.let { stringResource(it, newPhone.model) },
-        header = { SenderHeader(screen) },
-        details = { SenderDetails(screen, newPhone) },
+        title = stringResource(step.titleRes()),
+        message = step.messageRes()?.let { stringResource(it, newPhone.model) },
+        header = { SenderHeader(step) },
+        details = { SenderDetails(step, newPhone) },
         buttons = {
-            when (screen) {
-                DeviceTransferSenderScreen.Connecting ->
+            when (step) {
+                DeviceTransferSenderStep.Connecting ->
                     SenderButton(RCommon.string.common_cancel, PolkadotButtonStyle.ghost(), onCancelClick)
 
-                is DeviceTransferSenderScreen.SendingData,
-                DeviceTransferSenderScreen.SendingFiles,
-                is DeviceTransferSenderScreen.Reconnecting ->
+                is DeviceTransferSenderStep.SendingData,
+                DeviceTransferSenderStep.SendingFiles,
+                is DeviceTransferSenderStep.Reconnecting ->
                     SenderButton(RCommon.string.device_transfer_receiver_action_cancel_transfer, PolkadotButtonStyle.ghost(), onCancelClick)
 
-                DeviceTransferSenderScreen.Finishing -> Unit
+                DeviceTransferSenderStep.Finishing -> Unit
 
-                DeviceTransferSenderScreen.CancelledOnNewPhone ->
+                DeviceTransferSenderStep.CancelledOnNewPhone ->
                     SenderButton(RCommon.string.device_transfer_sender_action_back_to_chats, PolkadotButtonStyle.primary(), onBackToChatsClick)
             }
         },
@@ -59,12 +59,12 @@ fun DeviceTransferSenderContent(
 }
 
 @Composable
-private fun SenderHeader(screen: DeviceTransferSenderScreen) {
-    when (screen) {
-        is DeviceTransferSenderScreen.Reconnecting ->
+private fun SenderHeader(step: DeviceTransferSenderStep) {
+    when (step) {
+        is DeviceTransferSenderStep.Reconnecting ->
             DeviceTransferStatusIcon(imageVector = WiFiOff, tint = PolkadotTheme.colors.fg.warning)
 
-        DeviceTransferSenderScreen.CancelledOnNewPhone ->
+        DeviceTransferSenderStep.CancelledOnNewPhone ->
             DeviceTransferStatusIcon(imageVector = NovaIcons.AlertOutlined, tint = PolkadotTheme.colors.fg.warning)
 
         else -> DeviceTransferIllustration()
@@ -72,22 +72,22 @@ private fun SenderHeader(screen: DeviceTransferSenderScreen) {
 }
 
 @Composable
-private fun SenderDetails(screen: DeviceTransferSenderScreen, newPhone: DeviceTransferPhoneModel) {
-    when (screen) {
-        DeviceTransferSenderScreen.Connecting -> {
+private fun SenderDetails(step: DeviceTransferSenderStep, newPhone: DeviceTransferPhoneModel) {
+    when (step) {
+        DeviceTransferSenderStep.Connecting -> {
             DeviceTransferDeviceCard(model = newPhone.model, detail = newPhone.operatingSystem)
             DeviceTransferWaitingRow(text = stringResource(RCommon.string.device_transfer_waiting_secure_connection))
         }
 
-        is DeviceTransferSenderScreen.SendingData -> DataProgress(fraction = screen.fraction, detail = null)
+        is DeviceTransferSenderStep.SendingData -> DataProgress(fraction = step.fraction, detail = null)
 
-        DeviceTransferSenderScreen.SendingFiles -> {
+        DeviceTransferSenderStep.SendingFiles -> {
             DeviceTransferDoneRow(text = stringResource(RCommon.string.device_transfer_progress_data))
             DeviceTransferWaitingRow(text = stringResource(RCommon.string.device_transfer_sender_files))
         }
 
-        is DeviceTransferSenderScreen.Reconnecting -> {
-            val fraction = screen.lastDataFraction
+        is DeviceTransferSenderStep.Reconnecting -> {
+            val fraction = step.lastDataFraction
             if (fraction != null) {
                 DataProgress(
                     fraction = fraction,
@@ -98,12 +98,12 @@ private fun SenderDetails(screen: DeviceTransferSenderScreen, newPhone: DeviceTr
             }
         }
 
-        DeviceTransferSenderScreen.Finishing -> {
+        DeviceTransferSenderStep.Finishing -> {
             DeviceTransferDoneRow(text = stringResource(RCommon.string.device_transfer_progress_data))
             DeviceTransferWaitingRow(text = stringResource(RCommon.string.device_transfer_sender_waiting_new_phone, newPhone.model))
         }
 
-        DeviceTransferSenderScreen.CancelledOnNewPhone -> Unit
+        DeviceTransferSenderStep.CancelledOnNewPhone -> Unit
     }
 }
 
@@ -127,25 +127,25 @@ private fun SenderButton(@StringRes textRes: Int, style: PolkadotButtonStyle, on
 }
 
 @StringRes
-private fun DeviceTransferSenderScreen.titleRes(): Int = when (this) {
-    DeviceTransferSenderScreen.Connecting -> RCommon.string.device_transfer_sender_title_connecting
-    is DeviceTransferSenderScreen.SendingData,
-    DeviceTransferSenderScreen.SendingFiles -> RCommon.string.device_transfer_sender_title_sending
+private fun DeviceTransferSenderStep.titleRes(): Int = when (this) {
+    DeviceTransferSenderStep.Connecting -> RCommon.string.device_transfer_sender_title_connecting
+    is DeviceTransferSenderStep.SendingData,
+    DeviceTransferSenderStep.SendingFiles -> RCommon.string.device_transfer_sender_title_sending
 
-    is DeviceTransferSenderScreen.Reconnecting -> RCommon.string.device_transfer_receiver_title_connection_lost
-    DeviceTransferSenderScreen.Finishing -> RCommon.string.device_transfer_receiver_title_finishing
-    DeviceTransferSenderScreen.CancelledOnNewPhone -> RCommon.string.device_transfer_receiver_title_cancelled
+    is DeviceTransferSenderStep.Reconnecting -> RCommon.string.device_transfer_receiver_title_connection_lost
+    DeviceTransferSenderStep.Finishing -> RCommon.string.device_transfer_receiver_title_finishing
+    DeviceTransferSenderStep.CancelledOnNewPhone -> RCommon.string.device_transfer_receiver_title_cancelled
 }
 
 @StringRes
-private fun DeviceTransferSenderScreen.messageRes(): Int? = when (this) {
-    is DeviceTransferSenderScreen.SendingData,
-    DeviceTransferSenderScreen.SendingFiles -> RCommon.string.device_transfer_sender_body_sending
+private fun DeviceTransferSenderStep.messageRes(): Int? = when (this) {
+    is DeviceTransferSenderStep.SendingData,
+    DeviceTransferSenderStep.SendingFiles -> RCommon.string.device_transfer_sender_body_sending
 
-    is DeviceTransferSenderScreen.Reconnecting -> RCommon.string.device_transfer_sender_body_connection_lost
-    DeviceTransferSenderScreen.CancelledOnNewPhone -> RCommon.string.device_transfer_sender_body_cancelled
-    DeviceTransferSenderScreen.Connecting,
-    DeviceTransferSenderScreen.Finishing -> null
+    is DeviceTransferSenderStep.Reconnecting -> RCommon.string.device_transfer_sender_body_connection_lost
+    DeviceTransferSenderStep.CancelledOnNewPhone -> RCommon.string.device_transfer_sender_body_cancelled
+    DeviceTransferSenderStep.Connecting,
+    DeviceTransferSenderStep.Finishing -> null
 }
 
 @Preview
@@ -154,7 +154,7 @@ private fun DeviceTransferSenderContentPreview() {
     PolkadotTheme {
         DeviceTransferSenderContent(
             state = DeviceTransferSenderUiState(
-                screen = DeviceTransferSenderScreen.SendingData(fraction = 0.42f),
+                step = DeviceTransferSenderStep.SendingData(fraction = 0.42f),
                 newPhone = DeviceTransferPhoneModel(model = "Pixel 10 Pro", operatingSystem = "Android 17"),
                 isCancelConfirmationVisible = false,
             ),

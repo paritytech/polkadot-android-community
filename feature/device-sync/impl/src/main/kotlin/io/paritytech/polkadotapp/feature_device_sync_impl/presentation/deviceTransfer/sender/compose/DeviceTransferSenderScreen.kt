@@ -11,7 +11,7 @@ import io.paritytech.polkadotapp.design.utils.KeepScreenOn
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferConfirmationSheetContent
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.DeviceTransferSenderContract
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.compose.components.DeviceTransferSenderContent
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.models.DeviceTransferSenderScreen
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.sender.models.DeviceTransferSenderStep
 import kotlinx.collections.immutable.persistentListOf
 import io.paritytech.polkadotapp.common.R as RCommon
 
@@ -22,7 +22,7 @@ fun DeviceTransferSenderScreen(contract: DeviceTransferSenderContract) {
 
     BackHandler(onBack = contract::onBackClick)
 
-    if (state.screen != DeviceTransferSenderScreen.CancelledOnNewPhone) {
+    if (state.step != DeviceTransferSenderStep.CancelledOnNewPhone) {
         KeepScreenOn()
     }
 

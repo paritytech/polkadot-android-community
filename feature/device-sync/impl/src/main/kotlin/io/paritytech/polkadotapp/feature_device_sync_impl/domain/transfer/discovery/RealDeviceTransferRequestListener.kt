@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.disco
 
 import io.paritytech.polkadotapp.common.data.time.TimeProvider
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
+import io.paritytech.polkadotapp.common.utils.combineToPair
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
@@ -16,7 +17,6 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.domain.transfer.Device
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
@@ -74,7 +74,7 @@ class RealDeviceTransferRequestListener @Inject constructor(
         val processedRequestIds = processedRequestStorage.observeProcessedRequestIds()
 
         emitAll(
-            combine(discoveredMessages, processedRequestIds, ::Pair).transformLatest { (discovered, processed) ->
+            combineToPair(discoveredMessages, processedRequestIds).transformLatest { (discovered, processed) ->
                 do {
                     val now = timeProvider.now()
                     val offered = discovered.newestLiveRequest(now, processed)

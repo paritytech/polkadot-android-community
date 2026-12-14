@@ -3,21 +3,21 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTr
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferPhoneModel
 
 data class DeviceTransferSenderUiState(
-    val screen: DeviceTransferSenderScreen,
+    val step: DeviceTransferSenderStep,
     val newPhone: DeviceTransferPhoneModel,
     val isCancelConfirmationVisible: Boolean,
 )
 
-sealed interface DeviceTransferSenderScreen {
-    data object Connecting : DeviceTransferSenderScreen
+sealed interface DeviceTransferSenderStep {
+    data object Connecting : DeviceTransferSenderStep
 
-    data class SendingData(val fraction: Float) : DeviceTransferSenderScreen
+    data class SendingData(val fraction: Float) : DeviceTransferSenderStep
 
-    data object SendingFiles : DeviceTransferSenderScreen
+    data object SendingFiles : DeviceTransferSenderStep
 
-    data class Reconnecting(val lastDataFraction: Float?) : DeviceTransferSenderScreen
+    data class Reconnecting(val lastDataFraction: Float?) : DeviceTransferSenderStep
 
-    data object Finishing : DeviceTransferSenderScreen
+    data object Finishing : DeviceTransferSenderStep
 
-    data object CancelledOnNewPhone : DeviceTransferSenderScreen
+    data object CancelledOnNewPhone : DeviceTransferSenderStep
 }
