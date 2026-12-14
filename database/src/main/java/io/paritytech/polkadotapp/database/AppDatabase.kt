@@ -148,7 +148,7 @@ import io.paritytech.polkadotapp.database.model.chain.ChainNodeLocal
 import io.paritytech.polkadotapp.database.model.chain.ChainRuntimeInfoLocal
 
 @Database(
-    version = 77,
+    version = 78,
     entities = [
         ProductFundingOperationLocal::class,
         ChainLocal::class,
@@ -298,6 +298,7 @@ import io.paritytech.polkadotapp.database.model.chain.ChainRuntimeInfoLocal
         AutoMigration(from = 74, to = 75),
         AutoMigration(from = 75, to = 76),
         AutoMigration(from = 76, to = 77),
+        AutoMigration(from = 77, to = 78),
     ]
 )
 @TypeConverters(

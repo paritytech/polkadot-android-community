@@ -19,10 +19,12 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.debug.CoinageDebugSe
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentPlanner
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentService
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentWorkerStarter
+import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentsCounter
 import io.paritytech.polkadotapp.feature_coinage_api.domain.recycling.CoinageRecyclingStrategySettings
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageAccountBackupObserver
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageBackupService
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageServiceStarter
+import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.CoinageLiveTransactionsCounter
 import io.paritytech.polkadotapp.feature_coinage_api.domain.transaction.CoinageTransactionService
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.ClaimReceivedCoinsUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinAmountBreakdownUseCase
@@ -32,6 +34,7 @@ import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageBalan
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageHoldingsUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinagePaymentStatusUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageRecyclingUseCase
+import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageStateSyncUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.CoinageTestnetFundUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.OnboardingUseCase
 import io.paritytech.polkadotapp.feature_coinage_api.domain.usecase.PaymentAuthenticationUseCase
@@ -127,6 +130,7 @@ import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealCoinage
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealCoinageOnboardingSubmissionUseCase
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealCoinagePaymentStatusUseCase
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealCoinageRecyclingUseCase
+import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealCoinageStateSyncUseCase
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealCoinageTestnetFundUseCase
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealCoinageTransferSubmissionUseCase
 import io.paritytech.polkadotapp.feature_coinage_impl.domain.usecase.RealOnboardingUseCase
@@ -312,6 +316,9 @@ interface CoinageFeatureModule {
     fun bindCoinageHoldingsUseCase(impl: RealCoinageHoldingsUseCase): CoinageHoldingsUseCase
 
     @Binds
+    fun bindCoinageStateSyncUseCase(impl: RealCoinageStateSyncUseCase): CoinageStateSyncUseCase
+
+    @Binds
     fun bindShareCoinageLogsUseCase(impl: RealShareCoinageLogsUseCase): ShareCoinageLogsUseCase
 
     @Binds
@@ -326,6 +333,9 @@ interface CoinageFeatureModule {
 
     @Binds
     fun bindCoinageAssetLedger(impl: RealCoinageAssetLedger): CoinageAssetLedger
+
+    @Binds
+    fun bindCoinageLiveTransactionsCounter(impl: RealCoinageAssetLedger): CoinageLiveTransactionsCounter
 
     @Binds
     fun bindCoinageStateReaderFactory(impl: RealCoinageStateReaderFactory): CoinageStateReaderFactory
@@ -385,6 +395,9 @@ interface CoinageFeatureModule {
     @Binds
     @Singleton
     fun bindExternalPaymentService(impl: RealExternalPaymentService): ExternalPaymentService
+
+    @Binds
+    fun bindExternalPaymentsCounter(impl: RealExternalPaymentService): ExternalPaymentsCounter
 
     @Binds
     @Singleton

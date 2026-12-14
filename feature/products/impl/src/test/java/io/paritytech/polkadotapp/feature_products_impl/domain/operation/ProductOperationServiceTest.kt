@@ -55,6 +55,8 @@ class ProductOperationServiceTest {
         }
 
         override suspend fun loadAll(): List<FundingOperationRecord> = saved.toList()
+
+        override suspend fun count(): Result<Int> = Result.success(saved.size)
     }
 
     @Test
