@@ -8,4 +8,6 @@ interface ActiveInstallationManager {
     suspend fun activateThisInstallation(): Result<Unit>
 
     suspend fun followActiveInstallation()
+
+    fun clearSavedStatus()
 }

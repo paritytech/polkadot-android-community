@@ -19,8 +19,8 @@ import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.common.utils.toWorkerResult
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.acceptance.ChatAcceptanceRenewer
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.renewal.ChatRequestRenewer
-import io.paritytech.polkadotapp.feature_transactions.api.data.worker.runWorkOnThisInstallation
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
+import io.paritytech.polkadotapp.feature_device_sync_api.data.worker.runWorkOnThisInstallation
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.DurableTransactionService
 import timber.log.Timber
 import java.util.concurrent.TimeUnit

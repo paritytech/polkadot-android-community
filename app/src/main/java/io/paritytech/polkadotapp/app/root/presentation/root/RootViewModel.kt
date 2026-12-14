@@ -30,6 +30,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.share.MediaShareHandler
 import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentWorkerStarter
 import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageServiceStarter
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.mixin.ChainHealthMixin
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.runWhileThisInstallation
 import io.paritytech.polkadotapp.feature_fund_api.domain.AutoConvertDepositService
 import io.paritytech.polkadotapp.feature_products_impl.domain.exploreProducts.ExploreProductsService
 import io.paritytech.polkadotapp.feature_products_impl.domain.funding.FundingProductsWarmUp
@@ -37,8 +39,6 @@ import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.SyncPr
 import io.paritytech.polkadotapp.feature_splash_api.presentation.SplashPassedObserver
 import io.paritytech.polkadotapp.feature_sso_impl.domain.SsoService
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlotAllocator
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.ActiveInstallationStateProvider
-import io.paritytech.polkadotapp.feature_transactions.api.domain.durable.runWhileThisInstallation
 import io.paritytech.polkadotapp.feature_usernames_api.domain.usecase.ObserveAccountOnboardingStatusUseCase
 import io.paritytech.polkadotapp.tools_jwt_auth_impl.domain.warmUp.JwtAuthWarmUpService
 import io.paritytech.polkadotapp.tools_remoteconfig_api.RemoteConfigService
@@ -146,10 +146,10 @@ class RootViewModel @Inject constructor(
             launch {
                 activeInstallationStateProvider.runWhileThisInstallation {
                     with(ComputationalScope(this)) { depositService.startObserveAndConvert() }
+                    statementStoreSlotAllocator.scheduleSlotRenewals()
                 }
             }
             launch { syncPriceCurrencyChange.startObserving() }
-            launch { statementStoreSlotAllocator.scheduleSlotRenewals() }
 
             rootInteractor.startUpdateSystems().shareInBackground()
         }

@@ -9,4 +9,7 @@ android {
 dependencies {
     implementation(project(":common"))
     implementation(project(":feature:sso:api"))
+
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.hilt.android)
 }

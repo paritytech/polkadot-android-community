@@ -58,6 +58,10 @@ class RealActiveInstallationManager @Inject constructor(
         getTrackingContext().flatMap { context -> publishOwnRecordWithRetries(context) }
     }
 
+    override fun clearSavedStatus() {
+        statusStorage.clear()
+    }
+
     override suspend fun followActiveInstallation() {
         withContext(dispatchers.io) {
             val context = retryUntilSuccess(FOLLOW_RETRY_DELAY) { getTrackingContext() }
