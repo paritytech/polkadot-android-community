@@ -1,7 +1,9 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models
 
+import io.paritytech.polkadotapp.common.utils.InformationSize
+
 data class DeviceTransferReceiverUiState(
-    val screen: DeviceTransferReceiverScreen,
+    val step: DeviceTransferReceiverStep,
     val oldPhone: DeviceTransferPhoneModel?,
     val offersActivation: Boolean,
     val sheet: DeviceTransferReceiverSheet?,
@@ -13,28 +15,28 @@ data class DeviceTransferPhoneModel(
     val operatingSystem: String,
 )
 
-sealed interface DeviceTransferReceiverScreen {
-    data object Start : DeviceTransferReceiverScreen
+sealed interface DeviceTransferReceiverStep {
+    data object Start : DeviceTransferReceiverStep
 
-    data object ActivePhoneUnknown : DeviceTransferReceiverScreen
+    data object ActivePhoneUnknown : DeviceTransferReceiverStep
 
-    data object Waiting : DeviceTransferReceiverScreen
+    data object Waiting : DeviceTransferReceiverStep
 
-    data object Connecting : DeviceTransferReceiverScreen
+    data object Connecting : DeviceTransferReceiverStep
 
-    data class Transferring(val progress: DeviceTransferProgressModel) : DeviceTransferReceiverScreen
+    data class Transferring(val progress: DeviceTransferProgressModel) : DeviceTransferReceiverStep
 
-    data class Reconnecting(val lastProgress: DeviceTransferProgressModel?) : DeviceTransferReceiverScreen
+    data class Reconnecting(val lastProgress: DeviceTransferProgressModel?) : DeviceTransferReceiverStep
 
-    data object Finishing : DeviceTransferReceiverScreen
+    data object Finishing : DeviceTransferReceiverStep
 
-    data object Done : DeviceTransferReceiverScreen
+    data object Done : DeviceTransferReceiverStep
 
-    data object Declined : DeviceTransferReceiverScreen
+    data object Declined : DeviceTransferReceiverStep
 
-    data object CancelledOnOldPhone : DeviceTransferReceiverScreen
+    data object CancelledOnOldPhone : DeviceTransferReceiverStep
 
-    data object Failed : DeviceTransferReceiverScreen
+    data object Failed : DeviceTransferReceiverStep
 }
 
 sealed interface DeviceTransferProgressModel {
@@ -44,8 +46,8 @@ sealed interface DeviceTransferProgressModel {
 
     data class Files(
         override val fraction: Float,
-        val receivedBytes: Long,
-        val totalBytes: Long,
+        val received: InformationSize,
+        val total: InformationSize,
     ) : DeviceTransferProgressModel
 }
 

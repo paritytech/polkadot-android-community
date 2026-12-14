@@ -8,12 +8,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.AlertOutlined
 import io.paritytech.polkadotapp.design.components.icon.vectors.CheckCircleOutlined
-import io.paritytech.polkadotapp.design.components.icon.vectors.WiFiOff
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferDeviceCard
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferDoneRow
@@ -22,10 +22,11 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTra
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferScreenLayout
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferStatusIcon
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.DeviceTransferWaitingRow
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.components.icons.WiFiOff
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferActivationState
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferPhoneModel
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferProgressModel
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferReceiverScreen
+import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferReceiverStep
 import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.receiver.models.DeviceTransferReceiverUiState
 import kotlin.math.roundToInt
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -39,16 +40,16 @@ fun DeviceTransferReceiverContent(
     onMakeThisPhoneActiveClick: () -> Unit,
     onContinueClick: () -> Unit,
 ) {
-    val screen = state.screen
+    val step = state.step
 
     DeviceTransferScreenLayout(
-        title = stringResource(screen.titleRes()),
-        message = screen.messageRes()?.let { stringResource(it) },
-        header = { ReceiverHeader(screen) },
-        details = { ReceiverDetails(screen, state.oldPhone) },
+        title = stringResource(step.titleRes()),
+        message = step.messageRes()?.let { stringResource(it) },
+        header = { ReceiverHeader(step) },
+        details = { ReceiverDetails(step, state.oldPhone) },
         buttons = {
             ReceiverButtons(
-                screen = screen,
+                step = step,
                 offersActivation = state.offersActivation,
                 onTransferClick = onTransferClick,
                 onCancelClick = onCancelClick,
@@ -61,20 +62,20 @@ fun DeviceTransferReceiverContent(
 }
 
 @Composable
-private fun ReceiverHeader(screen: DeviceTransferReceiverScreen) {
-    when (screen) {
-        DeviceTransferReceiverScreen.ActivePhoneUnknown,
-        DeviceTransferReceiverScreen.Declined,
-        DeviceTransferReceiverScreen.CancelledOnOldPhone ->
+private fun ReceiverHeader(step: DeviceTransferReceiverStep) {
+    when (step) {
+        DeviceTransferReceiverStep.ActivePhoneUnknown,
+        DeviceTransferReceiverStep.Declined,
+        DeviceTransferReceiverStep.CancelledOnOldPhone ->
             DeviceTransferStatusIcon(imageVector = NovaIcons.AlertOutlined, tint = PolkadotTheme.colors.fg.warning)
 
-        DeviceTransferReceiverScreen.Failed ->
+        DeviceTransferReceiverStep.Failed ->
             DeviceTransferStatusIcon(imageVector = NovaIcons.AlertOutlined, tint = PolkadotTheme.colors.fg.error)
 
-        is DeviceTransferReceiverScreen.Reconnecting ->
-            DeviceTransferStatusIcon(imageVector = NovaIcons.WiFiOff, tint = PolkadotTheme.colors.fg.warning)
+        is DeviceTransferReceiverStep.Reconnecting ->
+            DeviceTransferStatusIcon(imageVector = WiFiOff, tint = PolkadotTheme.colors.fg.warning)
 
-        DeviceTransferReceiverScreen.Done ->
+        DeviceTransferReceiverStep.Done ->
             DeviceTransferStatusIcon(imageVector = NovaIcons.CheckCircleOutlined, tint = PolkadotTheme.colors.fg.success)
 
         else -> DeviceTransferIllustration()
@@ -82,21 +83,21 @@ private fun ReceiverHeader(screen: DeviceTransferReceiverScreen) {
 }
 
 @Composable
-private fun ReceiverDetails(screen: DeviceTransferReceiverScreen, oldPhone: DeviceTransferPhoneModel?) {
-    when (screen) {
-        DeviceTransferReceiverScreen.Waiting -> {
+private fun ReceiverDetails(step: DeviceTransferReceiverStep, oldPhone: DeviceTransferPhoneModel?) {
+    when (step) {
+        DeviceTransferReceiverStep.Waiting -> {
             oldPhone?.let { ActiveOldPhoneCard(it) }
             DeviceTransferWaitingRow(text = stringResource(RCommon.string.device_transfer_waiting_old_phone))
         }
 
-        DeviceTransferReceiverScreen.Connecting -> {
+        DeviceTransferReceiverStep.Connecting -> {
             oldPhone?.let { DeviceTransferDeviceCard(model = it.model, detail = it.operatingSystem) }
             DeviceTransferWaitingRow(text = stringResource(RCommon.string.device_transfer_waiting_secure_connection))
         }
 
-        is DeviceTransferReceiverScreen.Transferring -> TransferProgress(screen.progress)
+        is DeviceTransferReceiverStep.Transferring -> TransferProgress(step.progress)
 
-        is DeviceTransferReceiverScreen.Reconnecting -> screen.lastProgress?.let { progress ->
+        is DeviceTransferReceiverStep.Reconnecting -> step.lastProgress?.let { progress ->
             DeviceTransferProgressBar(
                 label = stringResource(progress.labelRes()),
                 fraction = progress.fraction,
@@ -104,12 +105,12 @@ private fun ReceiverDetails(screen: DeviceTransferReceiverScreen, oldPhone: Devi
             )
         }
 
-        DeviceTransferReceiverScreen.Finishing -> {
+        DeviceTransferReceiverStep.Finishing -> {
             DeviceTransferDoneRow(text = stringResource(RCommon.string.device_transfer_progress_data))
             DeviceTransferProgressBar(label = stringResource(RCommon.string.device_transfer_progress_files), fraction = 1f, detail = null)
         }
 
-        DeviceTransferReceiverScreen.Declined -> oldPhone?.let { ActiveOldPhoneCard(it) }
+        DeviceTransferReceiverStep.Declined -> oldPhone?.let { ActiveOldPhoneCard(it) }
 
         else -> Unit
     }
@@ -140,8 +141,8 @@ private fun TransferProgress(progress: DeviceTransferProgressModel) {
                 fraction = progress.fraction,
                 detail = stringResource(
                     RCommon.string.device_transfer_progress_bytes,
-                    Formatter.formatShortFileSize(context, progress.receivedBytes),
-                    Formatter.formatShortFileSize(context, progress.totalBytes),
+                    Formatter.formatShortFileSize(context, progress.received.inWholeBytes),
+                    Formatter.formatShortFileSize(context, progress.total.inWholeBytes),
                 ),
             )
         }
@@ -150,7 +151,7 @@ private fun TransferProgress(progress: DeviceTransferProgressModel) {
 
 @Composable
 private fun ReceiverButtons(
-    screen: DeviceTransferReceiverScreen,
+    step: DeviceTransferReceiverStep,
     offersActivation: Boolean,
     onTransferClick: () -> Unit,
     onCancelClick: () -> Unit,
@@ -158,39 +159,39 @@ private fun ReceiverButtons(
     onMakeThisPhoneActiveClick: () -> Unit,
     onContinueClick: () -> Unit,
 ) {
-    when (screen) {
-        DeviceTransferReceiverScreen.Start ->
+    when (step) {
+        DeviceTransferReceiverStep.Start ->
             ReceiverButton(RCommon.string.device_transfer_receiver_action_transfer, PolkadotButtonStyle.primary(), onTransferClick)
 
-        DeviceTransferReceiverScreen.ActivePhoneUnknown ->
+        DeviceTransferReceiverStep.ActivePhoneUnknown ->
             ReceiverButton(RCommon.string.device_transfer_make_active_action, PolkadotButtonStyle.primary(), onMakeThisPhoneActiveClick)
 
-        DeviceTransferReceiverScreen.Waiting -> {
+        DeviceTransferReceiverStep.Waiting -> {
             if (offersActivation) {
                 ReceiverButton(RCommon.string.device_transfer_receiver_action_no_access, PolkadotButtonStyle.secondary(), onNoAccessClick)
             }
             ReceiverButton(RCommon.string.common_cancel, PolkadotButtonStyle.ghost(), onCancelClick)
         }
 
-        DeviceTransferReceiverScreen.Connecting ->
+        DeviceTransferReceiverStep.Connecting ->
             ReceiverButton(RCommon.string.common_cancel, PolkadotButtonStyle.ghost(), onCancelClick)
 
-        is DeviceTransferReceiverScreen.Transferring,
-        is DeviceTransferReceiverScreen.Reconnecting ->
+        is DeviceTransferReceiverStep.Transferring,
+        is DeviceTransferReceiverStep.Reconnecting ->
             ReceiverButton(RCommon.string.device_transfer_receiver_action_cancel_transfer, PolkadotButtonStyle.ghost(), onCancelClick)
 
-        DeviceTransferReceiverScreen.Finishing -> Unit
+        DeviceTransferReceiverStep.Finishing -> Unit
 
-        DeviceTransferReceiverScreen.Done ->
+        DeviceTransferReceiverStep.Done ->
             ReceiverButton(RCommon.string.common_continue, PolkadotButtonStyle.primary(), onContinueClick)
 
-        DeviceTransferReceiverScreen.Declined -> {
+        DeviceTransferReceiverStep.Declined -> {
             ReceiverButton(RCommon.string.device_transfer_receiver_action_send_new_request, PolkadotButtonStyle.primary(), onTransferClick)
             ReceiverButton(RCommon.string.device_transfer_receiver_action_no_access, PolkadotButtonStyle.ghost(), onNoAccessClick)
         }
 
-        DeviceTransferReceiverScreen.CancelledOnOldPhone,
-        DeviceTransferReceiverScreen.Failed -> {
+        DeviceTransferReceiverStep.CancelledOnOldPhone,
+        DeviceTransferReceiverStep.Failed -> {
             ReceiverButton(RCommon.string.device_transfer_receiver_action_try_again, PolkadotButtonStyle.primary(), onTransferClick)
             ReceiverButton(RCommon.string.device_transfer_receiver_action_no_access, PolkadotButtonStyle.ghost(), onNoAccessClick)
         }
@@ -208,34 +209,34 @@ private fun ReceiverButton(@StringRes textRes: Int, style: PolkadotButtonStyle, 
 }
 
 @StringRes
-private fun DeviceTransferReceiverScreen.titleRes(): Int = when (this) {
-    DeviceTransferReceiverScreen.Start -> RCommon.string.device_transfer_receiver_title_start
-    DeviceTransferReceiverScreen.ActivePhoneUnknown -> RCommon.string.device_transfer_receiver_title_active_phone_unknown
-    DeviceTransferReceiverScreen.Waiting -> RCommon.string.device_transfer_receiver_title_waiting
-    DeviceTransferReceiverScreen.Connecting -> RCommon.string.device_transfer_receiver_title_connecting
-    is DeviceTransferReceiverScreen.Transferring -> RCommon.string.device_transfer_receiver_title_transferring
-    is DeviceTransferReceiverScreen.Reconnecting -> RCommon.string.device_transfer_receiver_title_connection_lost
-    DeviceTransferReceiverScreen.Finishing -> RCommon.string.device_transfer_receiver_title_finishing
-    DeviceTransferReceiverScreen.Done -> RCommon.string.device_transfer_receiver_title_done
-    DeviceTransferReceiverScreen.Declined -> RCommon.string.device_transfer_receiver_title_declined
-    DeviceTransferReceiverScreen.CancelledOnOldPhone -> RCommon.string.device_transfer_receiver_title_cancelled
-    DeviceTransferReceiverScreen.Failed -> RCommon.string.device_transfer_receiver_title_failed
+private fun DeviceTransferReceiverStep.titleRes(): Int = when (this) {
+    DeviceTransferReceiverStep.Start -> RCommon.string.device_transfer_receiver_title_start
+    DeviceTransferReceiverStep.ActivePhoneUnknown -> RCommon.string.device_transfer_receiver_title_active_phone_unknown
+    DeviceTransferReceiverStep.Waiting -> RCommon.string.device_transfer_receiver_title_waiting
+    DeviceTransferReceiverStep.Connecting -> RCommon.string.device_transfer_receiver_title_connecting
+    is DeviceTransferReceiverStep.Transferring -> RCommon.string.device_transfer_receiver_title_transferring
+    is DeviceTransferReceiverStep.Reconnecting -> RCommon.string.device_transfer_receiver_title_connection_lost
+    DeviceTransferReceiverStep.Finishing -> RCommon.string.device_transfer_receiver_title_finishing
+    DeviceTransferReceiverStep.Done -> RCommon.string.device_transfer_receiver_title_done
+    DeviceTransferReceiverStep.Declined -> RCommon.string.device_transfer_receiver_title_declined
+    DeviceTransferReceiverStep.CancelledOnOldPhone -> RCommon.string.device_transfer_receiver_title_cancelled
+    DeviceTransferReceiverStep.Failed -> RCommon.string.device_transfer_receiver_title_failed
 }
 
 @StringRes
-private fun DeviceTransferReceiverScreen.messageRes(): Int? = when (this) {
-    DeviceTransferReceiverScreen.Start -> RCommon.string.device_transfer_receiver_body_start
-    DeviceTransferReceiverScreen.ActivePhoneUnknown -> RCommon.string.device_transfer_receiver_body_active_phone_unknown
-    DeviceTransferReceiverScreen.Waiting -> RCommon.string.device_transfer_receiver_body_waiting
-    DeviceTransferReceiverScreen.Connecting -> null
-    is DeviceTransferReceiverScreen.Transferring,
-    DeviceTransferReceiverScreen.Finishing -> RCommon.string.device_transfer_receiver_body_transferring
+private fun DeviceTransferReceiverStep.messageRes(): Int? = when (this) {
+    DeviceTransferReceiverStep.Start -> RCommon.string.device_transfer_receiver_body_start
+    DeviceTransferReceiverStep.ActivePhoneUnknown -> RCommon.string.device_transfer_receiver_body_active_phone_unknown
+    DeviceTransferReceiverStep.Waiting -> RCommon.string.device_transfer_receiver_body_waiting
+    DeviceTransferReceiverStep.Connecting -> null
+    is DeviceTransferReceiverStep.Transferring,
+    DeviceTransferReceiverStep.Finishing -> RCommon.string.device_transfer_receiver_body_transferring
 
-    is DeviceTransferReceiverScreen.Reconnecting -> RCommon.string.device_transfer_receiver_body_connection_lost
-    DeviceTransferReceiverScreen.Done -> RCommon.string.device_transfer_receiver_body_done
-    DeviceTransferReceiverScreen.Declined -> RCommon.string.device_transfer_receiver_body_declined
-    DeviceTransferReceiverScreen.CancelledOnOldPhone -> RCommon.string.device_transfer_receiver_body_cancelled
-    DeviceTransferReceiverScreen.Failed -> RCommon.string.device_transfer_receiver_body_failed
+    is DeviceTransferReceiverStep.Reconnecting -> RCommon.string.device_transfer_receiver_body_connection_lost
+    DeviceTransferReceiverStep.Done -> RCommon.string.device_transfer_receiver_body_done
+    DeviceTransferReceiverStep.Declined -> RCommon.string.device_transfer_receiver_body_declined
+    DeviceTransferReceiverStep.CancelledOnOldPhone -> RCommon.string.device_transfer_receiver_body_cancelled
+    DeviceTransferReceiverStep.Failed -> RCommon.string.device_transfer_receiver_body_failed
 }
 
 @StringRes
@@ -252,8 +253,8 @@ private fun DeviceTransferReceiverContentPreview() {
     PolkadotTheme {
         DeviceTransferReceiverContent(
             state = DeviceTransferReceiverUiState(
-                screen = DeviceTransferReceiverScreen.Transferring(
-                    DeviceTransferProgressModel.Files(fraction = 0.64f, receivedBytes = 1_200_000_000, totalBytes = 1_900_000_000),
+                step = DeviceTransferReceiverStep.Transferring(
+                    DeviceTransferProgressModel.Files(fraction = 0.64f, received = 1_200_000_000.bytes, total = 1_900_000_000.bytes),
                 ),
                 oldPhone = DeviceTransferPhoneModel(model = "iPhone 15", operatingSystem = "iOS 26.0"),
                 offersActivation = false,

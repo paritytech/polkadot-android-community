@@ -3,8 +3,8 @@ package io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.InstallationStatus
+import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferRouter
 import io.paritytech.polkadotapp.feature_device_sync_impl.domain.deviceTransfer.installationCheck.InstallationCheckInteractor
-import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.deviceTransfer.DeviceTransferRouter
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 

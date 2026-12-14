@@ -416,6 +416,7 @@
     <string name="wallet_stall_sending">Sending your payment</string>
     <string name="wallet_stall_delivering">Delivering payment to recipient</string>
     <string name="wallet_stall_awaiting_claim">Waiting for the recipient to receive the payment</string>
+    <string name="device_transfer_stall_activating">Making this phone active</string>
     <string name="pair_request_link_action">Link</string>
     <string name="pair_request_cancel_action">Cancel</string>
     <string name="pair_request_close_action">Close</string>
