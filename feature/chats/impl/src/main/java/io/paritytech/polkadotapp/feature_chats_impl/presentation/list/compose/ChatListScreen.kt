@@ -75,7 +75,8 @@ private fun ChatListScreenInternal(
                         ChatListContent(
                             state = loadingState.data,
                             onChatClick = onChatClick,
-                            onNewRequestsClick = onNewRequestsClick
+                            onNewRequestsClick = onNewRequestsClick,
+                            onAddContactClick = onAddContactClick
                         )
                     },
                 )

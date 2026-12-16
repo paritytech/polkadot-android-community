@@ -1003,6 +1003,8 @@
     <string name="chat_copy_username">Copy username</string>
     <string name="chat_block_user">Block user</string>
     <string name="blocked_users_unblock">Unblock</string>
+    <string name="blocked_users_empty_title">No one blocked</string>
+    <string name="blocked_users_empty_message">You won\'t see messages or requests from people you block. You can unblock them here anytime.</string>
     <string name="chat_leave_chat_question">Leave chat?</string>
     <string name="chat_privacy_disclaimer_title">This chat isn\'t fully private</string>
     <string name="chat_privacy_disclaimer_body">You allowed this chat to use your username while no private slot was free. It\'s still end-to-end encrypted, but some activity, like when you send messages, may be linked to your username.</string>

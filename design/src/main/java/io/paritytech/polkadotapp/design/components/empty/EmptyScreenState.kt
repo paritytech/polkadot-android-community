@@ -3,7 +3,9 @@ package io.paritytech.polkadotapp.design.components.empty
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,20 +41,52 @@ fun EmptyScreenState(
             colorFilter = ColorFilter.tint(PolkadotTheme.colors.fg.secondary)
         )
         VerticalSpacer { large }
-        NovaText(
-            text = title,
-            style = PolkadotTheme.typography.headline.small,
-            color = PolkadotTheme.colors.fg.primary,
-            textAlign = TextAlign.Center
-        )
-        VerticalSpacer { small }
-        NovaText(
-            text = message,
-            style = PolkadotTheme.typography.paragraph.large,
-            color = PolkadotTheme.colors.fg.secondary,
-            textAlign = TextAlign.Center
-        )
+        EmptyScreenTexts(title = title, message = message)
     }
+}
+
+/**
+ * The same state around artwork that draws itself. The artwork runs edge to edge and only the text is inset,
+ * so a caller sizes the artwork and leaves this unpadded.
+ */
+@Composable
+fun EmptyScreenState(
+    modifier: Modifier = Modifier,
+    title: String,
+    message: String,
+    artwork: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        artwork()
+        VerticalSpacer { small }
+        Column(
+            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.mediumIncreased),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            EmptyScreenTexts(title = title, message = message)
+        }
+    }
+}
+
+@Composable
+private fun EmptyScreenTexts(title: String, message: String) {
+    NovaText(
+        text = title,
+        style = PolkadotTheme.typography.headline.small,
+        color = PolkadotTheme.colors.fg.primary,
+        textAlign = TextAlign.Center
+    )
+    VerticalSpacer { small }
+    NovaText(
+        text = message,
+        style = PolkadotTheme.typography.paragraph.large,
+        color = PolkadotTheme.colors.fg.secondary,
+        textAlign = TextAlign.Center
+    )
 }
 
 private val IllustrationSize = 80.dp

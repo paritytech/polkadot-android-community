@@ -4,14 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
-import io.paritytech.polkadotapp.design.components.icon.NovaIcons
-import io.paritytech.polkadotapp.design.components.icon.vectors.DottedAlert
-import io.paritytech.polkadotapp.design.components.icon.vectors.DottedBlock
-import io.paritytech.polkadotapp.design.components.icon.vectors.DottedCross
-import io.paritytech.polkadotapp.design.components.icon.vectors.DottedLock
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.common.PasskeyRetryAction
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.CreateWalletUiState
 import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.model.PasskeyFailedAction
@@ -19,7 +13,6 @@ import io.paritytech.polkadotapp.feature_backup_impl.presentation.createWallet.m
 import io.paritytech.polkadotapp.common.R as RCommon
 
 private class PasskeyFailureStatus(
-    val illustration: ImageVector,
     @StringRes val titleRes: Int,
     @StringRes val descriptionRes: Int,
 )
@@ -30,25 +23,20 @@ fun PasskeyFailedContent(
     onRetry: (PasskeyRetryAction) -> Unit,
     onOpenChrome: () -> Unit,
     onUsePhrase: () -> Unit,
-    onBackClick: () -> Unit,
 ) {
     val failureStatus = state.reason.toFailureStatus()
 
-    CreateWalletScaffold(onBackClick = onBackClick) {
-        PasskeyHeader(
-            illustration = failureStatus.illustration,
-            isIllustrationPulsing = false,
-            title = stringResource(failureStatus.titleRes),
-            description = stringResource(failureStatus.descriptionRes)
-        )
+    PasskeyHeader(
+        title = stringResource(failureStatus.titleRes),
+        description = stringResource(failureStatus.descriptionRes)
+    )
 
-        PasskeyFailedButtons(
-            mainAction = state.mainAction,
-            onRetry = onRetry,
-            onOpenChrome = onOpenChrome,
-            onUsePhrase = onUsePhrase
-        )
-    }
+    PasskeyFailedButtons(
+        mainAction = state.mainAction,
+        onRetry = onRetry,
+        onOpenChrome = onOpenChrome,
+        onUsePhrase = onUsePhrase
+    )
 }
 
 @Composable
@@ -96,27 +84,22 @@ private fun MainActionWithPhrase(
 
 private fun PasskeyFailureReason.toFailureStatus(): PasskeyFailureStatus = when (this) {
     PasskeyFailureReason.CANCELLED -> PasskeyFailureStatus(
-        illustration = NovaIcons.DottedCross,
         titleRes = RCommon.string.create_wallet_cancelled_title,
         descriptionRes = RCommon.string.create_wallet_cancelled_description
     )
     PasskeyFailureReason.TRANSIENT -> PasskeyFailureStatus(
-        illustration = NovaIcons.DottedAlert,
         titleRes = RCommon.string.create_wallet_transient_title,
         descriptionRes = RCommon.string.create_wallet_transient_description
     )
     PasskeyFailureReason.NO_SCREEN_LOCK -> PasskeyFailureStatus(
-        illustration = NovaIcons.DottedLock,
         titleRes = RCommon.string.create_wallet_no_screen_lock_title,
         descriptionRes = RCommon.string.create_wallet_no_screen_lock_description
     )
     PasskeyFailureReason.PASSWORD_MANAGER_LOCKED -> PasskeyFailureStatus(
-        illustration = NovaIcons.DottedLock,
         titleRes = RCommon.string.create_wallet_password_manager_locked_title,
         descriptionRes = RCommon.string.create_wallet_password_manager_locked_description
     )
     PasskeyFailureReason.UNAVAILABLE -> PasskeyFailureStatus(
-        illustration = NovaIcons.DottedBlock,
         titleRes = RCommon.string.create_wallet_unavailable_title,
         descriptionRes = RCommon.string.create_wallet_unavailable_description
     )

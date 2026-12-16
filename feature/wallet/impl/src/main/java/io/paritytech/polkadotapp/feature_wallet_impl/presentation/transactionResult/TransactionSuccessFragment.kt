@@ -1,15 +1,22 @@
 package io.paritytech.polkadotapp.feature_wallet_impl.presentation.transactionResult
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.common.R
+import io.paritytech.polkadotapp.design.components.glass.PAYMENT_ASPECT_RATIO
+import io.paritytech.polkadotapp.design.components.glass.PaymentMoment
+import io.paritytech.polkadotapp.design.components.glass.PaymentPicture
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.feature_transactions.api.presentation.outcome.TransactionOutcomeFragment
 import io.paritytech.polkadotapp.feature_transactions.api.presentation.outcome.compose.TransactionOutcomeScreen
 import io.paritytech.polkadotapp.feature_transactions.api.presentation.outcome.compose.TransactionOutcomeUiConfig
+import io.paritytech.polkadotapp.feature_wallet_impl.presentation.transactionResult.TransactionSuccessUiState.Finality
 import io.paritytech.polkadotapp.feature_wallet_impl.presentation.transactionResult.compose.PaymentFinalityLabel
 
 @AndroidEntryPoint
@@ -27,7 +34,18 @@ class TransactionSuccessFragment :
     override fun Screen() {
         val state by viewModel.state.collectAsStateWithLifecycle()
 
-        TransactionOutcomeScreen(viewModel, config()) {
+        TransactionOutcomeScreen(
+            contract = viewModel,
+            config = config(),
+            artwork = {
+                PaymentPicture(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(PAYMENT_ASPECT_RATIO),
+                    moment = state.finality.moment
+                )
+            }
+        ) {
             val finality = state.finality
             if (finality != null) {
                 VerticalSpacer { mediumIncreased }
@@ -37,3 +55,10 @@ class TransactionSuccessFragment :
         }
     }
 }
+
+private val Finality?.moment: PaymentMoment
+    get() = when (this) {
+        null -> PaymentMoment.Sent
+        Finality.PENDING -> PaymentMoment.Confirming
+        Finality.CONFIRMED -> PaymentMoment.Confirmed
+    }

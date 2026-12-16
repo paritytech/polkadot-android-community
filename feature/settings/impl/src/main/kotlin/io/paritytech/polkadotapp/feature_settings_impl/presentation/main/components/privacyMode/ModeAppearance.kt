@@ -2,12 +2,8 @@ package io.paritytech.polkadotapp.feature_settings_impl.presentation.main.compon
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.BoltCircleFilled
 import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldHalf
@@ -22,14 +18,7 @@ internal data class ModeAppearance(
     val label: String,
     val bullets: ImmutableList<String>,
     val icon: ImageVector,
-    val colors: ModeColors,
-    val glowGeometry: GlowGeometry
-)
-
-@Immutable
-internal data class GlowGeometry(
-    val size: Dp,
-    val cornerRadius: Dp
+    val colors: ModeColors
 )
 
 @Composable
@@ -42,8 +31,7 @@ internal fun RecyclingStrategyType.appearance(): ModeAppearance = when (this) {
             stringResource(RCommon.string.payment_privacy_mode_fastest_bullet_3)
         ),
         icon = NovaIcons.BoltCircleFilled,
-        colors = PrivacyModeColors.Fastest,
-        glowGeometry = WIDE_GLOW
+        colors = PrivacyModeColors.Fastest
     )
 
     RecyclingStrategyType.BALANCED -> ModeAppearance(
@@ -54,8 +42,7 @@ internal fun RecyclingStrategyType.appearance(): ModeAppearance = when (this) {
             stringResource(RCommon.string.payment_privacy_mode_balanced_bullet_3)
         ),
         icon = NovaIcons.ShieldHalf,
-        colors = PrivacyModeColors.Balanced,
-        glowGeometry = DISC_GLOW
+        colors = PrivacyModeColors.Balanced
     )
 
     RecyclingStrategyType.MAX_PRIVACY -> ModeAppearance(
@@ -66,26 +53,6 @@ internal fun RecyclingStrategyType.appearance(): ModeAppearance = when (this) {
             stringResource(RCommon.string.payment_privacy_mode_most_private_bullet_3)
         ),
         icon = NovaIcons.VisibilityOffOutlined,
-        colors = PrivacyModeColors.MostPrivate,
-        glowGeometry = WIDE_GLOW
+        colors = PrivacyModeColors.MostPrivate
     )
 }
-
-// [selection] is the animated 0..1 selectedness of the mode, so a mode lights up and dims in step with the
-// circle growing and shrinking instead of switching colour a frame apart from it.
-internal fun ModeAppearance.circleBrush(selection: Float): Brush = Brush.verticalGradient(
-    listOf(
-        lerp(colors.unselected.fillTop, colors.selected.fillTop, selection),
-        lerp(colors.unselected.fillBottom, colors.selected.fillBottom, selection)
-    )
-)
-
-internal fun ModeAppearance.circleBorderBrush(selection: Float): Brush = Brush.verticalGradient(
-    listOf(
-        lerp(colors.unselected.rimTop, colors.selected.rimTop, selection),
-        lerp(colors.unselected.rimBottom, colors.selected.rimBottom, selection)
-    )
-)
-
-private val WIDE_GLOW = GlowGeometry(size = 56.dp, cornerRadius = 24.dp)
-private val DISC_GLOW = GlowGeometry(size = 40.dp, cornerRadius = 20.dp)

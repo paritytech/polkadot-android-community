@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkMoment
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.components.text.PolkadotBulletText
@@ -22,7 +23,7 @@ internal fun ConfirmationContent(
     PairRequestDialogColumn(verticalArrangement = Arrangement.spacedBy(32.dp)) {
         PairRequestDialogTitle(stringResource(RCommon.string.pair_request_confirm_title))
 
-        PairRequestDeviceHeader(device = device)
+        PairRequestDeviceHeader(device = device, moment = DeviceLinkMoment.Asking)
 
         InfoBulletsCard()
 

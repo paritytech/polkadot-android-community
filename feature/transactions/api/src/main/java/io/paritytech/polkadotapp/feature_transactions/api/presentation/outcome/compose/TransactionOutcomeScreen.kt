@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,12 +29,14 @@ import io.paritytech.polkadotapp.feature_transactions.api.presentation.outcome.T
 fun TransactionOutcomeScreen(
     contract: TransactionOutcomeContract,
     config: TransactionOutcomeUiConfig,
+    artwork: @Composable () -> Unit = { OutcomeIcon(icon = config.icon) },
     details: @Composable ColumnScope.() -> Unit = {},
 ) {
     BackHandler { contract.onBackClick() }
     TransactionOutcomeScreenInternal(
         config = config,
         onButtonClick = contract::onButtonClick,
+        artwork = artwork,
         details = details,
     )
 }
@@ -42,6 +45,7 @@ fun TransactionOutcomeScreen(
 fun TransactionOutcomeScreenInternal(
     config: TransactionOutcomeUiConfig,
     onButtonClick: () -> Unit,
+    artwork: @Composable () -> Unit = { OutcomeIcon(icon = config.icon) },
     details: @Composable ColumnScope.() -> Unit = {},
 ) {
     PolkadotSurface {
@@ -57,13 +61,7 @@ fun TransactionOutcomeScreenInternal(
                     .padding(horizontal = PolkadotTheme.spacings.mediumIncreased),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Image(
-                    modifier = Modifier
-                        .padding(20.dp)
-                        .size(80.dp, 80.dp),
-                    imageVector = config.icon,
-                    contentDescription = "outcome_image"
-                )
+                artwork()
 
                 VerticalSpacer { 20.dp }
 
@@ -99,6 +97,17 @@ fun TransactionOutcomeScreenInternal(
             )
         }
     }
+}
+
+@Composable
+private fun OutcomeIcon(icon: ImageVector) {
+    Image(
+        modifier = Modifier
+            .padding(20.dp)
+            .size(80.dp, 80.dp),
+        imageVector = icon,
+        contentDescription = "outcome_image"
+    )
 }
 
 @Preview

@@ -1,31 +1,26 @@
 package io.paritytech.polkadotapp.feature_sso_impl.presentation.pairRequest.compose.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonShape
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkMoment
+import io.paritytech.polkadotapp.design.components.glass.DeviceLinkSheetPicture
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_sso_api.presentation.formatHostVersionLabel
 import io.paritytech.polkadotapp.feature_sso_impl.presentation.pairRequest.PairRequestDeviceUiModel
 import io.paritytech.polkadotapp.common.R as RCommon
-import io.paritytech.polkadotapp.design.R as RDesign
 
 @Composable
 internal fun PairRequestDialogColumn(
@@ -108,19 +103,15 @@ internal fun PairRequestTwoActionRow(
 }
 
 @Composable
-internal fun PairRequestDeviceHeader(device: PairRequestDeviceUiModel) {
+internal fun ColumnScope.PairRequestDeviceHeader(device: PairRequestDeviceUiModel, moment: DeviceLinkMoment) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .weight(1f, fill = false)
+            .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.mediumIncreased)
     ) {
-        Image(
-            modifier = Modifier.size(width = 80.dp, height = 68.dp),
-            painter = painterResource(RDesign.drawable.img_link_device_pixel_computer),
-            contentScale = ContentScale.Inside,
-            colorFilter = ColorFilter.tint(PolkadotTheme.colors.fg.primary),
-            contentDescription = null
-        )
+        DeviceLinkSheetPicture(modifier = Modifier.weight(1f, fill = false), moment = moment)
 
         DeviceInfoText(device = device)
     }

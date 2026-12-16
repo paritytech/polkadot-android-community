@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_usernames_impl.presentation.registrationQueue.compose.components
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,7 +13,7 @@ import io.paritytech.polkadotapp.feature_usernames_impl.presentation.registratio
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
-internal fun QueueWaitingContent(state: RegistrationQueueState) {
+internal fun ColumnScope.QueueWaitingContent(state: RegistrationQueueState) {
     QueuePositionProgress(position = state.position, progress = state.progress)
 
     VerticalSpacer { extraLarge }

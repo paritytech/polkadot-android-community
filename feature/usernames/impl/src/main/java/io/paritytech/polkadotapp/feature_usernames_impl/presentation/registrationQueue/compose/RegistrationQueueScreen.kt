@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_usernames_impl.presentation.registrati
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,7 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.design.components.bottomsheet.NovaModalBottomSheet
 import io.paritytech.polkadotapp.design.components.progress.NovaCircularProgressIndicator
-import io.paritytech.polkadotapp.design.components.spacer.FillerSpacer
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
@@ -64,14 +64,16 @@ private fun RegistrationQueueScreenInternal(
                 .padding(horizontal = PolkadotTheme.spacings.medium),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            FillerSpacer()
-
-            when (state) {
-                is LoadingState.Loaded -> QueueWaitingContent(state.data)
-                else -> NovaCircularProgressIndicator(color = PolkadotTheme.colors.fg.primary)
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                when (state) {
+                    is LoadingState.Loaded -> QueueWaitingContent(state.data)
+                    else -> NovaCircularProgressIndicator(color = PolkadotTheme.colors.fg.primary)
+                }
             }
-
-            FillerSpacer()
 
             WhyWaitingFooter(onWhyClicked = onWhyClicked)
 

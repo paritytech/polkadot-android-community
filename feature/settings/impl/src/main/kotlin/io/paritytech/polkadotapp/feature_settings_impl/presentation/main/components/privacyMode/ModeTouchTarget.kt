@@ -1,6 +1,5 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.main.components.privacyMode
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,7 +17,6 @@ import io.paritytech.polkadotapp.common.R as RCommon
 internal fun RowScope.ModeTouchTarget(
     appearance: ModeAppearance,
     isSelected: Boolean,
-    interactionSource: MutableInteractionSource,
     onClick: () -> Unit
 ) {
     val itemDescription = appearance.label
@@ -34,11 +32,11 @@ internal fun RowScope.ModeTouchTarget(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            // A ripple across the whole cell would read as a card press, so the indication is handed to the
-            // circle instead — the thing the user is actually choosing.
+            // A ripple across the whole cell would read as a card press. The lens coming to rest on the mode
+            // is the response.
             .selectable(
                 selected = isSelected,
-                interactionSource = interactionSource,
+                interactionSource = null,
                 indication = null,
                 role = Role.RadioButton,
                 onClick = onClick
