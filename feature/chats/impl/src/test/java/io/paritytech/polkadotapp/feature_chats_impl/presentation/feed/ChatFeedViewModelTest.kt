@@ -3,20 +3,27 @@ package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.paritytech.polkadotapp.common.domain.model.AccountId
+import io.paritytech.polkadotapp.common.domain.model.X25519PublicKey
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.common.presentation.clipboard.ClipboardService
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.common.utils.permissions.PermissionAsker
+import io.paritytech.polkadotapp.feature_account_api.domain.model.SharedSecretDerivationDomain
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ContactOrigins
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatFeedPayload
 import io.paritytech.polkadotapp.feature_chats_impl.ChatsRouter
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.ChatFeedInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatAvatar
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatDisplay
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatUserInputState
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.StartChatData
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.draft.ChatDraftController
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.mappers.ChatMessageUiMapper
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuType
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.sendableMessageState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.AttachmentExecutor
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.search.models.toChatFeedPayload
+import io.paritytech.polkadotapp.feature_usernames_api.domain.model.Username
 import io.paritytech.polkadotapp.test_shared.TestCoroutineDispatchers
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.eq
@@ -36,10 +43,12 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito.RETURNS_DEFAULTS
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.withSettings
@@ -92,6 +101,34 @@ class ChatFeedViewModelTest {
         verify(router).back()
     }
 
+    @Test
+    fun `opening and typing into an addressed composer sends no request until send is tapped`() = runBlocking<Unit> {
+        viewModel.viewModelScope.cancel()
+        userInputState.value = ChatUserInputState.SendChatRequest
+        whenever(interactor.sendContactRequest(any(), any())).thenReturn(Result.success(Unit))
+        viewModel = createViewModel(addressedComposer())
+        withLoadedChatDisplay()
+
+        verifyNoMessageSent()
+        viewModel.onMessageChange("Hello!")
+        withTimeout(STATE_TIMEOUT) { viewModel.chatInputUiState.first { it.sendableMessageState()?.inputMessage == "Hello!" } }
+        verifyNoMessageSent()
+
+        viewModel.onSendMessageClick()
+
+        verify(interactor).sendContactRequest(any(), eq("Hello!"))
+    }
+
+    private fun addressedComposer(): ChatFeedPayload = StartChatData.NewChat(
+        contactAccountId = contactAccountId,
+        username = Username.fromFullValue(USERNAME),
+        avatar = null,
+        chatKey = X25519PublicKey.fromBytes(ByteArray(32) { 3 }.toDataByteArray()).getOrThrow(),
+        sharedSecretDerivationDomain = SharedSecretDerivationDomain.CHAT,
+        ourMetaAccountId = 1L,
+        origin = ContactOrigins.CONTACT_CHAT,
+    ).toChatFeedPayload()
+
     private suspend fun withLoadedChatDisplay() {
         chatDisplay.emit(Result.success(ChatDisplay(USERNAME, ChatAvatar.Account(USERNAME, themeSeed = contactAccountId.value))))
         withTimeout(STATE_TIMEOUT) { viewModel.chatDisplay.first { it is LoadingState.Loaded } }
@@ -106,10 +143,14 @@ class ChatFeedViewModelTest {
         verify(interactor, never()).declineIncomingRequest(any())
     }
 
-    private fun createViewModel() = ChatFeedViewModel(
-        savedStateHandle = SavedStateHandle(
-            mapOf(ChatFeedPayload::class.java.name to ChatFeedPayload.existingContactChat(contactAccountId))
-        ),
+    private suspend fun verifyNoMessageSent() {
+        verify(interactor, never()).sendContactRequest(any(), any())
+        // Kotlin mangles this method's JVM name and unboxes ChatId, so a null Mockito matcher cannot call it.
+        assertFalse(mockingDetails(interactor).invocations.any { it.method.name.substringBefore('-') == "sendTextMessage" })
+    }
+
+    private fun createViewModel(payload: ChatFeedPayload = ChatFeedPayload.existingContactChat(contactAccountId)) = ChatFeedViewModel(
+        savedStateHandle = SavedStateHandle(mapOf(ChatFeedPayload::class.java.name to payload)),
         router = router,
         interactor = interactor,
         messageUiMapper = mock(ChatMessageUiMapper::class.java),

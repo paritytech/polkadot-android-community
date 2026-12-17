@@ -146,6 +146,16 @@
                 <data android:host="test.li" />
                 <data android:host="*.test.li" />
             </intent-filter>
+
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="${chatInviteHost}"
+                    android:pathPrefix="/chat/v1/"
+                    android:scheme="https" />
+            </intent-filter>
         </activity>
 
         <activity

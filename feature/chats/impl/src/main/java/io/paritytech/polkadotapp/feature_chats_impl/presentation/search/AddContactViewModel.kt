@@ -5,9 +5,12 @@ import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.presentation.search.RemoteSearchPhase
 import io.paritytech.polkadotapp.common.presentation.search.RemoteSearchSession
+import io.paritytech.polkadotapp.common.presentation.sharing.SharingManager
 import io.paritytech.polkadotapp.common.utils.inBackground
 import io.paritytech.polkadotapp.common.utils.launchUnit
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.common.utils.shareInBackground
+import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.error.asStartChatError
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
@@ -19,6 +22,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.addContact.MAX_RECENT
 import io.paritytech.polkadotapp.feature_chats_impl.domain.addContact.composeContactSearchSections
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.AddContactInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatAvatar
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatInviteLink
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ContactSearchResult
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.StartChatData
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.chatSearch.models.toRecentUi
@@ -41,11 +45,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import io.paritytech.polkadotapp.common.R as RCommon
 
 @HiltViewModel
 internal class AddContactViewModel @Inject constructor(
     private val interactor: AddContactInteractor,
     private val router: ChatsRouter,
+    private val chatInviteLink: ChatInviteLink,
+    private val accountRepository: AccountRepository,
+    private val sharingManager: SharingManager,
 ) : BaseViewModel(), AddContactContract {
     private val searchQuery = MutableStateFlow("")
 
@@ -83,19 +91,29 @@ internal class AddContactViewModel @Inject constructor(
         searchQuery,
         searchResults,
         loadingContactId,
-        recents
+        recents,
     ) { query, results, loadingId, recentsUi ->
         AddContactUiState(
             searchQuery = query,
             results = results,
             loadingContactId = loadingId,
-            recents = recentsUi
+            recents = recentsUi,
+            canShareInvite = chatInviteLink.enabled,
         )
     }.stateIn(
         scope = this,
         started = SharingStarted.Eagerly,
-        initialValue = InitialAddContactUiState
+        initialValue = InitialAddContactUiState.copy(canShareInvite = chatInviteLink.enabled)
     )
+
+    fun onInviteClick() {
+        if (!chatInviteLink.enabled) return
+        launch {
+            runCancellableCatching {
+                sharingManager.shareText(chatInviteLink.format(accountRepository.getWalletAccount().defaultAccountId()))
+            }.onFailure { showMessage(RCommon.string.chat_invite_share_unavailable) }
+        }
+    }
 
     override fun onSearchChange(value: String) {
         searchQuery.update { value.filterAvailableUsernameSymbols() }
@@ -165,5 +183,6 @@ private val InitialAddContactUiState = AddContactUiState(
     searchQuery = "",
     results = AddContactSearchResults.Idle,
     loadingContactId = null,
-    recents = persistentListOf()
+    recents = persistentListOf(),
+    canShareInvite = false,
 )

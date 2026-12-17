@@ -783,6 +783,10 @@
     <string name="docklet_close_search">Close search</string>
 
     <string name="add_contact_search_placeholder">Enter a username</string>
+    <string name="add_contact_invite_friend">Invite a friend</string>
+    <string name="chat_invite_share_unavailable">We couldn\'t share the invite. You can try again or search for your friend.</string>
+    <string name="chat_invite_open_unavailable">This invite couldn\'t open a chat. You can still search for your friend.</string>
+    <string name="chat_invite_open_retry">The chat didn\'t open. You can tap the invite again.</string>
     <string name="add_contact_no_recent_searches">No recent searches</string>
     <string name="add_contact_bottom_sheet_message">Add a contact\nand start a chat with\n%1$s</string>
     <string name="add_contact_bottom_sheet_description">After you enter the chat, make sure <b>%1$s</b> starts one with you as well, or your message may not be seen.</string>

@@ -9,6 +9,19 @@ plugins {
 }
 
 val localProperties = gradleLocalProperties(rootDir, providers)
+val chatInviteHost = localProperties.readSecretOrNull("CHAT_INVITE_HOST")?.lowercase()
+chatInviteHost?.let { host ->
+    val label = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    require(host.length <= 253 && Regex("(?:$label\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?").matches(host)) {
+        "CHAT_INVITE_HOST must be a hostname without a scheme, path or port"
+    }
+    require(listOf("dot.li", "paseo.li", "test.li").none { host == it || host.endsWith(".$it") }) {
+        "CHAT_INVITE_HOST must be outside the existing app link domains"
+    }
+    require(host != localProperties.readSecretOrNull("PASSKEY_RP_ID")?.lowercase()) {
+        "CHAT_INVITE_HOST must not be the passkey relying-party domain"
+    }
+}
 
 android {
     namespace = "io.paritytech.polkadotapp.app"
@@ -23,6 +36,9 @@ android {
 
         manifestPlaceholders["appName"] = localProperties.readSecretOrThrow("APPLICATION_NAME")
         manifestPlaceholders["sentryDsn"] = localProperties.readSecretOrNull("SENTRY_DSN") ?: ""
+        manifestPlaceholders["chatInviteHost"] = chatInviteHost ?: "dot.li"
+
+        buildConfigString("CHAT_INVITE_HOST", chatInviteHost.orEmpty())
 
         buildConfigString(
             "CONTACT_EMAIL",
@@ -173,7 +189,11 @@ dependencies {
     // Endregion tools
 
     "gpImplementation"(libs.google.play.services.mlkit)
+    "gpImplementation"(libs.androidx.installreferrer)
     "vanillaImplementation"(libs.google.mlkit.barcode.scanning)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

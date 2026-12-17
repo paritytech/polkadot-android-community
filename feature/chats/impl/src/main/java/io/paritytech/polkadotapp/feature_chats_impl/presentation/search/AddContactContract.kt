@@ -14,6 +14,7 @@ data class AddContactUiState(
     val results: AddContactSearchResults,
     val loadingContactId: AccountId?,
     val recents: ImmutableList<RecentChatUiModel>,
+    val canShareInvite: Boolean,
 )
 
 @Immutable

@@ -38,6 +38,8 @@ import io.paritytech.polkadotapp.common.utils.randomBytes
 import io.paritytech.polkadotapp.design.components.avatar.AvatarUiModel
 import io.paritytech.polkadotapp.design.components.avatar.Mock
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonShape
+import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
+import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.button.icon.PolkadotIconButton
 import io.paritytech.polkadotapp.design.components.button.icon.PolkadotIconButtonSize
 import io.paritytech.polkadotapp.design.components.docklet.DockletGeometry
@@ -100,6 +102,7 @@ fun AddContactPanel(
             onSearchChange = viewModel::onSearchChange,
             onSearchResultClick = viewModel::onSearchResultClick,
             onRecentClick = viewModel::onRecentClick,
+            onInviteClick = viewModel::onInviteClick,
         )
     }
 
@@ -134,6 +137,7 @@ private fun AddContactPanelInternal(
         when (shownStep) {
             AddContactStep.Scan -> AddContactScanStep(
                 modifier = stepModifier.padding(horizontal = PolkadotTheme.spacings.mediumIncreased),
+                canShareInvite = state.canShareInvite,
                 actions = actions,
                 scanner = scanner,
             )
@@ -156,6 +160,7 @@ private fun AddContactPanelInternal(
 @Composable
 private fun AddContactScanStep(
     modifier: Modifier,
+    canShareInvite: Boolean,
     actions: AddContactPanelActions,
     scanner: @Composable (modifier: Modifier) -> Unit,
 ) {
@@ -172,11 +177,22 @@ private fun AddContactScanStep(
             scanner(Modifier.fillMaxSize())
         }
         VerticalSpacer { SearchButtonGap }
-        DockletSearchButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(RCommon.string.common_search),
-            onClick = actions.onSearchFieldClick,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DockletSearchButton(
+                modifier = Modifier.weight(1f),
+                text = stringResource(RCommon.string.common_search),
+                onClick = actions.onSearchFieldClick,
+            )
+            if (canShareInvite) {
+                HorizontalSpacer { smallIncreased }
+                PolkadotTextButton(
+                    text = stringResource(RCommon.string.add_contact_invite_friend),
+                    modifier = Modifier.weight(1f),
+                    style = PolkadotButtonStyle.secondary(),
+                    onClick = actions.onInviteClick,
+                )
+            }
+        }
     }
 }
 
@@ -239,6 +255,7 @@ private data class AddContactPanelActions(
     val onSearchChange: (String) -> Unit,
     val onSearchResultClick: (UserSearchResultUiModel) -> Unit,
     val onRecentClick: (ChatId) -> Unit,
+    val onInviteClick: () -> Unit,
 )
 
 @Composable
@@ -260,6 +277,7 @@ private fun AddContactPanelPreview(state: AddContactUiState, step: AddContactSte
                         onSearchChange = {},
                         onSearchResultClick = {},
                         onRecentClick = {},
+                        onInviteClick = {},
                     ),
                     scanner = { modifier -> Box(modifier = modifier) },
                 )
@@ -272,7 +290,7 @@ private fun AddContactPanelPreview(state: AddContactUiState, step: AddContactSte
 @Composable
 private fun AddContactPanelScannerPreview() {
     AddContactPanelPreview(
-        state = previewState(query = "", results = AddContactSearchResults.Idle),
+        state = previewState(query = "", results = AddContactSearchResults.Idle).copy(canShareInvite = true),
         step = AddContactStep.Scan,
     )
 }
@@ -333,4 +351,5 @@ private fun previewState(
     results = results,
     loadingContactId = null,
     recents = recents,
+    canShareInvite = false,
 )

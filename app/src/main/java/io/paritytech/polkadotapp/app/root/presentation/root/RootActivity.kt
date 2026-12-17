@@ -22,13 +22,18 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.app.BuildConfig
 import io.paritytech.polkadotapp.app.R
 import io.paritytech.polkadotapp.app.root.navigation.NavigationHolder
+import io.paritytech.polkadotapp.app.root.navigation.chats.ChatsNavigator
+import io.paritytech.polkadotapp.app.root.navigation.chats.hasMainGraph
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.DevResetOverlay
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.PaymentsSetupNotice
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.RootNavBarHost
@@ -50,6 +55,9 @@ import io.paritytech.polkadotapp.designsystem.themes.PolkadotAppTheme
 import io.paritytech.polkadotapp.feature_chats_impl.share.MediaShareReader
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.ChainHealthBar
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.ChainHealthBarDefaults
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import io.paritytech.polkadotapp.common.R as RCommon
@@ -73,6 +81,9 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
 
     @Inject
     lateinit var mediaShareReader: MediaShareReader
+
+    @Inject
+    lateinit var chatsNavigator: ChatsNavigator
 
     private val viewModel by viewModels<RootViewModel>()
 
@@ -103,6 +114,19 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         intent?.let { processIntent(it, isRestored = savedInstanceState != null) }
 
         handleDeeplinkOutcome()
+        if (BuildConfig.CHAT_INVITE_HOST.isNotEmpty()) {
+            viewModel.recoverInstalledChatInvite()
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    val mainGraphActive = navController.currentBackStackEntryFlow
+                        .map { navController.hasMainGraph() }
+                        .distinctUntilChanged()
+                    viewModel.replayChatInvites(mainGraphActive) { payload ->
+                        !supportFragmentManager.isStateSaved && chatsNavigator.openInviteChatFeed(payload)
+                    }
+                }
+            }
+        }
         syncSplashScreenTheme()
         if (BuildConfig.DEBUG) {
             setupDevResetOverlay()
@@ -278,14 +302,16 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
     }
 
     private fun processIntent(intent: Intent, isRestored: Boolean) {
+        val isReplayed = isRestored || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (mediaShareReader.canRead(intent)) {
-            val isReplayed = isRestored || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
             if (!isReplayed) viewModel.handleMediaShare(mediaShareReader.read(intent))
             return
         }
 
-        intent.data?.let {
-            viewModel.handleDeepLink(it)
+        val uri = intent.data ?: return
+        val explicitTap = !isReplayed && intent.action == Intent.ACTION_VIEW
+        if (!viewModel.handleChatInviteLink(uri, explicitTap = explicitTap)) {
+            viewModel.handleDeepLink(uri)
         }
     }
 }

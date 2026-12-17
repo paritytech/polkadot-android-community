@@ -103,6 +103,28 @@ CI_KEYSTORE_KEY_ALIAS=<alias>
 CI_KEYSTORE_KEY_PASS=<key password>
 ```
 
+Android chat invites are off by default. To enable them, set `CHAT_INVITE_HOST` to a
+dedicated HTTPS hostname without a scheme, port, or path. Use a host outside the
+`dot.li`, `paseo.li`, and `test.li` domains and separate from `PASSKEY_RP_ID`.
+
+Host `/.well-known/assetlinks.json` on that domain with the installed app's package
+name and SHA-256 signing certificate fingerprint. The app handles `/chat/v1/` links
+on that host. A shared link has the form `https://<host>/chat/v1/<contact-id>`, where
+`<contact-id>` is the sharing account's 32-byte public contact ID in lowercase hex.
+Anyone with the link can read that ID. Opening the link shows the chat or a composer
+without adding a contact or sending a message. No invite API is required.
+
+The landing service in `tools/chat-invite-site` serves both association files and the
+store links. Run `node tools/chat-invite-site/site.mjs` with `CHAT_INVITE_HOST`,
+`ANDROID_PACKAGE_ID`, `ANDROID_SIGNING_SHA256`, `APPLE_APP_IDENTIFIER_PREFIX`,
+`IOS_BUNDLE_ID`, `IOS_CLIP_BUNDLE_ID`, and `IOS_APP_STORE_ID`. Its loopback port
+defaults to `4382`. Serve it behind HTTPS on the configured host and exclude invite
+paths from proxy and CDN access logs. Use the Play app-signing certificate, not the
+upload certificate. `INVITE_PREVIEW_PNG` can replace the default preview image.
+
+A Google Play install from the invite page carries the destination into the app.
+Test this on the intended Play test track; a sideload does not deliver the referrer.
+
 Then provide the three files/services the build and the app depend on:
 
 1. **Dev keystore** at the repo root, matching the `CI_KEYSTORE_*` values:
